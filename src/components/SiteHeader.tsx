@@ -89,15 +89,15 @@ export function SiteHeader() {
             <div
               role="group"
               aria-label={pickText(SITE_COPY.nav.languageLabel, lang)}
-              className="inline-flex items-center rounded-full border border-steel/70 bg-gallery-white p-0.5"
+              className="inline-flex items-center rounded-full border border-steel bg-gallery-white p-0.5"
             >
               <button
                 type="button"
                 onClick={() => setLang("ms")}
                 aria-pressed={lang === "ms"}
-                className={`min-h-[36px] min-w-[40px] rounded-full px-3 text-[12px] font-medium transition-colors ${
+                className={`min-h-[44px] min-w-[44px] rounded-full px-3 text-[12px] font-medium transition-colors ${
                   lang === "ms"
-                    ? "bg-ink text-gallery-white"
+                    ? "bg-ink text-gallery-white active:opacity-85"
                     : "text-ink hover:bg-studio-mist active:bg-control-gray"
                 }`}
               >
@@ -107,9 +107,9 @@ export function SiteHeader() {
                 type="button"
                 onClick={() => setLang("en")}
                 aria-pressed={lang === "en"}
-                className={`min-h-[36px] min-w-[40px] rounded-full px-3 text-[12px] font-medium transition-colors ${
+                className={`min-h-[44px] min-w-[44px] rounded-full px-3 text-[12px] font-medium transition-colors ${
                   lang === "en"
-                    ? "bg-ink text-gallery-white"
+                    ? "bg-ink text-gallery-white active:opacity-85"
                     : "text-ink hover:bg-studio-mist active:bg-control-gray"
                 }`}
               >
@@ -119,7 +119,7 @@ export function SiteHeader() {
 
             <Link
               href="/contact"
-              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
             >
               {pickText(SITE_COPY.nav.primaryCta, lang)}
             </Link>
@@ -130,16 +130,16 @@ export function SiteHeader() {
             <div
               role="group"
               aria-label={pickText(SITE_COPY.nav.languageLabel, lang)}
-              className="inline-flex items-center rounded-full border border-steel/70 bg-gallery-white p-0.5"
+              className="inline-flex items-center rounded-full border border-steel bg-gallery-white p-0.5"
             >
               <button
                 type="button"
                 onClick={() => setLang("ms")}
                 aria-pressed={lang === "ms"}
-                className={`min-h-[40px] min-w-[40px] rounded-full px-2.5 text-[12px] font-medium transition-colors ${
+                className={`min-h-[44px] min-w-[44px] rounded-full px-2.5 text-[12px] font-medium transition-colors ${
                   lang === "ms"
-                    ? "bg-ink text-gallery-white"
-                    : "text-ink hover:bg-studio-mist"
+                    ? "bg-ink text-gallery-white active:opacity-85"
+                    : "text-ink hover:bg-studio-mist active:bg-control-gray"
                 }`}
               >
                 BM
@@ -148,10 +148,10 @@ export function SiteHeader() {
                 type="button"
                 onClick={() => setLang("en")}
                 aria-pressed={lang === "en"}
-                className={`min-h-[40px] min-w-[40px] rounded-full px-2.5 text-[12px] font-medium transition-colors ${
+                className={`min-h-[44px] min-w-[44px] rounded-full px-2.5 text-[12px] font-medium transition-colors ${
                   lang === "en"
-                    ? "bg-ink text-gallery-white"
-                    : "text-ink hover:bg-studio-mist"
+                    ? "bg-ink text-gallery-white active:opacity-85"
+                    : "text-ink hover:bg-studio-mist active:bg-control-gray"
                 }`}
               >
                 EN

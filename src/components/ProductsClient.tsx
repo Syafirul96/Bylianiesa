@@ -40,6 +40,7 @@ export function ProductsClient() {
 
   const modalRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const updateTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -47,16 +48,26 @@ export function ProductsClient() {
     if (isValidCategory(paramCategory)) {
       setSelectedCategory(paramCategory);
     }
+
+    return () => {
+      if (updateTimerRef.current !== null) {
+        window.clearTimeout(updateTimerRef.current);
+      }
+    };
   }, []);
 
   // Brief accessible loading feedback when changing categories
   const handleCategoryChange = (nextCategory: "all" | ProductCategory) => {
     if (nextCategory === selectedCategory) return;
+    if (updateTimerRef.current !== null) {
+      window.clearTimeout(updateTimerRef.current);
+    }
     setCatalogError(null);
     setIsUpdating(true);
     setSelectedCategory(nextCategory);
-    window.setTimeout(() => {
+    updateTimerRef.current = window.setTimeout(() => {
       setIsUpdating(false);
+      updateTimerRef.current = null;
     }, 120);
   };
 
@@ -190,8 +201,8 @@ export function ProductsClient() {
                     onClick={() => handleCategoryChange(categoryKey)}
                     className={`min-h-[44px] rounded-full px-4 py-2 text-[14px] font-medium transition-colors ${
                       isSelected
-                        ? "bg-ink text-gallery-white"
-                        : "border border-steel/70 bg-gallery-white text-ink hover:bg-control-gray/70 active:bg-control-gray"
+                        ? "bg-ink text-gallery-white active:opacity-85"
+                        : "border border-steel bg-gallery-white text-ink hover:bg-control-gray/70 active:bg-control-gray"
                     }`}
                   >
                     {pickText(copy.categories[categoryKey], lang)}
@@ -214,14 +225,14 @@ export function ProductsClient() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={pickText(copy.searchPlaceholder, lang)}
-                  className="min-h-[44px] w-full rounded-[980px] border border-steel bg-gallery-white pl-5 pr-12 text-[14px] text-ink placeholder:text-slate"
+                  className="min-h-[46px] w-full rounded-[980px] border border-steel bg-gallery-white pl-5 pr-12 text-[14px] text-ink placeholder:text-slate"
                 />
                 {query.trim().length > 0 && (
                   <button
                     type="button"
                     onClick={() => setQuery("")}
                     aria-label={pickText(copy.clearSearch, lang)}
-                    className="absolute right-1 top-1/2 flex h-[40px] w-[40px] -translate-y-1/2 items-center justify-center rounded-full text-slate transition-colors hover:bg-studio-mist hover:text-ink"
+                    className="absolute right-0.5 top-1/2 flex h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full text-slate transition-colors hover:bg-studio-mist hover:text-ink active:bg-control-gray"
                   >
                     <span aria-hidden="true" className="text-[18px] leading-none">
                       &times;
@@ -258,13 +269,13 @@ export function ProductsClient() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="min-h-[44px] rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue"
+                  className="min-h-[44px] rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
                 >
                   {pickText(copy.states.errorRetry, lang)}
                 </button>
                 <Link
                   href="/contact"
-                  className="inline-flex min-h-[44px] items-center rounded-full border border-steel px-5 py-2 text-[14px] font-medium text-ink hover:bg-studio-mist"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-steel px-5 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
                 >
                   {pickText(SITE_COPY.nav.contact, lang)}
                 </Link>
@@ -300,7 +311,7 @@ export function ProductsClient() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-6 min-h-[44px] rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue"
+                className="mt-6 min-h-[44px] rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
               >
                 {pickText(copy.states.emptyReset, lang)}
               </button>
@@ -312,12 +323,12 @@ export function ProductsClient() {
                 <article className="overflow-hidden rounded-[28px] bg-gallery-white">
                   <div className="grid grid-cols-1 lg:grid-cols-12">
                     <div className="bg-gallery-white p-4 sm:p-6 lg:col-span-6 lg:p-8">
-                      <div className="overflow-hidden rounded-[22px] bg-studio-mist">
+                      <div className="overflow-hidden rounded-[20px] bg-studio-mist">
                         <img
                           src={spotlightProduct.image}
                           alt={pickText(spotlightProduct.imageAlt, lang)}
                           width={1200}
-                          height={900}
+                          height={896}
                           fetchPriority="high"
                           className="block aspect-[4/3] w-full object-cover"
                         />
@@ -350,7 +361,7 @@ export function ProductsClient() {
                           href={`/contact?product=${encodeURIComponent(
                             pickText(spotlightProduct.name, lang)
                           )}`}
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue"
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
                         >
                           {pickText(copy.inquireButton, lang)}
                         </Link>
@@ -382,7 +393,7 @@ export function ProductsClient() {
                           src={product.image}
                           alt={pickText(product.imageAlt, lang)}
                           width={1200}
-                          height={900}
+                          height={896}
                           loading="lazy"
                           className="block aspect-[4/3] w-full object-cover"
                         />
@@ -414,7 +425,7 @@ export function ProductsClient() {
                         href={`/contact?product=${encodeURIComponent(
                           pickText(product.name, lang)
                         )}`}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-pricing-blue px-4 py-2 text-[13px] font-medium text-gallery-white transition-colors hover:bg-apple-blue"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
                       >
                         {pickText(copy.inquireButton, lang)}
                       </Link>
@@ -480,12 +491,12 @@ export function ProductsClient() {
               </button>
             </div>
 
-            <div className="mt-5 overflow-hidden rounded-[22px] bg-studio-mist">
+            <div className="mt-5 overflow-hidden rounded-[20px] bg-studio-mist">
               <img
                 src={activeProduct.image}
                 alt={pickText(activeProduct.imageAlt, lang)}
                 width={1200}
-                height={900}
+                height={896}
                 className="block aspect-[4/3] w-full object-cover"
               />
             </div>
@@ -548,7 +559,7 @@ export function ProductsClient() {
               <button
                 type="button"
                 onClick={() => setActiveProduct(null)}
-                className="min-h-[44px] rounded-full border border-steel px-5 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist"
+                className="min-h-[44px] rounded-full border border-steel px-5 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
               >
                 {pickText(copy.closeModal, lang)}
               </button>
@@ -556,7 +567,7 @@ export function ProductsClient() {
                 href={`/contact?product=${encodeURIComponent(
                   pickText(activeProduct.name, lang)
                 )}`}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
               >
                 {pickText(copy.inquireButton, lang)}
               </Link>

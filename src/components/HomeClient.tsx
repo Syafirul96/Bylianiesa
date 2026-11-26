@@ -81,7 +81,7 @@ export function HomeClient() {
             <div className="mt-7">
               <Link
                 href="/contact"
-                className="inline-flex min-h-[44px] items-center text-[17px] font-medium tracking-[-0.02em] text-apple-blue underline-offset-4 hover:underline"
+                className="inline-flex min-h-[44px] items-center text-[17px] font-medium tracking-[-0.02em] text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
                 {pickText(SITE_COPY.story.cta, lang)}
               </Link>
@@ -93,8 +93,8 @@ export function HomeClient() {
               <img
                 src="/images/products/craft-atelier.jpg"
                 alt={pickText(SITE_COPY.story.imageAlt, lang)}
-                width={1600}
-                height={900}
+                width={1376}
+                height={768}
                 loading="lazy"
                 className="block aspect-video w-full object-cover"
               />

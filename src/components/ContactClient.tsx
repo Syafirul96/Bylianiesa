@@ -7,6 +7,10 @@ import { SITE_COPY, pickText } from "@/data/content";
 
 type TopicKey = "custom" | "bulk" | "diy" | "other";
 
+function isValidTopic(val: string | null): val is TopicKey {
+  return val === "custom" || val === "bulk" || val === "diy" || val === "other";
+}
+
 interface FormErrors {
   name?: string;
   contact?: string;
@@ -27,6 +31,7 @@ export function ContactClient() {
   const [submitting, setSubmitting] = useState(false);
   const [formattedBrief, setFormattedBrief] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const copy = SITE_COPY.contactPage;
@@ -37,6 +42,10 @@ export function ContactClient() {
     const prefilled = params.get("product");
     if (prefilled) {
       setProduct(prefilled);
+    }
+    const prefilledTopic = params.get("topic");
+    if (isValidTopic(prefilledTopic)) {
+      setTopic(prefilledTopic);
     }
   }, []);
 
@@ -79,6 +88,7 @@ export function ContactClient() {
 
     setSubmitting(true);
     setCopied(false);
+    setCopyFailed(false);
 
     const topicLabel = pickText(formCopy.topics[topic], lang);
     const lines =
@@ -110,17 +120,37 @@ export function ContactClient() {
 
   const handleCopyBrief = async () => {
     if (!formattedBrief) return;
+    setCopyFailed(false);
     try {
       await navigator.clipboard.writeText(formattedBrief);
       setCopied(true);
     } catch {
+      try {
+        const helper = document.createElement("textarea");
+        helper.value = formattedBrief;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(helper);
+        if (ok) {
+          setCopied(true);
+          return;
+        }
+      } catch {
+        // Fall through to visible manual-copy guidance.
+      }
       setCopied(false);
+      setCopyFailed(true);
     }
   };
 
   const handleReset = () => {
     setFormattedBrief(null);
     setCopied(false);
+    setCopyFailed(false);
     setErrors({});
     setName("");
     setContact("");
@@ -157,7 +187,7 @@ export function ContactClient() {
               {copy.channels.map((channel) => (
                 <div
                   key={channel.label.en}
-                  className="rounded-[24px] bg-gallery-white p-5 sm:p-6"
+                  className="rounded-[28px] bg-gallery-white p-5 sm:p-6"
                 >
                   <p className="text-[12px] font-semibold text-launch-orange">
                     {pickText(channel.label, lang)}
@@ -175,7 +205,7 @@ export function ContactClient() {
             <div className="pt-2">
               <Link
                 href="/products"
-                className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 hover:underline"
+                className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
                 {lang === "ms"
                   ? "Kembali ke katalog produk"
@@ -223,6 +253,15 @@ export function ContactClient() {
                     {pickText(formCopy.sendAnother, lang)}
                   </button>
                 </div>
+
+                {copyFailed && (
+                  <p
+                    role="alert"
+                    className="text-[13px] font-medium text-launch-orange"
+                  >
+                    {pickText(formCopy.copyFailed, lang)}
+                  </p>
+                )}
               </div>
             ) : (
               <form
@@ -235,7 +274,7 @@ export function ContactClient() {
                     ref={errorSummaryRef}
                     role="alert"
                     tabIndex={-1}
-                    className="rounded-[18px] border border-launch-orange bg-studio-mist p-4 text-[14px] text-ink"
+                    className="rounded-[20px] border border-launch-orange bg-studio-mist p-4 text-[14px] text-ink"
                   >
                     <p className="font-semibold text-launch-orange">
                       {pickText(formCopy.errors.summaryPrefix, lang)}
@@ -274,7 +313,7 @@ export function ContactClient() {
                         errors.name ? "contact-name-error" : undefined
                       }
                       placeholder={pickText(formCopy.namePlaceholder, lang)}
-                      className="min-h-[46px] w-full rounded-[14px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                      className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
                     {errors.name && (
                       <p
@@ -313,7 +352,7 @@ export function ContactClient() {
                         errors.contact ? "contact-channel-error" : undefined
                       }
                       placeholder={pickText(formCopy.contactPlaceholder, lang)}
-                      className="min-h-[46px] w-full rounded-[14px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                      className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
                     {errors.contact && (
                       <p
@@ -338,7 +377,7 @@ export function ContactClient() {
                     name="topic"
                     value={topic}
                     onChange={(e) => setTopic(e.target.value as TopicKey)}
-                    className="min-h-[46px] w-full rounded-[14px] border border-steel bg-gallery-white px-4 text-[15px] text-ink"
+                    className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink"
                   >
                     {(Object.keys(formCopy.topics) as TopicKey[]).map((key) => (
                       <option key={key} value={key}>
@@ -363,7 +402,7 @@ export function ContactClient() {
                       value={product}
                       onChange={(e) => setProduct(e.target.value)}
                       placeholder={pickText(formCopy.productPlaceholder, lang)}
-                      className="min-h-[46px] w-full rounded-[14px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                      className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
                   </div>
 
@@ -381,7 +420,7 @@ export function ContactClient() {
                       value={quantity}
                       onChange={(e) => setQuantity(e.target.value)}
                       placeholder={pickText(formCopy.quantityPlaceholder, lang)}
-                      className="min-h-[46px] w-full rounded-[14px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                      className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
                   </div>
                 </div>
@@ -410,7 +449,7 @@ export function ContactClient() {
                       errors.message ? "contact-message-error" : undefined
                     }
                     placeholder={pickText(formCopy.messagePlaceholder, lang)}
-                    className="w-full rounded-[16px] border border-steel bg-gallery-white p-4 text-[15px] text-ink placeholder:text-slate"
+                    className="w-full rounded-[12px] border border-steel bg-gallery-white p-4 text-[15px] text-ink placeholder:text-slate"
                   />
                   {errors.message && (
                     <p
@@ -426,7 +465,7 @@ export function ContactClient() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="min-h-[48px] w-full rounded-full bg-pricing-blue px-6 py-3 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 disabled:bg-control-gray disabled:text-slate sm:w-auto"
+                    className="min-h-[48px] w-full rounded-full bg-pricing-blue px-6 py-3 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 disabled:bg-control-gray disabled:text-[#525256] sm:w-auto"
                   >
                     {submitting
                       ? pickText(formCopy.submitBusy, lang)

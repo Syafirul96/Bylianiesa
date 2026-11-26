@@ -82,6 +82,13 @@
     outline: 2px solid var(--color-apple-blue);
     outline-offset: 2px;
   }
+
+  /* Keep focused inputs clear of mobile on-screen keyboards (R-03) */
+  input,
+  textarea,
+  select {
+    scroll-margin-bottom: 120px;
+  }
 }
 
 /* Skip link for keyboard navigation */

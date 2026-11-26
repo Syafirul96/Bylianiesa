@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_COPY, pickText } from "@/data/content";
@@ -18,6 +18,27 @@ export function HighlightsCarousel() {
     setActiveIndex((prev) => (prev === cards.length - 1 ? 0 : prev + 1));
   };
 
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    idx: number
+  ) => {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (idx + 1) % cards.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (idx - 1 + cards.length) % cards.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = cards.length - 1;
+    }
+    if (nextIndex !== null) {
+      event.preventDefault();
+      setActiveIndex(nextIndex);
+      document.getElementById(`highlight-tab-${cards[nextIndex].id}`)?.focus();
+    }
+  };
+
   const current = cards[activeIndex];
 
   return (
@@ -32,14 +53,19 @@ export function HighlightsCarousel() {
           </h2>
           <Link
             href="/products"
-            className="inline-flex min-h-[44px] items-center text-[17px] font-normal tracking-[-0.022em] text-apple-blue underline-offset-4 hover:underline"
+            className="inline-flex min-h-[44px] items-center text-[17px] font-normal tracking-[-0.022em] text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
           >
             {pickText(SITE_COPY.highlights.linkLabel, lang)}
           </Link>
         </div>
 
         {/* Featured 28px-radius shadowless Highlights Media Card (DESIGN.md Highlights Stage) */}
-        <div className="mt-8 overflow-hidden rounded-[28px] bg-gallery-white">
+        <div
+          id={`highlight-panel-${current.id}`}
+          role="tabpanel"
+          aria-labelledby={`highlight-tab-${current.id}`}
+          className="mt-8 overflow-hidden rounded-[28px] bg-gallery-white"
+        >
           <div className="grid grid-cols-1 lg:grid-cols-12">
             <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-5 lg:p-12">
               <div>
@@ -65,12 +91,12 @@ export function HighlightsCarousel() {
             </div>
 
             <div className="bg-gallery-white p-4 pt-0 sm:p-6 sm:pt-0 lg:col-span-7 lg:p-8">
-              <div className="overflow-hidden rounded-[22px] bg-studio-mist">
+              <div className="overflow-hidden rounded-[20px] bg-studio-mist">
                 <img
                   src={current.image}
                   alt={pickText(current.imageAlt, lang)}
                   width={1200}
-                  height={900}
+                  height={896}
                   className="block aspect-[4/3] w-full object-cover"
                 />
               </div>
@@ -90,16 +116,20 @@ export function HighlightsCarousel() {
               return (
                 <button
                   key={card.id}
+                  id={`highlight-tab-${card.id}`}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
+                  aria-controls={`highlight-panel-${card.id}`}
+                  tabIndex={isSelected ? 0 : -1}
                   aria-label={`${pickText(SITE_COPY.highlights.slideAriaPrefix, lang)} ${index + 1}`}
                   onClick={() => setActiveIndex(index)}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full transition-colors hover:bg-ink/10"
+                  onKeyDown={(e) => handleTabKeyDown(e, index)}
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full transition-colors hover:bg-ink/10 active:bg-ink/20"
                 >
                   <span
                     className={`block h-2 rounded-full transition-all ${
-                      isSelected ? "w-7 bg-ink" : "w-2 bg-ink/45"
+                      isSelected ? "w-7 bg-ink" : "w-2 bg-ink/65"
                     }`}
                   />
                 </button>

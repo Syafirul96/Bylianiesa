@@ -9,13 +9,13 @@ import { SITE_COPY, pickText } from "@/data/content";
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Allocate ~68svh per second of video (min 320svh) so the 4.64s sequence gets
-// ~320svh of smooth pinned scroll (~0.73 screens per chapter).
-const SVH_PER_SECOND = 68;
-const DEFAULT_RUNWAY_SVH = 320;
-const MIN_RUNWAY_SVH = 320;
-// Reach 100% of video duration by 90% of the hero scroll runway, holding the finished
-// 5-part frame for the final 10% before releasing the viewport to the next section.
+// Allocate ~86svh per second of video (min 240svh) so the 3.02s sequence gets
+// ~260svh of smooth pinned scroll (~0.53 screens of scroll travel per chapter).
+const SVH_PER_SECOND = 86;
+const DEFAULT_RUNWAY_SVH = 260;
+const MIN_RUNWAY_SVH = 240;
+// Reach 100% of video duration by 90% of the hero scroll runway, holding the final
+// frame for the last 10% before releasing the viewport to the next section.
 const COMPLETION_SCROLL_RATIO = 0.9;
 
 export function HeroVideoSequence() {
@@ -252,7 +252,7 @@ export function HeroVideoSequence() {
                 {pickText(SITE_COPY.hero.primaryCta, lang)}
               </Link>
               <Link
-                href="/contact"
+                href="/contact?topic=bulk"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-[#141416]/75 px-5 py-2 text-[14px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-[#141416]/90 active:bg-[#141416] focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
                 {pickText(SITE_COPY.hero.secondaryCta, lang)}
@@ -270,8 +270,8 @@ export function HeroVideoSequence() {
             <img
               src="/images/products/craft-atelier.jpg"
               alt=""
-              width={1600}
-              height={900}
+              width={1376}
+              height={768}
               fetchPriority="high"
               className="h-full w-full object-contain object-center opacity-75"
             />

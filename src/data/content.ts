@@ -20,8 +20,8 @@ export const SITE_COPY = {
       en: "Bylianiesa Craft Studio",
     },
     headline: {
-      ms: "Setiap charm, setiap sambungan, dipasang dengan teliti.",
-      en: "Every charm, every link, assembled by hand.",
+      ms: "Setiap charm, setiap bahagian, dipasang dengan teliti.",
+      en: "Every charm, every piece, thoughtfully assembled.",
     },
     subheadline: {
       ms: "Charm resin comel, keychain custom nama, manik pastel, dan perkakasan DIY untuk para crafter handmade.",
@@ -32,21 +32,21 @@ export const SITE_COPY = {
       en: "Browse Product Catalog",
     },
     secondaryCta: {
-      ms: "Tanya Tempahan Custom",
-      en: "Request Custom Order",
+      ms: "Tempahan Borong",
+      en: "Wholesale Order",
     },
     scrollHint: {
-      ms: "Tatal ke bawah untuk melihat susunan komponen",
-      en: "Scroll down to inspect each hardware piece",
+      ms: "Tatal ke bawah untuk melihat keistimewaannya.",
+      en: "Scroll down to discover the magic.",
     },
     stages: [
       {
         id: "assembled",
         timeFraction: 0.06,
-        tag: { ms: "01 / Hasil Siap", en: "01 / Finished Piece" },
+        tag: { ms: "01 / Hasil Ciptaan", en: "01 / The Finished Creation" },
         title: {
-          ms: "Keychain akrilik custom siap pasang",
-          en: "Finished custom acrylic keychain",
+          ms: "Sedikit Charm, Dibuat Khas Untuk Anda.",
+          en: "A Little Charm, Made Uniquely Yours.",
         },
         body: {
           ms: "Watak akrilik jernih digabung dengan tag nama ukiran dan ring logam yang kemas.",
@@ -56,23 +56,23 @@ export const SITE_COPY = {
       {
         id: "disassembly",
         timeFraction: 0.34,
-        tag: { ms: "02 / Komponen Berasingan", en: "02 / Exploded Hardware" },
+        tag: { ms: "02 / Dicipta Dengan Teliti", en: "02 / Crafted to Perfection" },
         title: {
-          ms: "Setiap bahagian boleh dipilih sendiri",
-          en: "Every component chosen to match",
+          ms: "Perincian Kecil. Kenangan Indah.",
+          en: "Small Details. Beautiful Memories.",
         },
         body: {
-          ms: "Dari jump ring kecil hingga rantai penyambung, semua perkakasan tersedia untuk crafter DIY.",
-          en: "From twin jump rings to short link chains, every finding is available for your own DIY builds.",
+          ms: "Dari jump ring kecil hingga rantai penyambung, setiap perkakasan dipadankan dengan kemas untuk kegunaan harian.",
+          en: "From twin jump rings to short link chains, every finding is matched for lasting daily use.",
         },
       },
       {
         id: "knolling",
         timeFraction: 0.85,
-        tag: { ms: "03 / Meja Kraf", en: "03 / Craft Bench Layout" },
+        tag: { ms: "03 / Rekaan Tanpa Batas", en: "03 / Endless Designs" },
         title: {
-          ms: "Dari bahan mentah ke karya peribadi",
-          en: "From individual findings to a personal piece",
+          ms: "Dunia Rekaan Penuh Pesona.",
+          en: "A World of Charming Designs.",
         },
         body: {
           ms: "Pilih charm, manik huruf, dan cangkuk warna sepadan untuk hasil yang benar-benar milik anda.",
@@ -414,13 +414,13 @@ export const SITE_COPY = {
     form: {
       heading: { ms: "Borang Pertanyaan & Sebut Harga", en: "Inquiry & Quote Form" },
       nameLabel: { ms: "Nama anda", en: "Your name" },
-      namePlaceholder: { ms: "Contoh: Nurul Aina", en: "Your name" },
+      namePlaceholder: { ms: "Nama anda", en: "Your name" },
       contactLabel: { ms: "WhatsApp atau Emel", en: "WhatsApp or Email" },
-      contactPlaceholder: { ms: "01X-XXXXXXX atau emel@contoh.my", en: "Phone number or email@example.com" },
+      contactPlaceholder: { ms: "Nombor WhatsApp atau emel@contoh.my", en: "Phone number or email@example.com" },
       topicLabel: { ms: "Jenis pertanyaan", en: "Inquiry type" },
       topics: {
         custom: { ms: "Tempahan keychain custom nama", en: "Custom name keychain order" },
-        bulk: { ms: "Pembelian borong charms (50/100/200pcs)", en: "Bulk charm bundle (50/100/200pcs)" },
+        bulk: { ms: "Tempahan borong charms (50/100/200pcs)", en: "Wholesale / bulk charm order (50/100/200pcs)" },
         diy: { ms: "Stok manik & perkakasan DIY", en: "Beads & DIY hardware stock" },
         other: { ms: "Pertanyaan lain", en: "General inquiry" },
       },
@@ -440,6 +440,10 @@ export const SITE_COPY = {
       submitBusy: { ms: "Menyediakan ringkasan...", en: "Preparing summary..." },
       copyBrief: { ms: "Salin mesej pertanyaan", en: "Copy inquiry message" },
       copiedBrief: { ms: "Mesej disalin", en: "Message copied" },
+      copyFailed: {
+        ms: "Gagal menyalin secara automatik. Sila pilih dan salin teks ringkasan di atas.",
+        en: "Could not copy automatically. Please select and copy the summary above.",
+      },
       sendAnother: { ms: "Buat pertanyaan baharu", en: "Start another inquiry" },
       successTitle: {
         ms: "Ringkasan pertanyaan anda sedia.",

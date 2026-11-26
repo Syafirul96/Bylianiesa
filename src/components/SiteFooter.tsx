@@ -29,7 +29,7 @@ export function SiteFooter() {
               <li>
                 <Link
                   href="/"
-                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue"
+                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
                 >
                   {pickText(SITE_COPY.nav.home, lang)}
                 </Link>
@@ -37,7 +37,7 @@ export function SiteFooter() {
               <li>
                 <Link
                   href="/products"
-                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue"
+                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
                 >
                   {pickText(SITE_COPY.nav.products, lang)}
                 </Link>
@@ -45,7 +45,7 @@ export function SiteFooter() {
               <li>
                 <Link
                   href="/contact"
-                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue"
+                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
                 >
                   {pickText(SITE_COPY.nav.contact, lang)}
                 </Link>
@@ -62,7 +62,7 @@ export function SiteFooter() {
               <p>{pickText(SITE_COPY.footer.postageNote, lang)}</p>
               <Link
                 href="/contact"
-                className="inline-flex min-h-[44px] items-center font-medium text-apple-blue underline-offset-4 hover:underline"
+                className="inline-flex min-h-[44px] items-center font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
                 {pickText(SITE_COPY.nav.primaryCta, lang)}
               </Link>
@@ -80,7 +80,7 @@ export function SiteFooter() {
               type="button"
               onClick={() => setLang("ms")}
               aria-pressed={lang === "ms"}
-              className={`min-h-[44px] px-2 transition-colors ${
+              className={`min-h-[44px] rounded-[10px] px-2 transition-colors active:bg-control-gray ${
                 lang === "ms"
                   ? "font-semibold text-ink underline underline-offset-4"
                   : "text-slate hover:text-ink"
@@ -95,7 +95,7 @@ export function SiteFooter() {
               type="button"
               onClick={() => setLang("en")}
               aria-pressed={lang === "en"}
-              className={`min-h-[44px] px-2 transition-colors ${
+              className={`min-h-[44px] rounded-[10px] px-2 transition-colors active:bg-control-gray ${
                 lang === "en"
                   ? "font-semibold text-ink underline underline-offset-4"
                   : "text-slate hover:text-ink"

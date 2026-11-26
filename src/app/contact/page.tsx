@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ContactClient } from "@/components/ContactClient";
 
 export const metadata: Metadata = {
-  title: "Hubungi & Tempah Custom | Contact",
+  title: "Hubungi & Tempah Custom",
   description:
     "Hubungi Bylianiesa untuk tempahan keychain nama custom, pek borong charms, dan bekalan manik DIY.",
 };

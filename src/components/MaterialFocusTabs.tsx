@@ -12,16 +12,20 @@ export function MaterialFocusTabs() {
   const activeTab = tabs[selectedIndex];
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIndex: number | null = null;
     if (event.key === "ArrowRight") {
-      event.preventDefault();
-      const next = (idx + 1) % tabs.length;
-      setSelectedIndex(next);
-      document.getElementById(`material-tab-${tabs[next].id}`)?.focus();
+      nextIndex = (idx + 1) % tabs.length;
     } else if (event.key === "ArrowLeft") {
+      nextIndex = (idx - 1 + tabs.length) % tabs.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = tabs.length - 1;
+    }
+    if (nextIndex !== null) {
       event.preventDefault();
-      const prev = (idx - 1 + tabs.length) % tabs.length;
-      setSelectedIndex(prev);
-      document.getElementById(`material-tab-${tabs[prev].id}`)?.focus();
+      setSelectedIndex(nextIndex);
+      document.getElementById(`material-tab-${tabs[nextIndex].id}`)?.focus();
     }
   };
 
@@ -112,12 +116,12 @@ export function MaterialFocusTabs() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="overflow-hidden rounded-[22px] bg-studio-mist">
+            <div className="overflow-hidden rounded-[20px] bg-studio-mist">
               <img
                 src={activeTab.image}
                 alt={pickText(activeTab.imageAlt, lang)}
                 width={1200}
-                height={900}
+                height={896}
                 loading="lazy"
                 className="block aspect-[4/3] w-full object-cover"
               />

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProductsClient } from "@/components/ProductsClient";
 
 export const metadata: Metadata = {
-  title: "Produk & Bahan DIY | Products",
+  title: "Produk & Bahan DIY",
   description:
     "Katalog charms resin comel, pek borong, lobster clasp logam pastel, manik DIY, dan keychain nama custom dari Bylianiesa.",
 };
