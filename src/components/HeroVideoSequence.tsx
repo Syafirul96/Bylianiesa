@@ -9,13 +9,14 @@ import { SITE_COPY, pickText } from "@/data/content";
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Allocate ~48svh per second of video so a 10s sequence gets ~480svh of smooth pinned scroll.
-const SVH_PER_SECOND = 48;
-const DEFAULT_RUNWAY_SVH = 480;
+// Allocate ~68svh per second of video (min 320svh) so the 4.64s sequence gets
+// ~320svh of smooth pinned scroll (~0.73 screens per chapter).
+const SVH_PER_SECOND = 68;
+const DEFAULT_RUNWAY_SVH = 320;
 const MIN_RUNWAY_SVH = 320;
-// Reach 100% of video duration by 92% of the hero scroll runway, holding the finished
-// frame for the final 8% before releasing the viewport to the next section.
-const COMPLETION_SCROLL_RATIO = 0.92;
+// Reach 100% of video duration by 90% of the hero scroll runway, holding the finished
+// 5-part frame for the final 10% before releasing the viewport to the next section.
+const COMPLETION_SCROLL_RATIO = 0.9;
 
 export function HeroVideoSequence() {
   const { lang } = useLanguage();
@@ -142,7 +143,7 @@ export function HeroVideoSequence() {
         const next = scrollProgress > 0.025;
         return prev === next ? prev : next;
       });
-      // Map 0..0.92 of scroll runway to 0..1.00 of full video duration so the video
+      // Map 0..0.90 of scroll runway to 0..1.00 of full video duration so the video
       // always reaches 100% completion before the hero releases to the next section.
       targetVideoProgress = Math.max(
         0,
@@ -219,18 +220,51 @@ export function HeroVideoSequence() {
           : "relative w-full bg-[#141416]"
       }
     >
-      {/* Full-viewport sticky hero stage locked until the full video sequence finishes */}
+      {/* Full-viewport sticky hero stage sized so the entire 16:9 video shows uncropped */}
       <div
         className={
           reducedMotion
-            ? "relative flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip"
-            : "sticky top-14 flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip"
+            ? "relative flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip bg-[#141416]"
+            : "sticky top-14 flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip bg-[#141416]"
         }
       >
-        {/* Background Video Layer */}
+        {/* Top Editorial Copy & CTAs */}
+        <div className="relative z-10 w-full pb-2.5 pt-4 sm:pb-4 sm:pt-7 lg:bg-[linear-gradient(180deg,rgba(20,20,22,0.84)_0%,rgba(20,20,22,0.74)_76%,rgba(20,20,22,0)_100%)] lg:pb-12 lg:pt-10">
+          <div className="mx-auto max-w-[980px] px-4 text-center sm:px-6">
+            <p className="type-kicker text-gallery-white">
+              {pickText(SITE_COPY.hero.kicker, lang)}
+            </p>
+            <h1
+              id="hero-heading"
+              className="type-hero mx-auto mt-2 max-w-[16ch] text-gallery-white sm:mt-2.5"
+            >
+              {pickText(SITE_COPY.hero.headline, lang)}
+            </h1>
+            <p className="mx-auto mt-2.5 max-w-[48ch] text-[14px] leading-snug tracking-[-0.015em] text-control-gray sm:mt-3.5 sm:text-[17px] sm:leading-[1.45]">
+              {pickText(SITE_COPY.hero.subheadline, lang)}
+            </p>
+
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 sm:mt-5 sm:gap-3.5">
+              <Link
+                href="/products"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
+              >
+                {pickText(SITE_COPY.hero.primaryCta, lang)}
+              </Link>
+              <Link
+                href="/contact"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-[#141416]/75 px-5 py-2 text-[14px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-[#141416]/90 active:bg-[#141416] focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
+              >
+                {pickText(SITE_COPY.hero.secondaryCta, lang)}
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Full Uncropped 16:9 Video: full-width aspect-video on mobile/tablet, full-bleed object-contain backdrop on desktop */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden bg-[#141416]"
+          className="pointer-events-none relative my-auto aspect-video w-full overflow-hidden bg-[#141416] lg:absolute lg:inset-0 lg:my-0 lg:aspect-auto lg:h-full lg:w-full"
         >
           {videoError ? (
             <img
@@ -239,12 +273,12 @@ export function HeroVideoSequence() {
               width={1600}
               height={900}
               fetchPriority="high"
-              className="h-full w-full object-cover object-center opacity-70"
+              className="h-full w-full object-contain object-center opacity-75"
             />
           ) : (
             <video
               ref={videoRef}
-              src="/video/hero-sequence.mp4"
+              src="/video/hero-showcase.mp4"
               width={1280}
               height={720}
               muted
@@ -253,55 +287,23 @@ export function HeroVideoSequence() {
               disablePictureInPicture
               disableRemotePlayback
               tabIndex={-1}
-              className="h-full w-full object-cover object-center"
+              className="h-full w-full object-contain object-center"
             />
           )}
 
-          {/* Subtle neutral veil keeping foreground edges steady over bright frames */}
-          <div className="absolute inset-0 bg-[#141416]/15" />
+          {/* Soft 16px edge blend on mobile/tablet so video edges melt into #141416 canvas */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-5 bg-[linear-gradient(180deg,#141416_0%,rgba(20,20,22,0)_100%)] lg:hidden" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-[linear-gradient(0deg,#141416_0%,rgba(20,20,22,0)_100%)] lg:hidden" />
         </div>
 
-        {/* Top Editorial Copy & CTAs backed by contrast-verified top scrim (WCAG AA >= 5.8:1) */}
-        <div className="relative z-10 w-full bg-[linear-gradient(180deg,rgba(20,20,22,0.84)_0%,rgba(20,20,22,0.74)_76%,rgba(20,20,22,0)_100%)] pb-11 pt-6 sm:pb-16 sm:pt-11 lg:pt-14">
-          <div className="mx-auto max-w-[980px] px-4 text-center sm:px-6">
-            <p className="type-kicker text-gallery-white">
-              {pickText(SITE_COPY.hero.kicker, lang)}
-            </p>
-            <h1
-              id="hero-heading"
-              className="type-hero mx-auto mt-2.5 max-w-[16ch] text-gallery-white sm:mt-3"
-            >
-              {pickText(SITE_COPY.hero.headline, lang)}
-            </h1>
-            <p className="type-body mx-auto mt-3.5 max-w-[52ch] text-control-gray sm:mt-4">
-              {pickText(SITE_COPY.hero.subheadline, lang)}
-            </p>
-
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3 sm:mt-6 sm:gap-4">
-              <Link
-                href="/products"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[15px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 focus-visible:outline-gallery-white"
-              >
-                {pickText(SITE_COPY.hero.primaryCta, lang)}
-              </Link>
-              <Link
-                href="/contact"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-[#141416]/75 px-6 py-2.5 text-[15px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-[#141416]/90 active:bg-[#141416] focus-visible:outline-gallery-white"
-              >
-                {pickText(SITE_COPY.hero.secondaryCta, lang)}
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Open central window so the full-bleed keychain video stays unobstructed */}
+        {/* Desktop-only open central window separating top header from bottom caption */}
         <div
           aria-hidden="true"
-          className="pointer-events-none relative z-10 min-h-[120px] flex-1 sm:min-h-[160px]"
+          className="pointer-events-none relative z-10 hidden lg:block lg:min-h-[160px] lg:flex-1"
         />
 
         {/* Refined Centered Editorial Stage Signature (no control bar) */}
-        <div className="relative z-10 w-full bg-[linear-gradient(0deg,rgba(20,20,22,0.88)_0%,rgba(20,20,22,0.74)_68%,rgba(20,20,22,0)_100%)] pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-12 sm:pb-10">
+        <div className="relative z-10 w-full pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 sm:pb-6 sm:pt-4 lg:bg-[linear-gradient(0deg,rgba(20,20,22,0.88)_0%,rgba(20,20,22,0.74)_68%,rgba(20,20,22,0)_100%)] lg:pb-8 lg:pt-12">
           <div className="mx-auto flex max-w-[640px] flex-col items-center px-5 text-center sm:px-6">
             <div className="inline-flex items-center gap-2.5 text-[12px] font-medium tracking-[0.04em] text-studio-mist">
               <span className="tabular-nums text-control-gray">
@@ -316,12 +318,12 @@ export function HeroVideoSequence() {
 
             <p
               key={currentStage.id}
-              className="mt-2 max-w-[32ch] text-[16px] font-medium leading-snug tracking-[-0.015em] text-gallery-white sm:max-w-[42ch] sm:text-[19px]"
+              className="mt-1.5 max-w-[32ch] text-[15px] font-medium leading-snug tracking-[-0.015em] text-gallery-white sm:mt-2 sm:max-w-[42ch] sm:text-[18px]"
             >
               {pickText(currentStage.title, lang)}
             </p>
 
-            <p className="mt-1 hidden max-w-[48ch] text-[13px] leading-relaxed text-control-gray sm:block">
+            <p className="mt-1 hidden max-w-[48ch] text-[13px] leading-relaxed text-control-gray lg:block">
               {pickText(currentStage.body, lang)}
             </p>
 
@@ -329,7 +331,7 @@ export function HeroVideoSequence() {
             {!reducedMotion && (
               <div
                 aria-hidden="true"
-                className="mt-4 flex items-center justify-center gap-2"
+                className="mt-3 flex items-center justify-center gap-2 sm:mt-3.5"
               >
                 {stages.map((stage, idx) => (
                   <span
@@ -355,7 +357,7 @@ export function HeroVideoSequence() {
               <p
                 aria-live="polite"
                 aria-hidden={videoReady && hasScrolled}
-                className={`mt-2.5 text-[12px] tracking-[0.01em] text-control-gray transition-opacity duration-300 ${
+                className={`mt-2 text-[12px] tracking-[0.01em] text-control-gray transition-opacity duration-300 ${
                   !videoReady && !videoError
                     ? "opacity-100"
                     : hasScrolled
