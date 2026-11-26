@@ -17,12 +17,12 @@ interface LanguageContextValue {
   toggleLang: () => void;
 }
 
-const STORAGE_KEY = "bylianiesa-locale";
+const STORAGE_KEY = "bylianiesa-locale-v2";
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Locale>("ms");
+  const [lang, setLangState] = useState<Locale>("en");
 
   useEffect(() => {
     try {
@@ -31,7 +31,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         setLangState(saved);
       }
     } catch {
-      // Storage unavailable; keep default Bahasa Malaysia locale.
+      // Storage unavailable; keep default English locale.
     }
   }, []);
 

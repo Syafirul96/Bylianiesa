@@ -118,15 +118,14 @@ export function HeroVideoSequence() {
     }
     if (!bitmap) return;
 
-    const ctx = canvas.getContext("2d", { alpha: false });
+    const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
     const cw = canvas.width;
     const ch = canvas.height;
     if (cw === 0 || ch === 0) return;
 
-    ctx.fillStyle = "#141416";
-    ctx.fillRect(0, 0, cw, ch);
+    ctx.clearRect(0, 0, cw, ch);
 
     const scale = Math.min(cw / bitmap.width, ch / bitmap.height);
     const drawW = bitmap.width * scale;
@@ -618,20 +617,72 @@ export function HeroVideoSequence() {
       style={reducedMotion ? undefined : { minHeight: `${RUNWAY_SVH}svh` }}
       className={
         reducedMotion
-          ? "relative w-full bg-[#141416] min-h-[calc(100dvh-3.5rem)]"
-          : "relative w-full bg-[#141416]"
+          ? "relative w-full bg-[#121215] min-h-[calc(100dvh-3.5rem)]"
+          : "relative w-full bg-[#121215]"
       }
     >
       {/* Full-viewport sticky hero stage sized so the entire 16:9 sequence shows uncropped */}
       <div
         className={
           reducedMotion
-            ? "relative flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip bg-[#141416]"
-            : "sticky top-14 flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip bg-[#141416]"
+            ? "relative flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip bg-[#121215]"
+            : "sticky top-14 flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip bg-[#121215]"
         }
       >
+        {/* Subtle brand-derived craft-studio ambient light washes (blush rose, champagne gold,
+            studio sky & soft mint from Bylianiesa charms/clasps) shifting gently with scroll stage */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        >
+          {/* Stage 01 wash: warm blush rose upper-left, champagne gold upper-right, soft sky-mint below */}
+          <div
+            className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+              activeStage === 0 || reducedMotion ? "opacity-100" : "opacity-0"
+            }`}
+            style={{
+              backgroundImage: [
+                "radial-gradient(64% 48% at 14% 12%, rgba(236, 140, 172, 0.22) 0%, rgba(236, 140, 172, 0) 70%)",
+                "radial-gradient(60% 46% at 86% 16%, rgba(234, 178, 104, 0.19) 0%, rgba(234, 178, 104, 0) 68%)",
+                "radial-gradient(58% 44% at 22% 92%, rgba(88, 170, 232, 0.21) 0%, rgba(88, 170, 232, 0) 70%)",
+                "radial-gradient(54% 42% at 80% 88%, rgba(112, 206, 180, 0.17) 0%, rgba(112, 206, 180, 0) 68%)",
+              ].join(", "),
+            }}
+          />
+
+          {/* Stage 02 wash: cool studio sky upper-left, warm champagne right, blush rose lower-left */}
+          <div
+            className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+              activeStage === 1 && !reducedMotion ? "opacity-100" : "opacity-0"
+            }`}
+            style={{
+              backgroundImage: [
+                "radial-gradient(62% 48% at 18% 14%, rgba(88, 170, 232, 0.21) 0%, rgba(88, 170, 232, 0) 70%)",
+                "radial-gradient(60% 46% at 84% 20%, rgba(234, 178, 104, 0.20) 0%, rgba(234, 178, 104, 0) 68%)",
+                "radial-gradient(58% 44% at 22% 88%, rgba(236, 140, 172, 0.20) 0%, rgba(236, 140, 172, 0) 70%)",
+                "radial-gradient(54% 42% at 78% 86%, rgba(112, 206, 180, 0.18) 0%, rgba(112, 206, 180, 0) 68%)",
+              ].join(", "),
+            }}
+          />
+
+          {/* Stage 03 wash: balanced pastel mint, blush rose, and champagne craft palette */}
+          <div
+            className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+              activeStage === 2 && !reducedMotion ? "opacity-100" : "opacity-0"
+            }`}
+            style={{
+              backgroundImage: [
+                "radial-gradient(64% 48% at 16% 16%, rgba(112, 206, 180, 0.21) 0%, rgba(112, 206, 180, 0) 70%)",
+                "radial-gradient(60% 46% at 84% 14%, rgba(236, 140, 172, 0.21) 0%, rgba(236, 140, 172, 0) 68%)",
+                "radial-gradient(58% 44% at 28% 90%, rgba(234, 178, 104, 0.19) 0%, rgba(234, 178, 104, 0) 70%)",
+                "radial-gradient(56% 42% at 78% 90%, rgba(88, 170, 232, 0.20) 0%, rgba(88, 170, 232, 0) 68%)",
+              ].join(", "),
+            }}
+          />
+        </div>
+
         {/* Top Editorial Copy & CTAs */}
-        <div className="relative z-10 w-full pb-2.5 pt-4 sm:pb-4 sm:pt-7 lg:bg-[linear-gradient(180deg,rgba(20,20,22,0.84)_0%,rgba(20,20,22,0.74)_76%,rgba(20,20,22,0)_100%)] lg:pb-12 lg:pt-10">
+        <div className="relative z-10 w-full pb-2.5 pt-4 sm:pb-4 sm:pt-7 lg:bg-[linear-gradient(180deg,rgba(18,18,21,0.72)_0%,rgba(18,18,21,0.52)_72%,rgba(18,18,21,0)_100%)] lg:pb-12 lg:pt-10">
           <div className="mx-auto max-w-[980px] px-4 text-center sm:px-6">
             <p className="type-kicker text-gallery-white">
               {pickText(SITE_COPY.hero.kicker, lang)}
@@ -655,7 +706,7 @@ export function HeroVideoSequence() {
               </Link>
               <Link
                 href="/contact?topic=bulk"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-[#141416]/75 px-5 py-2 text-[14px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-[#141416]/90 active:bg-[#141416] focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-[#121215]/70 px-5 py-2 text-[14px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-[#121215]/90 active:bg-[#121215] focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
                 {pickText(SITE_COPY.hero.secondaryCta, lang)}
               </Link>
@@ -666,7 +717,7 @@ export function HeroVideoSequence() {
         {/* Full Uncropped 16:9 Stage: WebCodecs canvas frame scrubber with safe video/image fallback */}
         <div
           aria-hidden="true"
-          className="pointer-events-none relative my-auto aspect-video w-full overflow-hidden bg-[#141416] lg:absolute lg:inset-0 lg:my-0 lg:aspect-auto lg:h-full lg:w-full"
+          className="hero-media-feather pointer-events-none relative z-[1] my-auto aspect-video w-full overflow-hidden lg:absolute lg:inset-0 lg:my-0 lg:aspect-auto lg:h-full lg:w-full"
         >
           {renderMode === "error" ? (
             <img
@@ -699,11 +750,21 @@ export function HeroVideoSequence() {
               className="block h-full w-full"
             />
           )}
-
-          {/* Soft edge blend on mobile/tablet so media edges melt into #141416 canvas */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-5 bg-[linear-gradient(180deg,#141416_0%,rgba(20,20,22,0)_100%)] lg:hidden" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-[linear-gradient(0deg,#141416_0%,rgba(20,20,22,0)_100%)] lg:hidden" />
         </div>
+
+        {/* Subtle desktop peripheral color veil so wide 16:9 viewports keep soft edge warmth without tinting center product */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[5] hidden lg:block"
+          style={{
+            backgroundImage: [
+              "radial-gradient(48% 36% at 10% 10%, rgba(236, 140, 172, 0.14) 0%, rgba(236, 140, 172, 0) 70%)",
+              "radial-gradient(48% 36% at 90% 12%, rgba(234, 178, 104, 0.13) 0%, rgba(234, 178, 104, 0) 70%)",
+              "radial-gradient(46% 34% at 16% 92%, rgba(88, 170, 232, 0.13) 0%, rgba(88, 170, 232, 0) 70%)",
+              "radial-gradient(46% 34% at 86% 90%, rgba(112, 206, 180, 0.11) 0%, rgba(112, 206, 180, 0) 70%)",
+            ].join(", "),
+          }}
+        />
 
         {/* Desktop-only open central window separating top header from bottom caption */}
         <div
@@ -712,7 +773,7 @@ export function HeroVideoSequence() {
         />
 
         {/* Refined Centered Editorial Stage Signature (no control bar) */}
-        <div className="relative z-10 w-full pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 sm:pb-6 sm:pt-4 lg:bg-[linear-gradient(0deg,rgba(20,20,22,0.88)_0%,rgba(20,20,22,0.74)_68%,rgba(20,20,22,0)_100%)] lg:pb-8 lg:pt-12">
+        <div className="relative z-10 w-full pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 sm:pb-6 sm:pt-4 lg:bg-[linear-gradient(0deg,rgba(18,18,21,0.78)_0%,rgba(18,18,21,0.58)_68%,rgba(18,18,21,0)_100%)] lg:pb-8 lg:pt-12">
           <div className="mx-auto flex max-w-[640px] flex-col items-center px-5 text-center sm:px-6">
             <div className="inline-flex items-center gap-2.5 text-[12px] font-medium tracking-[0.04em] text-studio-mist">
               <span className="tabular-nums text-control-gray">

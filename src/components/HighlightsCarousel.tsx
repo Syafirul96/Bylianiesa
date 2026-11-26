@@ -1,22 +1,140 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_COPY, pickText } from "@/data/content";
 
+const AUTOPLAY_DURATION_MS = 5000;
+
 export function HighlightsCarousel() {
   const { lang } = useLanguage();
-  const [activeIndex, setActiveIndex] = useState(0);
   const cards = SITE_COPY.highlights.cards;
+  const sectionRef = useRef<HTMLElement>(null);
+  const progressFillRef = useRef<HTMLSpanElement>(null);
+  const elapsedRef = useRef(0);
 
-  const goPrev = () => {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isKeyboardFocused, setIsKeyboardFocused] = useState(false);
+  const [isInView, setIsInView] = useState(true);
+  const [isTabHidden, setIsTabHidden] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  const selectSlide = useCallback((index: number) => {
+    elapsedRef.current = 0;
+    setActiveIndex(index);
+  }, []);
+
+  const goPrev = useCallback(() => {
+    elapsedRef.current = 0;
     setActiveIndex((prev) => (prev === 0 ? cards.length - 1 : prev - 1));
-  };
+  }, [cards.length]);
 
-  const goNext = () => {
+  const goNext = useCallback(() => {
+    elapsedRef.current = 0;
     setActiveIndex((prev) => (prev === cards.length - 1 ? 0 : prev + 1));
-  };
+  }, [cards.length]);
+
+  // Respect prefers-reduced-motion: stop automatic rotation by default (R-39)
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncMotion = (matches: boolean) => {
+      setReducedMotion(matches);
+      if (matches) {
+        setIsPaused(true);
+      }
+    };
+    syncMotion(mq.matches);
+
+    const onChange = (event: MediaQueryListEvent) => syncMotion(event.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // Pause autoplay while offscreen to save battery & ensure fresh 5s pacing on arrival
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsInView(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Pause autoplay when browser tab is backgrounded
+  useEffect(() => {
+    const onVisibility = () => {
+      setIsTabHidden(document.visibilityState === "hidden");
+    };
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  const shouldRunAutoplay =
+    !isPaused &&
+    !isHovered &&
+    !isKeyboardFocused &&
+    isInView &&
+    !isTabHidden;
+
+  // Single rAF clock drives both the 5-second progress fill and slide advancement
+  // so bar completion and next-slide transition stay perfectly synchronized.
+  useEffect(() => {
+    if (!shouldRunAutoplay) {
+      if (progressFillRef.current) {
+        const frozenRatio =
+          reducedMotion || (isPaused && elapsedRef.current === 0)
+            ? 1
+            : Math.min(1, elapsedRef.current / AUTOPLAY_DURATION_MS);
+        progressFillRef.current.style.transform = `scaleX(${frozenRatio})`;
+      }
+      return;
+    }
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(100, Math.max(0, now - lastTime));
+      lastTime = now;
+      elapsedRef.current += dt;
+
+      const progress = Math.min(1, elapsedRef.current / AUTOPLAY_DURATION_MS);
+      if (progressFillRef.current) {
+        progressFillRef.current.style.transform = `scaleX(${progress})`;
+      }
+
+      if (elapsedRef.current >= AUTOPLAY_DURATION_MS) {
+        elapsedRef.current = 0;
+        setActiveIndex((prev) => (prev === cards.length - 1 ? 0 : prev + 1));
+        return;
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [shouldRunAutoplay, activeIndex, cards.length, reducedMotion, isPaused]);
 
   const handleTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -34,8 +152,32 @@ export function HighlightsCarousel() {
     }
     if (nextIndex !== null) {
       event.preventDefault();
-      setActiveIndex(nextIndex);
+      selectSlide(nextIndex);
       document.getElementById(`highlight-tab-${cards[nextIndex].id}`)?.focus();
+    }
+  };
+
+  const handlePointerEnter = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse") {
+      setIsHovered(true);
+    }
+  };
+
+  const handlePointerLeave = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse") {
+      setIsHovered(false);
+    }
+  };
+
+  const handleFocusCapture = (event: FocusEvent<HTMLElement>) => {
+    if (event.target instanceof HTMLElement && event.target.matches(":focus-visible")) {
+      setIsKeyboardFocused(true);
+    }
+  };
+
+  const handleBlurCapture = (event: FocusEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsKeyboardFocused(false);
     }
   };
 
@@ -43,7 +185,13 @@ export function HighlightsCarousel() {
 
   return (
     <section
+      ref={sectionRef}
       aria-labelledby="highlights-heading"
+      aria-roledescription="carousel"
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onFocusCapture={handleFocusCapture}
+      onBlurCapture={handleBlurCapture}
       className="bg-studio-mist py-16 sm:py-20 lg:py-[90px]"
     >
       <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
@@ -64,9 +212,13 @@ export function HighlightsCarousel() {
           id={`highlight-panel-${current.id}`}
           role="tabpanel"
           aria-labelledby={`highlight-tab-${current.id}`}
+          aria-live={isPaused ? "polite" : "off"}
           className="mt-8 overflow-hidden rounded-[28px] bg-gallery-white"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12">
+          <div
+            key={current.id}
+            className="highlight-panel-enter grid grid-cols-1 lg:grid-cols-12"
+          >
             <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-5 lg:p-12">
               <div>
                 <p className="text-[12px] font-semibold tracking-[-0.01em] text-launch-orange">
@@ -104,37 +256,87 @@ export function HighlightsCarousel() {
           </div>
         </div>
 
-        {/* Carousel Playback Controls (DESIGN.md translucent control pill + prev/next) */}
+        {/* Carousel Playback Controls (DESIGN.md translucent control pill + 5s progress bar + pause + prev/next) */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <div
-            role="tablist"
-            aria-label={pickText(SITE_COPY.highlights.heading, lang)}
-            className="inline-flex items-center gap-2 rounded-[36px] bg-[#d2d2d7]/65 px-3 py-1.5"
-          >
-            {cards.map((card, index) => {
-              const isSelected = index === activeIndex;
-              return (
-                <button
-                  key={card.id}
-                  id={`highlight-tab-${card.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  aria-controls={`highlight-panel-${card.id}`}
-                  tabIndex={isSelected ? 0 : -1}
-                  aria-label={`${pickText(SITE_COPY.highlights.slideAriaPrefix, lang)} ${index + 1}`}
-                  onClick={() => setActiveIndex(index)}
-                  onKeyDown={(e) => handleTabKeyDown(e, index)}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full transition-colors hover:bg-ink/10 active:bg-ink/20"
-                >
-                  <span
-                    className={`block h-2 rounded-full transition-all ${
-                      isSelected ? "w-7 bg-ink" : "w-2 bg-ink/65"
+          <div className="flex items-center gap-2.5">
+            <div
+              role="tablist"
+              aria-label={pickText(SITE_COPY.highlights.heading, lang)}
+              className="inline-flex items-center gap-1 rounded-[36px] bg-[#d2d2d7]/65 px-2.5 py-1.5"
+            >
+              {cards.map((card, index) => {
+                const isSelected = index === activeIndex;
+                return (
+                  <button
+                    key={card.id}
+                    id={`highlight-tab-${card.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    aria-controls={`highlight-panel-${card.id}`}
+                    tabIndex={isSelected ? 0 : -1}
+                    aria-label={`${pickText(SITE_COPY.highlights.slideAriaPrefix, lang)} ${index + 1}`}
+                    onClick={() => selectSlide(index)}
+                    onKeyDown={(e) => handleTabKeyDown(e, index)}
+                    className={`flex min-h-[44px] items-center justify-center rounded-full transition-[min-width,padding,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink/10 active:bg-ink/20 ${
+                      isSelected ? "min-w-[56px] px-2" : "min-w-[44px]"
                     }`}
-                  />
-                </button>
-              );
-            })}
+                  >
+                    {isSelected ? (
+                      <span
+                        aria-hidden="true"
+                        className="relative block h-2 w-11 overflow-hidden rounded-full bg-ink/25"
+                      >
+                        <span
+                          ref={progressFillRef}
+                          className="block h-full w-full origin-left scale-x-0 rounded-full bg-ink will-change-transform"
+                        />
+                      </span>
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="block h-2 w-2 rounded-full bg-ink/65 transition-colors"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsPaused((prev) => !prev)}
+              aria-pressed={isPaused}
+              aria-label={
+                isPaused
+                  ? pickText(SITE_COPY.highlights.playLabel, lang)
+                  : pickText(SITE_COPY.highlights.pauseLabel, lang)
+              }
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#d2d2d7]/65 text-ink transition-colors hover:bg-[#d2d2d7] active:bg-hairline-silver"
+            >
+              {isPaused ? (
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 14 14"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M4 2.5L11.5 7L4 11.5V2.5Z" />
+                </svg>
+              ) : (
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 14 14"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="2.5" width="2.75" height="9" rx="0.9" />
+                  <rect x="8.25" y="2.5" width="2.75" height="9" rx="0.9" />
+                </svg>
+              )}
+            </button>
           </div>
 
           <div className="flex items-center gap-2">

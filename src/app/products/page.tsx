@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ProductsClient } from "@/components/ProductsClient";
 
 export const metadata: Metadata = {
-  title: "Produk & Bahan DIY",
+  title: "Products & DIY Supplies",
   description:
-    "Katalog charms resin comel, pek borong, lobster clasp logam pastel, manik DIY, dan keychain nama custom dari Bylianiesa.",
+    "Catalog of cute resin charms, bulk charm packs, pastel metal lobster clasps, DIY beads, and custom name keychains from Bylianiesa.",
 };
 
 export default function ProductsPage() {
