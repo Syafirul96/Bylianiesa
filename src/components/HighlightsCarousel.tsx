@@ -3,55 +3,258 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
+  type TransitionEvent,
+  type WheelEvent,
 } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_COPY, pickText } from "@/data/content";
 
 const AUTOPLAY_DURATION_MS = 5000;
+const IDLE_RESUME_MS = 10000;
+const CLONE_COUNT = 2;
+const SLIDE_TRANSITION_MS = 640;
+const WHEEL_COOLDOWN_MS = 620;
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+type PauseMode = "playing" | "idle-wait" | "manual";
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastTime: number;
+  velocityX: number;
+  currentDx: number;
+  slideStep: number;
+  locked: null | "horizontal" | "vertical";
+}
 
 export function HighlightsCarousel() {
   const { lang } = useLanguage();
   const cards = SITE_COPY.highlights.cards;
+  const totalCards = cards.length;
+
   const sectionRef = useRef<HTMLElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
   const progressFillRef = useRef<HTMLSpanElement>(null);
+
   const elapsedRef = useRef(0);
+  const idleTimerRef = useRef<number | null>(null);
+  const cloneSnapTimerRef = useRef<number | null>(null);
+  const lastWheelAtRef = useRef(0);
+  const suppressClickRef = useRef(false);
+  const dragRef = useRef<DragState | null>(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
+  const [trackIndex, setTrackIndex] = useState(CLONE_COUNT);
+  const [isInstant, setIsInstant] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [pauseMode, setPauseMode] = useState<PauseMode>("playing");
   const [isKeyboardFocused, setIsKeyboardFocused] = useState(false);
   const [isInView, setIsInView] = useState(true);
   const [isTabHidden, setIsTabHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
-  const selectSlide = useCallback((index: number) => {
-    elapsedRef.current = 0;
-    setActiveIndex(index);
+  const trackIndexRef = useRef(trackIndex);
+  const pauseModeRef = useRef(pauseMode);
+  const reducedMotionRef = useRef(reducedMotion);
+
+  trackIndexRef.current = trackIndex;
+  pauseModeRef.current = pauseMode;
+  reducedMotionRef.current = reducedMotion;
+
+  const extendedSlides = useMemo(() => {
+    const items: Array<{
+      card: (typeof cards)[number];
+      realIndex: number;
+      isClone: boolean;
+      key: string;
+    }> = [];
+
+    for (let i = CLONE_COUNT; i > 0; i -= 1) {
+      const idx = ((totalCards - i) % totalCards + totalCards) % totalCards;
+      items.push({
+        card: cards[idx],
+        realIndex: idx,
+        isClone: true,
+        key: `clone-head-${i}-${cards[idx].id}`,
+      });
+    }
+
+    cards.forEach((card, idx) => {
+      items.push({
+        card,
+        realIndex: idx,
+        isClone: false,
+        key: card.id,
+      });
+    });
+
+    for (let i = 0; i < CLONE_COUNT; i += 1) {
+      const idx = i % totalCards;
+      items.push({
+        card: cards[idx],
+        realIndex: idx,
+        isClone: true,
+        key: `clone-tail-${i}-${cards[idx].id}`,
+      });
+    }
+
+    return items;
+  }, [cards, totalCards]);
+
+  const clearIdleTimer = useCallback(() => {
+    if (idleTimerRef.current !== null) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
   }, []);
 
-  const goPrev = useCallback(() => {
-    elapsedRef.current = 0;
-    setActiveIndex((prev) => (prev === 0 ? cards.length - 1 : prev - 1));
-  }, [cards.length]);
+  const clearCloneSnapTimer = useCallback(() => {
+    if (cloneSnapTimerRef.current !== null) {
+      window.clearTimeout(cloneSnapTimerRef.current);
+      cloneSnapTimerRef.current = null;
+    }
+  }, []);
 
-  const goNext = useCallback(() => {
-    elapsedRef.current = 0;
-    setActiveIndex((prev) => (prev === cards.length - 1 ? 0 : prev + 1));
-  }, [cards.length]);
+  const normalizeTrackPos = useCallback(
+    (pos: number) => {
+      let next = pos;
+      while (next < CLONE_COUNT) next += totalCards;
+      while (next >= CLONE_COUNT + totalCards) next -= totalCards;
+      return next;
+    },
+    [totalCards]
+  );
+
+  // Schedule auto-resume 10 seconds after user slide motion stops
+  const scheduleIdleResume = useCallback(() => {
+    clearIdleTimer();
+    if (reducedMotionRef.current) return;
+
+    idleTimerRef.current = window.setTimeout(() => {
+      idleTimerRef.current = null;
+      if (reducedMotionRef.current || pauseModeRef.current !== "idle-wait") {
+        return;
+      }
+      elapsedRef.current = 0;
+      setPauseMode("playing");
+    }, IDLE_RESUME_MS);
+  }, [clearIdleTimer]);
+
+  const pauseFromUserMotion = useCallback(
+    (startCountdown: boolean) => {
+      if (reducedMotionRef.current) {
+        clearIdleTimer();
+        setPauseMode("manual");
+        return;
+      }
+      setPauseMode("idle-wait");
+      if (startCountdown) {
+        scheduleIdleResume();
+      } else {
+        clearIdleTimer();
+      }
+    },
+    [clearIdleTimer, scheduleIdleResume]
+  );
+
+  const snapCloneToReal = useCallback(() => {
+    clearCloneSnapTimer();
+    const currentPos = trackIndexRef.current;
+    if (currentPos < CLONE_COUNT || currentPos >= CLONE_COUNT + totalCards) {
+      const normalized = normalizeTrackPos(currentPos);
+      setIsInstant(true);
+      setTrackIndex(normalized);
+      trackIndexRef.current = normalized;
+    }
+  }, [clearCloneSnapTimer, normalizeTrackPos, totalCards]);
+
+  const stepTrackBy = useCallback(
+    (delta: number, triggeredByUser: boolean) => {
+      clearCloneSnapTimer();
+      let basePos = trackIndexRef.current;
+      if (basePos < CLONE_COUNT || basePos >= CLONE_COUNT + totalCards) {
+        basePos = normalizeTrackPos(basePos);
+      }
+
+      const nextTrack = basePos + delta;
+      const nextReal =
+        (((nextTrack - CLONE_COUNT) % totalCards) + totalCards) % totalCards;
+
+      elapsedRef.current = 0;
+      setIsInstant(false);
+      setTrackIndex(nextTrack);
+      trackIndexRef.current = nextTrack;
+      setActiveIndex(nextReal);
+
+      if (triggeredByUser) {
+        pauseFromUserMotion(true);
+      }
+    },
+    [clearCloneSnapTimer, normalizeTrackPos, pauseFromUserMotion, totalCards]
+  );
+
+  const selectSlide = useCallback(
+    (targetRealIndex: number) => {
+      if (targetRealIndex === activeIndex) {
+        if (pauseModeRef.current === "idle-wait") {
+          scheduleIdleResume();
+        }
+        return;
+      }
+
+      clearCloneSnapTimer();
+      const targetTrack = CLONE_COUNT + targetRealIndex;
+      elapsedRef.current = 0;
+      setIsInstant(false);
+      setTrackIndex(targetTrack);
+      trackIndexRef.current = targetTrack;
+      setActiveIndex(targetRealIndex);
+
+      if (pauseModeRef.current === "idle-wait") {
+        scheduleIdleResume();
+      }
+    },
+    [activeIndex, clearCloneSnapTimer, scheduleIdleResume]
+  );
+
+  const handleTogglePlayPause = () => {
+    clearIdleTimer();
+    if (pauseMode === "playing") {
+      setPauseMode("manual");
+      return;
+    }
+    if (pauseMode === "idle-wait") {
+      elapsedRef.current = 0;
+    }
+    setPauseMode("playing");
+  };
 
   // Respect prefers-reduced-motion: stop automatic rotation by default (R-39)
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const syncMotion = (matches: boolean) => {
       setReducedMotion(matches);
+      reducedMotionRef.current = matches;
       if (matches) {
-        setIsPaused(true);
+        clearIdleTimer();
+        setPauseMode("manual");
       }
     };
     syncMotion(mq.matches);
@@ -59,9 +262,9 @@ export function HighlightsCarousel() {
     const onChange = (event: MediaQueryListEvent) => syncMotion(event.matches);
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
-  }, []);
+  }, [clearIdleTimer]);
 
-  // Pause autoplay while offscreen to save battery & ensure fresh 5s pacing on arrival
+  // Pause autoplay while completely offscreen, resume promptly when visible
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -73,7 +276,7 @@ export function HighlightsCarousel() {
           setIsInView(entry.isIntersecting);
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.05 }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -89,26 +292,91 @@ export function HighlightsCarousel() {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
+  // Cleanup timers on unmount
+  useEffect(() => {
+    return () => {
+      clearIdleTimer();
+      clearCloneSnapTimer();
+    };
+  }, [clearCloneSnapTimer, clearIdleTimer]);
+
+  // Safety timer to silently normalize clone positions if transitionend is skipped
+  useEffect(() => {
+    if (isDragging || isInstant) return;
+    if (trackIndex < CLONE_COUNT || trackIndex >= CLONE_COUNT + totalCards) {
+      clearCloneSnapTimer();
+      cloneSnapTimerRef.current = window.setTimeout(
+        snapCloneToReal,
+        SLIDE_TRANSITION_MS + 60
+      );
+    }
+    return () => clearCloneSnapTimer();
+  }, [
+    clearCloneSnapTimer,
+    isDragging,
+    isInstant,
+    snapCloneToReal,
+    totalCards,
+    trackIndex,
+  ]);
+
+  // Re-enable smooth track transitions one painted frame after instant clone snap
+  useEffect(() => {
+    if (!isInstant) return;
+    let rafA = 0;
+    let rafB = 0;
+    rafA = window.requestAnimationFrame(() => {
+      rafB = window.requestAnimationFrame(() => {
+        setIsInstant(false);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(rafA);
+      window.cancelAnimationFrame(rafB);
+    };
+  }, [isInstant]);
+
+  // Reset inline live-drag transforms atomically before paint when drag releases
+  useIsomorphicLayoutEffect(() => {
+    if (isDragging) return;
+    if (trackRef.current) {
+      trackRef.current.style.setProperty("--drag-x", "0px");
+    }
+    slideRefs.current.forEach((slideEl) => {
+      if (!slideEl) return;
+      slideEl.style.transform = "";
+      slideEl.style.opacity = "";
+    });
+  }, [isDragging, trackIndex]);
+
+  const isPaused = pauseMode !== "playing";
   const shouldRunAutoplay =
-    !isPaused &&
-    !isHovered &&
+    pauseMode === "playing" &&
+    !isDragging &&
     !isKeyboardFocused &&
     isInView &&
     !isTabHidden;
 
-  // Single rAF clock drives both the 5-second progress fill and slide advancement
-  // so bar completion and next-slide transition stay perfectly synchronized.
-  useEffect(() => {
+  // Sync progress fill synchronously before paint so reused tabs never flash 100%
+  useIsomorphicLayoutEffect(() => {
+    const fillEl = progressFillRef.current;
+    if (!fillEl) return;
+
     if (!shouldRunAutoplay) {
-      if (progressFillRef.current) {
-        const frozenRatio =
-          reducedMotion || (isPaused && elapsedRef.current === 0)
-            ? 1
-            : Math.min(1, elapsedRef.current / AUTOPLAY_DURATION_MS);
-        progressFillRef.current.style.transform = `scaleX(${frozenRatio})`;
-      }
-      return;
+      const frozenRatio =
+        reducedMotion || elapsedRef.current === 0
+          ? 1
+          : Math.min(1, elapsedRef.current / AUTOPLAY_DURATION_MS);
+      fillEl.style.transform = `translate3d(${(frozenRatio - 1) * 100}%, 0, 0)`;
+    } else {
+      const startRatio = Math.min(1, elapsedRef.current / AUTOPLAY_DURATION_MS);
+      fillEl.style.transform = `translate3d(${(startRatio - 1) * 100}%, 0, 0)`;
     }
+  }, [shouldRunAutoplay, activeIndex, reducedMotion]);
+
+  // Single rAF clock drives the Apple-style 5s rounded loading fill and next-slide glide
+  useEffect(() => {
+    if (!shouldRunAutoplay) return;
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -120,12 +388,12 @@ export function HighlightsCarousel() {
 
       const progress = Math.min(1, elapsedRef.current / AUTOPLAY_DURATION_MS);
       if (progressFillRef.current) {
-        progressFillRef.current.style.transform = `scaleX(${progress})`;
+        progressFillRef.current.style.transform = `translate3d(${(progress - 1) * 100}%, 0, 0)`;
       }
 
       if (elapsedRef.current >= AUTOPLAY_DURATION_MS) {
         elapsedRef.current = 0;
-        setActiveIndex((prev) => (prev === cards.length - 1 ? 0 : prev + 1));
+        stepTrackBy(1, false);
         return;
       }
 
@@ -134,7 +402,199 @@ export function HighlightsCarousel() {
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [shouldRunAutoplay, activeIndex, cards.length, reducedMotion, isPaused]);
+  }, [shouldRunAutoplay, activeIndex, stepTrackBy]);
+
+  const measureSlideStep = () => {
+    const firstSlide = slideRefs.current[CLONE_COUNT];
+    const track = trackRef.current;
+    if (firstSlide && track) {
+      const gap = parseFloat(window.getComputedStyle(track).columnGap || "16");
+      const width = firstSlide.getBoundingClientRect().width;
+      if (width > 0) {
+        return width + (Number.isFinite(gap) ? gap : 16);
+      }
+    }
+    return viewportRef.current?.clientWidth || 360;
+  };
+
+  const applyLiveDragDepth = (clampedDx: number, slideStep: number) => {
+    if (reducedMotionRef.current) return;
+    const progress = Math.max(-1, Math.min(1, clampedDx / Math.max(1, slideStep)));
+    const absProgress = Math.abs(progress);
+    const centerPos = trackIndexRef.current;
+
+    const activeEl = slideRefs.current[centerPos];
+    if (activeEl) {
+      const scale = 1 - 0.035 * absProgress;
+      const opacity = 1 - 0.32 * absProgress;
+      activeEl.style.transform = `scale(${scale.toFixed(4)})`;
+      activeEl.style.opacity = opacity.toFixed(3);
+    }
+
+    const neighborPos = progress < 0 ? centerPos + 1 : centerPos - 1;
+    const oppositePos = progress < 0 ? centerPos - 1 : centerPos + 1;
+
+    const neighborEl = slideRefs.current[neighborPos];
+    if (neighborEl) {
+      const scale = 0.965 + 0.035 * absProgress;
+      const opacity = 0.68 + 0.32 * absProgress;
+      neighborEl.style.transform = `scale(${scale.toFixed(4)})`;
+      neighborEl.style.opacity = opacity.toFixed(3);
+    }
+
+    const oppositeEl = slideRefs.current[oppositePos];
+    if (oppositeEl) {
+      oppositeEl.style.transform = "scale(0.965)";
+      oppositeEl.style.opacity = "0.68";
+    }
+  };
+
+  const handleTrackTransitionEnd = (event: TransitionEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || event.propertyName !== "transform") {
+      return;
+    }
+    snapCloneToReal();
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    if (pauseModeRef.current === "idle-wait") {
+      scheduleIdleResume();
+    }
+
+    // Normalize clone seamlessly before starting a fresh gesture
+    if (
+      trackIndexRef.current < CLONE_COUNT ||
+      trackIndexRef.current >= CLONE_COUNT + totalCards
+    ) {
+      snapCloneToReal();
+    }
+
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastTime: performance.now(),
+      velocityX: 0,
+      currentDx: 0,
+      slideStep: measureSlideStep(),
+      locked: null,
+    };
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+
+    if (drag.locked === null) {
+      if (Math.hypot(dx, dy) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.05) {
+        drag.locked = "vertical";
+        return;
+      }
+
+      drag.locked = "horizontal";
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore pointer capture error if already released
+      }
+      setIsDragging(true);
+      pauseFromUserMotion(false);
+    }
+
+    if (drag.locked !== "horizontal") return;
+
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.lastTime);
+    const instantVelocity = (event.clientX - drag.lastX) / dt;
+    drag.velocityX = drag.velocityX * 0.4 + instantVelocity * 0.6;
+    drag.lastX = event.clientX;
+    drag.lastTime = now;
+
+    const maxTravel = drag.slideStep * 1.1;
+    const clampedDx = Math.max(-maxTravel, Math.min(maxTravel, dx));
+    drag.currentDx = clampedDx;
+
+    if (trackRef.current) {
+      trackRef.current.style.setProperty("--drag-x", `${clampedDx}px`);
+    }
+    applyLiveDragDepth(clampedDx, drag.slideStep);
+  };
+
+  const finishPointerDrag = (
+    event: PointerEvent<HTMLDivElement>,
+    cancelled: boolean
+  ) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+
+    if (drag.locked !== "horizontal") return;
+
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Safe cleanup on browsers where pointer capture already ended
+    }
+
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 80);
+
+    const threshold = drag.slideStep * 0.16;
+    let delta = 0;
+
+    if (!cancelled) {
+      if (drag.currentDx <= -threshold || drag.velocityX <= -0.32) {
+        delta = 1;
+      } else if (drag.currentDx >= threshold || drag.velocityX >= 0.32) {
+        delta = -1;
+      }
+    }
+
+    setIsDragging(false);
+
+    if (delta !== 0) {
+      stepTrackBy(delta, true);
+    } else {
+      setIsInstant(false);
+      pauseFromUserMotion(true);
+    }
+  };
+
+  const handleViewportClickCapture = (event: MouseEvent<HTMLDivElement>) => {
+    if (suppressClickRef.current) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
+  const handleViewportWheel = (event: WheelEvent<HTMLDivElement>) => {
+    const absX = Math.abs(event.deltaX);
+    const absY = Math.abs(event.deltaY);
+    if (absX <= absY || absX < 20) return;
+
+    event.stopPropagation();
+    const now = performance.now();
+    if (now - lastWheelAtRef.current < WHEEL_COOLDOWN_MS) {
+      if (pauseModeRef.current === "idle-wait") {
+        scheduleIdleResume();
+      }
+      return;
+    }
+
+    lastWheelAtRef.current = now;
+    stepTrackBy(event.deltaX > 0 ? 1 : -1, true);
+  };
 
   const handleTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -142,30 +602,18 @@ export function HighlightsCarousel() {
   ) => {
     let nextIndex: number | null = null;
     if (event.key === "ArrowRight") {
-      nextIndex = (idx + 1) % cards.length;
+      nextIndex = (idx + 1) % totalCards;
     } else if (event.key === "ArrowLeft") {
-      nextIndex = (idx - 1 + cards.length) % cards.length;
+      nextIndex = (idx - 1 + totalCards) % totalCards;
     } else if (event.key === "Home") {
       nextIndex = 0;
     } else if (event.key === "End") {
-      nextIndex = cards.length - 1;
+      nextIndex = totalCards - 1;
     }
     if (nextIndex !== null) {
       event.preventDefault();
       selectSlide(nextIndex);
       document.getElementById(`highlight-tab-${cards[nextIndex].id}`)?.focus();
-    }
-  };
-
-  const handlePointerEnter = (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType === "mouse") {
-      setIsHovered(true);
-    }
-  };
-
-  const handlePointerLeave = (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType === "mouse") {
-      setIsHovered(false);
     }
   };
 
@@ -181,18 +629,18 @@ export function HighlightsCarousel() {
     }
   };
 
-  const current = cards[activeIndex];
+  const trackStyle = {
+    "--track-index": String(trackIndex),
+  } as CSSProperties;
 
   return (
     <section
       ref={sectionRef}
       aria-labelledby="highlights-heading"
       aria-roledescription="carousel"
-      onPointerEnter={handlePointerEnter}
-      onPointerLeave={handlePointerLeave}
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
-      className="bg-studio-mist py-16 sm:py-20 lg:py-[90px]"
+      className="overflow-x-clip bg-studio-mist py-16 sm:py-20 lg:py-[90px]"
     >
       <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
@@ -206,185 +654,182 @@ export function HighlightsCarousel() {
             {pickText(SITE_COPY.highlights.linkLabel, lang)}
           </Link>
         </div>
+      </div>
 
-        {/* Featured 28px-radius shadowless Highlights Media Card (DESIGN.md Highlights Stage) */}
+      {/* Full-card horizontal sliding stage: entire 28px white card border moves smoothly */}
+      <div
+        ref={viewportRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => finishPointerDrag(e, false)}
+        onPointerCancel={(e) => finishPointerDrag(e, true)}
+        onClickCapture={handleViewportClickCapture}
+        onWheel={handleViewportWheel}
+        onDragStart={(e) => e.preventDefault()}
+        className={`highlights-viewport relative mt-8 w-full overflow-hidden py-1 touch-pan-y select-none ${
+          isDragging ? "cursor-grabbing" : "cursor-grab"
+        }`}
+      >
         <div
-          id={`highlight-panel-${current.id}`}
-          role="tabpanel"
-          aria-labelledby={`highlight-tab-${current.id}`}
-          aria-live={isPaused ? "polite" : "off"}
-          className="mt-8 overflow-hidden rounded-[28px] bg-gallery-white"
+          ref={trackRef}
+          style={trackStyle}
+          data-instant={isInstant ? "true" : "false"}
+          data-dragging={isDragging ? "true" : "false"}
+          onTransitionEnd={handleTrackTransitionEnd}
+          className="highlights-track"
         >
-          <div
-            key={current.id}
-            className="highlight-panel-enter grid grid-cols-1 lg:grid-cols-12"
-          >
-            <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-5 lg:p-12">
-              <div>
-                <p className="text-[12px] font-semibold tracking-[-0.01em] text-launch-orange">
-                  {pickText(current.kicker, lang)}
-                </p>
-                <h3 className="type-feature-heading mt-3 text-ink">
-                  {pickText(current.title, lang)}
-                </h3>
-                <p className="type-feature-copy mt-4 text-slate">
-                  {pickText(current.description, lang)}
-                </p>
-              </div>
+          {extendedSlides.map((slide, trackPos) => {
+            const isVisualActive = trackPos === trackIndex;
+            const isRealActive = !slide.isClone && slide.realIndex === activeIndex;
+            const position =
+              trackPos < trackIndex
+                ? "prev"
+                : trackPos > trackIndex
+                  ? "next"
+                  : "active";
 
-              <div className="mt-8">
-                <Link
-                  href={current.href}
-                  className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
-                >
-                  {pickText(current.cta, lang)}
-                </Link>
-              </div>
-            </div>
+            return (
+              <div
+                key={slide.key}
+                ref={(el) => {
+                  slideRefs.current[trackPos] = el;
+                }}
+                id={slide.isClone ? undefined : `highlight-panel-${slide.card.id}`}
+                role={slide.isClone ? undefined : "tabpanel"}
+                aria-roledescription={slide.isClone ? undefined : "slide"}
+                aria-labelledby={
+                  slide.isClone ? undefined : `highlight-tab-${slide.card.id}`
+                }
+                aria-hidden={slide.isClone || !isRealActive}
+                inert={slide.isClone || !isRealActive}
+                aria-live={isRealActive && isPaused ? "polite" : "off"}
+                data-active={isVisualActive ? "true" : "false"}
+                data-position={position}
+                className="highlights-slide overflow-hidden rounded-[28px] bg-gallery-white"
+              >
+                <div className="grid h-full grid-cols-1 lg:grid-cols-12">
+                  <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-5 lg:p-12">
+                    <div>
+                      <p className="text-[12px] font-semibold tracking-[-0.01em] text-launch-orange">
+                        {pickText(slide.card.kicker, lang)}
+                      </p>
+                      <h3 className="type-feature-heading mt-3 text-ink">
+                        {pickText(slide.card.title, lang)}
+                      </h3>
+                      <p className="type-feature-copy mt-4 text-slate">
+                        {pickText(slide.card.description, lang)}
+                      </p>
+                    </div>
 
-            <div className="bg-gallery-white p-4 pt-0 sm:p-6 sm:pt-0 lg:col-span-7 lg:p-8">
-              <div className="overflow-hidden rounded-[20px] bg-studio-mist">
-                <img
-                  src={current.image}
-                  alt={pickText(current.imageAlt, lang)}
-                  width={1200}
-                  height={896}
-                  className="block aspect-[4/3] w-full object-cover"
-                />
+                    <div className="mt-8">
+                      <Link
+                        href={slide.card.href}
+                        draggable={false}
+                        tabIndex={isRealActive ? 0 : -1}
+                        className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                      >
+                        {pickText(slide.card.cta, lang)}
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="bg-gallery-white p-4 pt-0 sm:p-6 sm:pt-0 lg:col-span-7 lg:p-8">
+                    <div className="overflow-hidden rounded-[20px] bg-studio-mist">
+                      <img
+                        src={slide.card.image}
+                        alt={pickText(slide.card.imageAlt, lang)}
+                        width={1200}
+                        height={896}
+                        draggable={false}
+                        className="highlights-media block aspect-[4/3] w-full object-cover"
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            );
+          })}
         </div>
+      </div>
 
-        {/* Carousel Playback Controls (DESIGN.md translucent control pill + 5s progress bar + pause + prev/next) */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div
-              role="tablist"
-              aria-label={pickText(SITE_COPY.highlights.heading, lang)}
-              className="inline-flex items-center gap-1 rounded-[36px] bg-[#d2d2d7]/65 px-2.5 py-1.5"
-            >
-              {cards.map((card, index) => {
-                const isSelected = index === activeIndex;
-                return (
-                  <button
-                    key={card.id}
-                    id={`highlight-tab-${card.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    aria-controls={`highlight-panel-${card.id}`}
-                    tabIndex={isSelected ? 0 : -1}
-                    aria-label={`${pickText(SITE_COPY.highlights.slideAriaPrefix, lang)} ${index + 1}`}
-                    onClick={() => selectSlide(index)}
-                    onKeyDown={(e) => handleTabKeyDown(e, index)}
-                    className={`flex min-h-[44px] items-center justify-center rounded-full transition-[min-width,padding,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink/10 active:bg-ink/20 ${
-                      isSelected ? "min-w-[56px] px-2" : "min-w-[44px]"
+      {/* Centered Apple-style pagination pill with rounded loading fill + Play/Pause control */}
+      <div className="mx-auto mt-6 max-w-[1160px] px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-center gap-3">
+          <div
+            role="tablist"
+            aria-label={pickText(SITE_COPY.highlights.heading, lang)}
+            className="inline-flex h-12 items-center rounded-[36px] bg-[#d2d2d7]/65 px-2"
+          >
+            {cards.map((card, index) => {
+              const isSelected = index === activeIndex;
+              return (
+                <button
+                  key={card.id}
+                  id={`highlight-tab-${card.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  aria-controls={`highlight-panel-${card.id}`}
+                  tabIndex={isSelected ? 0 : -1}
+                  aria-label={`${pickText(SITE_COPY.highlights.slideAriaPrefix, lang)} ${index + 1}`}
+                  onClick={() => selectSlide(index)}
+                  onKeyDown={(e) => handleTabKeyDown(e, index)}
+                  className={`flex min-h-[44px] items-center justify-center rounded-full transition-[min-width,background-color] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink/10 active:bg-ink/20 ${
+                    isSelected ? "min-w-[68px]" : "min-w-[44px]"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`relative block h-2 overflow-hidden rounded-full transition-[width,background-color] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isSelected ? "w-12 bg-[#76767b]" : "w-2 bg-[#626266]"
                     }`}
                   >
-                    {isSelected ? (
-                      <span
-                        aria-hidden="true"
-                        className="relative block h-2 w-11 overflow-hidden rounded-full bg-ink/25"
-                      >
-                        <span
-                          ref={progressFillRef}
-                          className="block h-full w-full origin-left scale-x-0 rounded-full bg-ink will-change-transform"
-                        />
-                      </span>
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="block h-2 w-2 rounded-full bg-ink/65 transition-colors"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsPaused((prev) => !prev)}
-              aria-pressed={isPaused}
-              aria-label={
-                isPaused
-                  ? pickText(SITE_COPY.highlights.playLabel, lang)
-                  : pickText(SITE_COPY.highlights.pauseLabel, lang)
-              }
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[#d2d2d7]/65 text-ink transition-colors hover:bg-[#d2d2d7] active:bg-hairline-silver"
-            >
-              {isPaused ? (
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 14 14"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M4 2.5L11.5 7L4 11.5V2.5Z" />
-                </svg>
-              ) : (
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 14 14"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <rect x="3" y="2.5" width="2.75" height="9" rx="0.9" />
-                  <rect x="8.25" y="2.5" width="2.75" height="9" rx="0.9" />
-                </svg>
-              )}
-            </button>
+                    <span
+                      ref={isSelected ? progressFillRef : null}
+                      className={`block h-full w-full -translate-x-full rounded-full bg-ink will-change-transform transition-opacity duration-200 ${
+                        isSelected ? "opacity-100" : "opacity-0"
+                      }`}
+                    />
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label={pickText(SITE_COPY.highlights.prevLabel, lang)}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-steel bg-gallery-white text-ink transition-colors hover:bg-control-gray active:bg-hairline-silver"
-            >
+          <button
+            type="button"
+            onClick={handleTogglePlayPause}
+            aria-pressed={isPaused}
+            aria-label={
+              isPaused
+                ? pickText(SITE_COPY.highlights.playLabel, lang)
+                : pickText(SITE_COPY.highlights.pauseLabel, lang)
+            }
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#d2d2d7]/65 text-ink transition-[background-color,transform] duration-200 hover:bg-[#d2d2d7] active:scale-95 active:bg-hairline-silver"
+          >
+            {isPaused ? (
               <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
+                width="15"
+                height="15"
+                viewBox="0 0 14 14"
+                fill="currentColor"
                 aria-hidden="true"
               >
-                <path
-                  d="M10 3.5L5.5 8L10 12.5"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+                <path d="M4.2 2.4L11.6 7L4.2 11.6V2.4Z" />
               </svg>
-            </button>
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label={pickText(SITE_COPY.highlights.nextLabel, lang)}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-steel bg-gallery-white text-ink transition-colors hover:bg-control-gray active:bg-hairline-silver"
-            >
+            ) : (
               <svg
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                fill="none"
+                width="15"
+                height="15"
+                viewBox="0 0 14 14"
+                fill="currentColor"
                 aria-hidden="true"
               >
-                <path
-                  d="M6 3.5L10.5 8L6 12.5"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+                <rect x="3" y="2.4" width="2.75" height="9.2" rx="0.95" />
+                <rect x="8.25" y="2.4" width="2.75" height="9.2" rx="0.95" />
               </svg>
-            </button>
-          </div>
+            )}
+          </button>
         </div>
       </div>
     </section>

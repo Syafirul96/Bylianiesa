@@ -90,8 +90,6 @@ export const SITE_COPY = {
       ms: "Lihat semua produk",
       en: "View all products",
     },
-    prevLabel: { ms: "Slaid sebelumnya", en: "Previous slide" },
-    nextLabel: { ms: "Slaid seterusnya", en: "Next slide" },
     pauseLabel: { ms: "Jeda tukar slaid automatik", en: "Pause automatic slides" },
     playLabel: { ms: "Mainkan tukar slaid automatik", en: "Play automatic slides" },
     slideAriaPrefix: { ms: "Pergi ke sorotan", en: "Go to highlight" },

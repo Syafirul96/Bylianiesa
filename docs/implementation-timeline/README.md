@@ -9,6 +9,7 @@
 
 ## Recent Records
 
+- `2026-11-26` | [Upgrade Highlights carousel to full-card swipe track, Apple loading fill, and 10s idle auto-resume](storefront/2026-11-26-highlights-fullcard-swipe-carousel.md)
 - `2026-11-26` | [Refine header bar, add 5s carousel autoplay progress, and add subtle hero studio color washes](storefront/2026-11-26-header-carousel-hero-atmosphere.md)
 - `2026-11-26` | [Fix iOS Safari hero scroll/autoplay failure and Android scroll-scrub stutter](storefront/2026-11-26-fix-ios-android-hero-scroll-scrub.md)
 - `2026-11-26` | [Update hero video and copy, and fix full-site antislop + DESIGN.md audit findings](storefront/2026-11-26-hero-update-and-fullsite-audit.md)
