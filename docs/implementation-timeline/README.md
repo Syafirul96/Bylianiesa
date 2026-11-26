@@ -9,4 +9,5 @@
 
 ## Recent Records
 
+- `2026-11-26` | [Convert hero to full-page scroll-scrubbed background video without control bar](storefront/2026-11-26-fullpage-scroll-hero-video.md)
 - `2026-11-26` | [Build Bylianiesa bilingual storefront with MP4 hero scroll sequence](storefront/2026-11-26-build-bylianiesa-storefront.md)

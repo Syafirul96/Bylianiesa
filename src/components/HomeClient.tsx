@@ -48,7 +48,7 @@ export function HomeClient() {
 
   return (
     <div>
-      {/* 1. Hero Product Stage + MP4 Exploded Scroll Sequence (#ffffff) */}
+      {/* 1. Full-Page Scroll Background Video Hero */}
       <HeroVideoSequence />
 
       {/* 2. Highlights Stage (#f5f5f7) */}

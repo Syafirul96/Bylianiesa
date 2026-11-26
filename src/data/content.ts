@@ -39,14 +39,6 @@ export const SITE_COPY = {
       ms: "Tatal ke bawah untuk melihat susunan komponen",
       en: "Scroll down to inspect each hardware piece",
     },
-    sequencePause: {
-      ms: "Main semula",
-      en: "Replay",
-    },
-    sequenceStageLabel: {
-      ms: "Tahap susunan komponen",
-      en: "Component breakdown stage",
-    },
     stages: [
       {
         id: "assembled",
