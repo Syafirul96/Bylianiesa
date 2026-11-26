@@ -38,6 +38,9 @@ export function SiteHeader() {
   useEffect(() => {
     if (!menuOpen) return;
 
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     const rafId = window.requestAnimationFrame(() => {
       firstMobileLinkRef.current?.focus({ preventScroll: true });
     });
@@ -53,6 +56,7 @@ export function SiteHeader() {
     return () => {
       window.cancelAnimationFrame(rafId);
       document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
     };
   }, [menuOpen]);
 
@@ -63,10 +67,17 @@ export function SiteHeader() {
       </a>
 
       {/* Soft backdrop veil separating opened mobile navigation from page content */}
-      <div
-        aria-hidden="true"
-        onClick={() => setMenuOpen(false)}
-        className={`fixed inset-x-0 bottom-0 top-14 z-30 bg-ink/25 transition-opacity duration-300 ease-out md:hidden ${
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden={!menuOpen}
+        aria-label={pickText(SITE_COPY.nav.menuClose, lang)}
+        disabled={!menuOpen}
+        onClick={() => {
+          setMenuOpen(false);
+          triggerRef.current?.focus();
+        }}
+        className={`fixed inset-x-0 bottom-0 top-14 z-30 border-0 bg-ink/25 p-0 transition-opacity duration-300 ease-out md:hidden ${
           menuOpen
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0"

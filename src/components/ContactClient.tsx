@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, pickText } from "@/data/content";
+import { SITE_COPY, WHATSAPP_URL, pickText } from "@/data/content";
 
 type TopicKey = "custom" | "bulk" | "diy" | "other";
 
@@ -34,6 +34,7 @@ export function ContactClient() {
   const [copyFailed, setCopyFailed] = useState(false);
 
   const errorSummaryRef = useRef<HTMLDivElement>(null);
+  const submitTimerRef = useRef<number | null>(null);
   const copy = SITE_COPY.contactPage;
   const formCopy = copy.form;
 
@@ -47,6 +48,12 @@ export function ContactClient() {
     if (isValidTopic(prefilledTopic)) {
       setTopic(prefilledTopic);
     }
+
+    return () => {
+      if (submitTimerRef.current !== null) {
+        window.clearTimeout(submitTimerRef.current);
+      }
+    };
   }, []);
 
   const validate = (): FormErrors => {
@@ -112,9 +119,13 @@ export function ContactClient() {
             `Details: ${message.trim()}`,
           ].filter(Boolean);
 
-    window.setTimeout(() => {
+    if (submitTimerRef.current !== null) {
+      window.clearTimeout(submitTimerRef.current);
+    }
+    submitTimerRef.current = window.setTimeout(() => {
       setFormattedBrief(lines.join("\n"));
       setSubmitting(false);
+      submitTimerRef.current = null;
     }, 180);
   };
 
@@ -186,7 +197,7 @@ export function ContactClient() {
             <div className="space-y-4">
               {copy.channels.map((channel) => (
                 <div
-                  key={channel.label.en}
+                  key={channel.id}
                   className="rounded-[28px] bg-gallery-white p-5 sm:p-6"
                 >
                   <p className="text-[12px] font-semibold text-launch-orange">
@@ -198,6 +209,18 @@ export function ContactClient() {
                   <p className="type-body-small mt-1.5 text-slate">
                     {pickText(channel.note, lang)}
                   </p>
+                  {channel.href && channel.actionLabel && (
+                    <div className="mt-3.5">
+                      <a
+                        href={channel.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[44px] items-center rounded-full border border-steel px-4 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                      >
+                        {pickText(channel.actionLabel, lang)}
+                      </a>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -236,10 +259,18 @@ export function ContactClient() {
                 </pre>
 
                 <div className="flex flex-wrap gap-3">
+                  <a
+                    href={`${WHATSAPP_URL}?text=${encodeURIComponent(formattedBrief)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                  >
+                    {pickText(formCopy.sendWhatsApp, lang)}
+                  </a>
                   <button
                     type="button"
                     onClick={handleCopyBrief}
-                    className="min-h-[44px] rounded-full bg-pricing-blue px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                    className="min-h-[44px] rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
                   >
                     {copied
                       ? pickText(formCopy.copiedBrief, lang)

@@ -1,5 +1,8 @@
 import type { Locale, ProductCategory } from "./products";
 
+export const WHATSAPP_DISPLAY = "+60 11-5444 4138";
+export const WHATSAPP_URL = "https://wa.me/601154444138";
+
 export const SITE_COPY = {
   nav: {
     skipToContent: {
@@ -12,7 +15,6 @@ export const SITE_COPY = {
     primaryCta: { ms: "Tempah Custom", en: "Custom Order" },
     menuOpen: { ms: "Menu", en: "Menu" },
     menuClose: { ms: "Tutup", en: "Close" },
-    languageLabel: { ms: "Tukar bahasa", en: "Switch language" },
   },
   hero: {
     kicker: {
@@ -36,17 +38,17 @@ export const SITE_COPY = {
       en: "Wholesale Order",
     },
     scrollHint: {
-      ms: "Tatal ke bawah untuk melihat keistimewaannya.",
-      en: "Scroll down to discover the magic.",
+      ms: "Tatal ke bawah untuk lihat setiap bahagian.",
+      en: "Scroll down to inspect each piece.",
     },
     stages: [
       {
         id: "assembled",
         timeFraction: 0.06,
-        tag: { ms: "01 / Hasil Ciptaan", en: "01 / The Finished Creation" },
+        tag: { ms: "01 / Hasil Siap", en: "01 / The Finished Piece" },
         title: {
-          ms: "Sedikit Charm, Dibuat Khas Untuk Anda.",
-          en: "A Little Charm, Made Uniquely Yours.",
+          ms: "Akrilik jernih, tag nama ukiran, dan cangkuk sepadan.",
+          en: "Clear acrylic, engraved tag, and balanced clasp.",
         },
         body: {
           ms: "Watak akrilik jernih digabung dengan tag nama ukiran dan ring logam yang kemas.",
@@ -56,26 +58,26 @@ export const SITE_COPY = {
       {
         id: "disassembly",
         timeFraction: 0.34,
-        tag: { ms: "02 / Dicipta Dengan Teliti", en: "02 / Crafted to Perfection" },
+        tag: { ms: "02 / Susunan Perkakasan", en: "02 / Hardware Breakdown" },
         title: {
-          ms: "Perincian Kecil. Kenangan Indah.",
-          en: "Small Details. Beautiful Memories.",
+          ms: "Setiap jump ring dan rantai dipadankan dengan teliti.",
+          en: "Every jump ring and link matched by hand.",
         },
         body: {
-          ms: "Dari jump ring kecil hingga rantai penyambung, setiap perkakasan dipadankan dengan kemas untuk kegunaan harian.",
+          ms: "Dari jump ring kecil hingga rantai penyambung, setiap perkakasan dipadankan untuk kegunaan harian.",
           en: "From twin jump rings to short link chains, every finding is matched for lasting daily use.",
         },
       },
       {
         id: "knolling",
         timeFraction: 0.85,
-        tag: { ms: "03 / Rekaan Tanpa Batas", en: "03 / Endless Designs" },
+        tag: { ms: "03 / Sedia Untuk Projek Anda", en: "03 / Ready for Your Bench" },
         title: {
-          ms: "Dunia Rekaan Penuh Pesona.",
-          en: "A World of Charming Designs.",
+          ms: "Padankan charm, manik huruf, dan cangkuk mengikut tema.",
+          en: "Pair charms, letter beads, and clasps to fit your build.",
         },
         body: {
-          ms: "Pilih charm, manik huruf, dan cangkuk warna sepadan untuk hasil yang benar-benar milik anda.",
+          ms: "Pilih charm, manik huruf, dan cangkuk warna sepadan untuk hadiah atau stok kedai kraf anda.",
           en: "Pair charms, letter beads, and color-matched clasps to build pieces that belong to your brand or gift.",
         },
       },
@@ -202,12 +204,12 @@ export const SITE_COPY = {
         points: {
           ms: [
             "Boleh campur warna walaupun pembelian unit kecil",
-            "Pos charm dan keychain bermula RM1.50 (rujukan TikTok Shop)",
+            "Postage dari RM1.50 Semenanjung (Malaysia) menggunakan TikTok Shop",
             "Sesuai untuk pemula DIY atau peniaga kraf rumah",
           ],
           en: [
             "Mix colors freely even on small starter orders",
-            "Combined charm and keychain postage from RM1.50 (TikTok Shop reference)",
+            "Postage from RM1.50 Semenanjung (Malaysia) via TikTok Shop",
             "Suited for first-time DIY makers and home craft shops",
           ],
         },
@@ -307,8 +309,8 @@ export const SITE_COPY = {
       en: "Listed RM prices follow our shop catalog. Custom builds and seasonal stock are quoted based on your current brief.",
     },
     postageNote: {
-      ms: "Nota pos: Postage charm & keychain bermula RM1.50 (rujukan TikTok Shop @Ewanano).",
-      en: "Shipping note: Charm & keychain postage starts from RM1.50 (TikTok Shop @Ewanano reference).",
+      ms: "Postage dari RM1.50 Semenanjung (Malaysia). Postage menggunakan TikTok Shop (@Ewanano).",
+      en: "Postage from RM1.50 Semenanjung (Malaysia). Postage via TikTok Shop (@Ewanano).",
     },
     searchLabel: { ms: "Cari produk atau bahan", en: "Search products or supplies" },
     searchPlaceholder: {
@@ -379,36 +381,40 @@ export const SITE_COPY = {
     channelsHeading: { ms: "Saluran Bylianiesa", en: "Bylianiesa Channels" },
     channels: [
       {
+        id: "tiktok",
         label: { ms: "TikTok Shop Rasmi", en: "Official TikTok Shop" },
         value: { ms: "@Ewanano (Bylianiesa)", en: "@Ewanano (Bylianiesa)" },
         note: {
           ms: "Untuk belian terus charms, lobster clasp, dan keychain siap pasang.",
           en: "For direct checkout on charms, lobster clasps, and ready-made keychains.",
         },
+        href: null as string | null,
+        actionLabel: null as { ms: string; en: string } | null,
       },
       {
+        id: "whatsapp",
         label: { ms: "WhatsApp Tempahan Custom", en: "Custom Order WhatsApp" },
-        value: { ms: "[Nombor WhatsApp Bylianiesa]", en: "[Bylianiesa WhatsApp Number]" },
+        value: { ms: WHATSAPP_DISPLAY, en: WHATSAPP_DISPLAY },
         note: {
-          ms: "Placeholder: gantikan dengan nombor WhatsApp perniagaan anda.",
-          en: "Placeholder: replace with your active business WhatsApp number.",
+          ms: "Hubungi terus di WhatsApp untuk tempahan custom nama, pek borong, atau semakan stok.",
+          en: "Message directly on WhatsApp for custom name keychains, bulk bundles, or stock checks.",
         },
+        href: WHATSAPP_URL,
+        actionLabel: { ms: "Mesej di WhatsApp", en: "Chat on WhatsApp" },
       },
       {
-        label: { ms: "Emel Studio", en: "Studio Email" },
-        value: { ms: "[emel@bylianiesa.my]", en: "[hello@bylianiesa.my]" },
-        note: {
-          ms: "Placeholder: untuk pertanyaan borong acara atau bengkel kraf.",
-          en: "Placeholder: for event bulk orders or craft workshop inquiries.",
+        id: "postage",
+        label: { ms: "Postage", en: "Postage" },
+        value: {
+          ms: "Postage from RM1.50 Semenanjung (Malaysia)",
+          en: "Postage from RM1.50 Semenanjung (Malaysia)",
         },
-      },
-      {
-        label: { ms: "Pos & Pembungkusan", en: "Postage & Packing" },
-        value: { ms: "Pos bermula RM1.50 (Malaysia)", en: "Postage from RM1.50 (Malaysia)" },
         note: {
-          ms: "Semua charm dan perkakasan kecil dibungkus asing supaya tidak calar.",
-          en: "Charms and metal hardware are packed separately to prevent scratches.",
+          ms: "Postage menggunakan TikTok Shop.",
+          en: "Postage via TikTok Shop.",
         },
+        href: null as string | null,
+        actionLabel: null as { ms: string; en: string } | null,
       },
     ],
     form: {
@@ -438,6 +444,7 @@ export const SITE_COPY = {
       },
       submitIdle: { ms: "Sediakan Ringkasan Pertanyaan", en: "Prepare Inquiry Summary" },
       submitBusy: { ms: "Menyediakan ringkasan...", en: "Preparing summary..." },
+      sendWhatsApp: { ms: "Hantar ke WhatsApp", en: "Send via WhatsApp" },
       copyBrief: { ms: "Salin mesej pertanyaan", en: "Copy inquiry message" },
       copiedBrief: { ms: "Mesej disalin", en: "Message copied" },
       copyFailed: {
@@ -450,8 +457,8 @@ export const SITE_COPY = {
         en: "Your inquiry summary is ready.",
       },
       successBody: {
-        ms: "Borang ini belum disambungkan ke pelayan emel. Salin mesej berformat di bawah dan tampal terus ke TikTok Shop @Ewanano atau WhatsApp Bylianiesa.",
-        en: "This form is not connected to a mail server yet. Copy the formatted brief below and send it directly to TikTok Shop @Ewanano or Bylianiesa WhatsApp.",
+        ms: `Hantar terus ke WhatsApp (${WHATSAPP_DISPLAY}) atau salin mesej berformat di bawah untuk ditampal di TikTok Shop @Ewanano.`,
+        en: `Send directly via WhatsApp (${WHATSAPP_DISPLAY}), or copy the formatted brief below to paste into TikTok Shop @Ewanano.`,
       },
       errors: {
         summaryPrefix: {
@@ -479,14 +486,18 @@ export const SITE_COPY = {
       en: "Cute charms, custom keychains, beads, and DIY hardware for handmade crafters.",
     },
     pagesHeading: { ms: "Halaman", en: "Pages" },
-    studioHeading: { ms: "Kedai & Pos", en: "Shop & Postage" },
+    studioHeading: { ms: "Kedai & Postage", en: "Shop & Postage" },
     shopNote: {
       ms: "TikTok Shop: @Ewanano",
       en: "TikTok Shop: @Ewanano",
     },
+    whatsappNote: {
+      ms: `WhatsApp: ${WHATSAPP_DISPLAY}`,
+      en: `WhatsApp: ${WHATSAPP_DISPLAY}`,
+    },
     postageNote: {
-      ms: "Pos charm & keychain dari RM1.50",
-      en: "Charm & keychain postage from RM1.50",
+      ms: "Postage from RM1.50 Semenanjung (Malaysia) · TikTok Shop",
+      en: "Postage from RM1.50 Semenanjung (Malaysia) · TikTok Shop",
     },
     copyright: {
       ms: "Bylianiesa. Semua hak cipta terpelihara.",

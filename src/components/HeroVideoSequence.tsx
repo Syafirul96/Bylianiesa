@@ -747,7 +747,9 @@ export function HeroVideoSequence() {
               ref={canvasRef}
               width={1280}
               height={720}
-              className="block h-full w-full"
+              className={`block h-full w-full transition-opacity duration-300 ${
+                videoReady ? "opacity-100" : "opacity-0"
+              }`}
             />
           )}
         </div>

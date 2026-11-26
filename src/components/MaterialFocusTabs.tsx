@@ -65,7 +65,7 @@ export function MaterialFocusTabs() {
                 onKeyDown={(e) => handleKeyDown(e, idx)}
                 className={`min-h-[44px] rounded-full px-5 py-2 text-[15px] tracking-[-0.02em] transition-colors ${
                   isSelected
-                    ? "bg-ink font-medium text-gallery-white"
+                    ? "bg-ink font-medium text-gallery-white active:opacity-85"
                     : "bg-transparent font-medium text-ink hover:bg-control-gray/70 active:bg-control-gray"
                 }`}
               >
@@ -77,10 +77,11 @@ export function MaterialFocusTabs() {
 
         {/* Active Tab Panel */}
         <div
+          key={activeTab.id}
           id={`material-panel-${activeTab.id}`}
           role="tabpanel"
           aria-labelledby={`material-tab-${activeTab.id}`}
-          className="mt-8 grid grid-cols-1 gap-8 rounded-[28px] bg-gallery-white p-6 sm:p-10 lg:grid-cols-12 lg:items-center lg:gap-10"
+          className="material-panel-enter mt-8 grid grid-cols-1 gap-8 rounded-[28px] bg-gallery-white p-6 sm:p-10 lg:grid-cols-12 lg:items-center lg:gap-10"
         >
           <div className="lg:col-span-6">
             <h3 className="type-feature-heading text-ink">

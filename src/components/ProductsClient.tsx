@@ -447,22 +447,22 @@ export function ProductsClient() {
         </div>
       </section>
 
-      {/* Accessible Product Detail Modal (Escape + focus trap + backdrop close) */}
+      {/* Accessible Product Detail Modal (Escape + focus trap + semantic backdrop close) */}
       {activeProduct && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setActiveProduct(null);
-            }
-          }}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={pickText(copy.closeModal, lang)}
+            onClick={() => setActiveProduct(null)}
+            className="fixed inset-0 border-0 bg-ink/50 p-0"
+          />
           <div
             ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="product-modal-title"
-            className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-[28px] bg-gallery-white p-6 sm:p-8"
+            className="relative z-10 max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-[28px] bg-gallery-white p-6 sm:p-8"
           >
             <div className="flex items-start justify-between gap-4">
               <div>

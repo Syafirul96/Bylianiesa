@@ -5,6 +5,7 @@
 
 ## Records (Newest First)
 
+- [2026-11-26: Fix Highlights animated loading pill, update Contact WhatsApp & Postage, and apply full-site antislop + DESIGN.md audit fixes](2026-11-26-carousel-loading-contact-whatsapp-and-audit-fixes.md)
 - [2026-11-26: Upgrade Highlights carousel to full-card swipe track, Apple loading fill, and 10s idle auto-resume](2026-11-26-highlights-fullcard-swipe-carousel.md)
 - [2026-11-26: Refine header bar, add 5s carousel autoplay progress, and add subtle hero studio color washes](2026-11-26-header-carousel-hero-atmosphere.md)
 - [2026-11-26: Fix iOS Safari hero scroll/autoplay failure and Android scroll-scrub stutter](2026-11-26-fix-ios-android-hero-scroll-scrub.md)
