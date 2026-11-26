@@ -2,38 +2,73 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_COPY, pickText } from "@/data/content";
+import { demuxMp4VideoTrack } from "@/lib/mp4Demuxer";
 
-gsap.registerPlugin(ScrollTrigger);
-
-// Allocate ~86svh per second of video (min 240svh) so the 3.02s sequence gets
-// ~260svh of smooth pinned scroll (~0.53 screens of scroll travel per chapter).
-const SVH_PER_SECOND = 86;
-const DEFAULT_RUNWAY_SVH = 260;
-const MIN_RUNWAY_SVH = 240;
-// Reach 100% of video duration by 90% of the hero scroll runway, holding the final
-// frame for the last 10% before releasing the viewport to the next section.
+const HERO_VIDEO_URL = "/video/hero-showcase.mp4?v=2";
+// Fixed 260svh scroll runway for the 3.0s (72-frame) showcase sequence so there is
+// zero layout shift when media metadata arrives.
+const RUNWAY_SVH = 260;
+// Reach 100% of sequence frames by 90% of scroll runway, holding the final frame
+// for the last 10% before releasing to the next section.
 const COMPLETION_SCROLL_RATIO = 0.9;
+// Time-normalized smoothing rate (higher = snappier, lower = softer glide).
+// Produces identical silky feel on 60Hz, 90Hz, and 120Hz mobile/desktop displays.
+const SMOOTHING_LAMBDA = 16;
+
+type RenderMode = "canvas" | "video" | "error";
+
+function supportsWebCodecs(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof VideoDecoder !== "undefined" &&
+    typeof EncodedVideoChunk !== "undefined" &&
+    typeof createImageBitmap !== "undefined"
+  );
+}
+
+function getTargetDecodeSize(
+  sourceWidth: number,
+  sourceHeight: number
+): { width: number; height: number } {
+  const isCompactViewport = window.innerWidth <= 900;
+  if (!isCompactViewport) {
+    return { width: sourceWidth, height: sourceHeight };
+  }
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const targetWidth =
+    typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4 ? 640 : 720;
+  const clampedWidth = Math.min(sourceWidth, targetWidth);
+  const clampedHeight = Math.round((clampedWidth * sourceHeight) / sourceWidth);
+  return { width: clampedWidth, height: clampedHeight };
+}
 
 export function HeroVideoSequence() {
   const { lang } = useLanguage();
   const trackRef = useRef<HTMLElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const segmentRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
+  const framesRef = useRef<Array<ImageBitmap | undefined>>([]);
+  const totalFramesRef = useRef(72);
+  const currentFrameIndexRef = useRef(0);
+  const lastDrawnFrameRef = useRef(-1);
+  const forceRedrawRef = useRef(false);
+  const isPrimingVideoRef = useRef(false);
+
+  const [renderMode, setRenderMode] = useState<RenderMode>("canvas");
   const [activeStage, setActiveStage] = useState(0);
   const [hasScrolled, setHasScrolled] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
-  const [videoError, setVideoError] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [runwaySvh, setRunwaySvh] = useState(DEFAULT_RUNWAY_SVH);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   const stages = SITE_COPY.hero.stages;
   const stageCount = stages.length;
 
+  // Watch prefers-reduced-motion
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     setReducedMotion(mq.matches);
@@ -45,57 +80,393 @@ export function HeroVideoSequence() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
+  // Re-decode cleanly if Safari restores this page from bfcache after pagehide freed bitmaps
   useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && framesRef.current.length === 0) {
+        setReloadNonce((n) => n + 1);
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  // Helper to paint an ImageBitmap with exact centered object-contain geometry
+  const paintCanvasFrame = (frameIndex: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const frames = framesRef.current;
+    if (frames.length === 0) return;
+
+    const clampedIdx = Math.max(0, Math.min(frames.length - 1, frameIndex));
+    let bitmap = frames[clampedIdx];
+    if (!bitmap) {
+      for (let i = clampedIdx - 1; i >= 0; i -= 1) {
+        if (frames[i]) {
+          bitmap = frames[i];
+          break;
+        }
+      }
+    }
+    if (!bitmap) {
+      for (let i = clampedIdx + 1; i < frames.length; i += 1) {
+        if (frames[i]) {
+          bitmap = frames[i];
+          break;
+        }
+      }
+    }
+    if (!bitmap) return;
+
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return;
+
+    const cw = canvas.width;
+    const ch = canvas.height;
+    if (cw === 0 || ch === 0) return;
+
+    ctx.fillStyle = "#141416";
+    ctx.fillRect(0, 0, cw, ch);
+
+    const scale = Math.min(cw / bitmap.width, ch / bitmap.height);
+    const drawW = bitmap.width * scale;
+    const drawH = bitmap.height * scale;
+    const drawX = (cw - drawW) * 0.5;
+    const drawY = (ch - drawH) * 0.5;
+    ctx.drawImage(bitmap, drawX, drawY, drawW, drawH);
+    lastDrawnFrameRef.current = clampedIdx;
+    forceRedrawRef.current = false;
+  };
+
+  // Primary engine: fetch faststart MP4 + decode frames via WebCodecs VideoDecoder -> canvas.
+  // Bypasses iOS Safari autoplay/gesture locks on refresh/new open and eliminates Android GOP seek stutter.
+  useEffect(() => {
+    if (renderMode !== "canvas") return;
+    if (!supportsWebCodecs()) {
+      setRenderMode("video");
+      return;
+    }
+
+    let cancelled = false;
+    const abortController = new AbortController();
+    let activeDecoder: VideoDecoder | null = null;
+    let scratchCanvas: HTMLCanvasElement | null = null;
+
+    const releaseBitmaps = () => {
+      const existing = framesRef.current;
+      for (let i = 0; i < existing.length; i += 1) {
+        existing[i]?.close();
+      }
+      framesRef.current = [];
+      lastDrawnFrameRef.current = -1;
+      if (scratchCanvas) {
+        scratchCanvas.width = 0;
+        scratchCanvas.height = 0;
+        scratchCanvas = null;
+      }
+    };
+
+    const onPageHide = () => {
+      cancelled = true;
+      abortController.abort();
+      try {
+        if (activeDecoder && activeDecoder.state !== "closed") {
+          activeDecoder.close();
+        }
+      } catch {
+        // Ignore decoder close errors during pagehide.
+      }
+      releaseBitmaps();
+    };
+    window.addEventListener("pagehide", onPageHide);
+
+    const decodeSequence = async () => {
+      try {
+        const response = await fetch(HERO_VIDEO_URL, {
+          signal: abortController.signal,
+          cache: "default",
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const buffer = await response.arrayBuffer();
+        if (cancelled) return;
+
+        const track = demuxMp4VideoTrack(buffer);
+        if (track.samples.length === 0) {
+          throw new Error("Empty MP4 video track");
+        }
+
+        const primaryConfig: VideoDecoderConfig = {
+          codec: track.codec,
+          description: track.description,
+          codedWidth: track.width,
+          codedHeight: track.height,
+          optimizeForLatency: true,
+        };
+        const minimalConfig: VideoDecoderConfig = {
+          codec: track.codec,
+          description: track.description,
+        };
+
+        let chosenConfig: VideoDecoderConfig | null = null;
+        try {
+          const support = await VideoDecoder.isConfigSupported(primaryConfig);
+          if (support.supported) {
+            chosenConfig = primaryConfig;
+          }
+        } catch {
+          // Retry minimal config below.
+        }
+        if (!chosenConfig) {
+          try {
+            const support = await VideoDecoder.isConfigSupported(minimalConfig);
+            if (support.supported) {
+              chosenConfig = minimalConfig;
+            }
+          } catch {
+            // Fall through to video fallback.
+          }
+        }
+        if (cancelled) return;
+        if (!chosenConfig) {
+          setRenderMode("video");
+          return;
+        }
+
+        const samplesToDecode = reducedMotion
+          ? track.samples.slice(0, 1)
+          : track.samples;
+        totalFramesRef.current = samplesToDecode.length;
+        releaseBitmaps();
+        framesRef.current = new Array<ImageBitmap | undefined>(
+          samplesToDecode.length
+        );
+
+        const { width: targetW, height: targetH } = getTargetDecodeSize(
+          track.width,
+          track.height
+        );
+        scratchCanvas = document.createElement("canvas");
+        scratchCanvas.width = targetW;
+        scratchCanvas.height = targetH;
+        const scratchCtx = scratchCanvas.getContext("2d", {
+          willReadFrequently: true,
+          alpha: false,
+        });
+        if (!scratchCtx) {
+          setRenderMode("video");
+          return;
+        }
+
+        let outputIndex = 0;
+        let decodedCount = 0;
+        let decoderFailed = false;
+        const bitmapJobs: Promise<void>[] = [];
+
+        const decoder = new VideoDecoder({
+          output: (frame) => {
+            const idx = outputIndex;
+            outputIndex += 1;
+            let pixelData: ImageData | null = null;
+            try {
+              if (!cancelled && idx < samplesToDecode.length) {
+                scratchCtx.drawImage(frame, 0, 0, targetW, targetH);
+                pixelData = scratchCtx.getImageData(0, 0, targetW, targetH);
+              }
+            } finally {
+              // Immediately release hardware VideoFrame so Android MediaCodec / iOS VideoToolbox never stalls.
+              frame.close();
+            }
+
+            if (!pixelData || cancelled) return;
+            const job = createImageBitmap(pixelData)
+              .then((bitmap) => {
+                if (cancelled) {
+                  bitmap.close();
+                  return;
+                }
+                framesRef.current[idx] = bitmap;
+                decodedCount += 1;
+                if (idx === 0) {
+                  setVideoReady(true);
+                  forceRedrawRef.current = true;
+                  paintCanvasFrame(currentFrameIndexRef.current);
+                } else if (
+                  idx === currentFrameIndexRef.current ||
+                  lastDrawnFrameRef.current < 0
+                ) {
+                  forceRedrawRef.current = true;
+                  paintCanvasFrame(currentFrameIndexRef.current);
+                }
+              })
+              .catch(() => {
+                // Skip single-frame conversion error; nearest decoded frame is shown.
+              });
+            bitmapJobs.push(job);
+          },
+          error: () => {
+            decoderFailed = true;
+          },
+        });
+        activeDecoder = decoder;
+
+        decoder.configure(chosenConfig);
+
+        const bytes = new Uint8Array(buffer);
+        for (let i = 0; i < samplesToDecode.length; i += 1) {
+          if (cancelled || decoderFailed) break;
+          // Backpressure guard keeps hardware decoder queue small on low-RAM Android devices.
+          while (decoder.decodeQueueSize >= 10 && !cancelled && !decoderFailed) {
+            await new Promise((resolve) => window.setTimeout(resolve, 4));
+          }
+          if (cancelled || decoderFailed) break;
+          const s = samplesToDecode[i];
+          decoder.decode(
+            new EncodedVideoChunk({
+              type: s.isKeyframe ? "key" : "delta",
+              timestamp: s.timestampUs,
+              duration: s.durationUs,
+              data: bytes.subarray(s.offset, s.offset + s.size),
+            })
+          );
+        }
+
+        if (!cancelled && !decoderFailed) {
+          await decoder.flush();
+        }
+        if (decoder.state !== "closed") {
+          decoder.close();
+        }
+        activeDecoder = null;
+
+        await Promise.all(bitmapJobs);
+
+        if (scratchCanvas) {
+          scratchCanvas.width = 0;
+          scratchCanvas.height = 0;
+          scratchCanvas = null;
+        }
+
+        if (cancelled) return;
+        if (decoderFailed || decodedCount === 0) {
+          releaseBitmaps();
+          setRenderMode("video");
+          return;
+        }
+
+        setVideoReady(true);
+        forceRedrawRef.current = true;
+        paintCanvasFrame(currentFrameIndexRef.current);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        releaseBitmaps();
+        setRenderMode("video");
+      }
+    };
+
+    void decodeSequence();
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pagehide", onPageHide);
+      abortController.abort();
+      try {
+        if (activeDecoder && activeDecoder.state !== "closed") {
+          activeDecoder.close();
+        }
+      } catch {
+        // Ignore close error on teardown.
+      }
+      releaseBitmaps();
+    };
+  }, [renderMode, reducedMotion, reloadNonce]);
+
+  // Keep canvas backing resolution crisp on resize/orientation change
+  useEffect(() => {
+    if (renderMode !== "canvas") return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const syncCanvasSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = Math.round(rect.width * dpr);
+      const nextH = Math.round(rect.height * dpr);
+      if (canvas.width !== nextW || canvas.height !== nextH) {
+        canvas.width = nextW;
+        canvas.height = nextH;
+        forceRedrawRef.current = true;
+        paintCanvasFrame(currentFrameIndexRef.current);
+      }
+    };
+
+    syncCanvasSize();
+    const ro = new ResizeObserver(syncCanvasSize);
+    ro.observe(canvas);
+    window.addEventListener("resize", syncCanvasSize, { passive: true });
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", syncCanvasSize);
+    };
+  }, [renderMode]);
+
+  // Fallback <video> readiness & anti-autoplay guard (only active if WebCodecs is unavailable)
+  useEffect(() => {
+    if (renderMode !== "video") return;
     const video = videoRef.current;
     if (!video) return;
 
     const handleLoaded = () => {
+      video.pause();
       setVideoReady(true);
-      setVideoError(false);
-      if (Number.isFinite(video.duration) && video.duration > 0) {
-        const computedRunway = Math.max(
-          MIN_RUNWAY_SVH,
-          Math.round(video.duration * SVH_PER_SECOND)
-        );
-        setRunwaySvh((prev) =>
-          Math.abs(prev - computedRunway) > 8 ? computedRunway : prev
-        );
-        if (video.currentTime === 0) {
-          video.currentTime = 0.01;
-        }
+      if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime === 0) {
+        video.currentTime = 0.01;
       }
-      ScrollTrigger.refresh();
     };
 
     const handleError = () => {
-      setVideoError(true);
+      setRenderMode("error");
       setVideoReady(false);
     };
 
-    const primeMobileVideo = () => {
-      if (video.readyState >= 2) return;
+    const handlePlayGuard = () => {
+      if (!isPrimingVideoRef.current) {
+        video.pause();
+      }
+    };
+
+    const primeOnFirstTouch = () => {
+      if (video.readyState >= 2) {
+        video.pause();
+        return;
+      }
+      isPrimingVideoRef.current = true;
       video
         .play()
         .then(() => {
           video.pause();
-          if (video.currentTime < 0.01 && video.duration > 0) {
-            video.currentTime = 0.01;
-          }
+          isPrimingVideoRef.current = false;
         })
         .catch(() => {
-          // Browser blocked priming play; scroll-seek proceeds once frames load.
+          isPrimingVideoRef.current = false;
         });
     };
 
     if (video.readyState >= 1) {
       handleLoaded();
+    } else {
+      video.load();
     }
 
     video.addEventListener("loadedmetadata", handleLoaded);
     video.addEventListener("loadeddata", handleLoaded);
     video.addEventListener("canplay", handleLoaded);
+    video.addEventListener("play", handlePlayGuard);
     video.addEventListener("error", handleError);
-    window.addEventListener("touchstart", primeMobileVideo, {
+    window.addEventListener("touchstart", primeOnFirstTouch, {
       once: true,
       passive: true,
     });
@@ -104,24 +475,50 @@ export function HeroVideoSequence() {
       video.removeEventListener("loadedmetadata", handleLoaded);
       video.removeEventListener("loadeddata", handleLoaded);
       video.removeEventListener("canplay", handleLoaded);
+      video.removeEventListener("play", handlePlayGuard);
       video.removeEventListener("error", handleError);
-      window.removeEventListener("touchstart", primeMobileVideo);
+      window.removeEventListener("touchstart", primeOnFirstTouch);
     };
-  }, []);
+  }, [renderMode]);
 
+  // Direct live getBoundingClientRect() scroll tracking + frame-rate-independent smooth scrub.
+  // Eliminates stale ScrollTrigger geometry after refresh, bfcache restore, or mobile URL bar resize.
   useEffect(() => {
     const track = trackRef.current;
-    const video = videoRef.current;
-    if (!track || !video || reducedMotion) return;
+    if (!track || reducedMotion) return;
 
-    ScrollTrigger.config({ ignoreMobileResize: true });
-
-    let targetVideoProgress = 0;
-    let smoothedVideoProgress = 0;
-    let lastSeekAt = 0;
     let rafId = 0;
+    let lastNow = performance.now();
+    let initialized = false;
+    let smoothedProgress = 0;
+    let lastSeekedVideoTime = -1;
+    let lastSeekAt = 0;
 
-    const updateVisualProgress = (videoProgress: number) => {
+    const readTargetProgress = () => {
+      const rect = track.getBoundingClientRect();
+      const stickyTop = 56;
+      const viewportH = window.visualViewport?.height ?? window.innerHeight;
+      const scrollable = Math.max(
+        1,
+        track.offsetHeight - Math.max(1, viewportH - stickyTop)
+      );
+      const scrolled = Math.max(0, stickyTop - rect.top);
+      const scrollProgress = Math.max(0, Math.min(1, scrolled / scrollable));
+      return {
+        scrollProgress,
+        targetProgress: Math.max(
+          0,
+          Math.min(1, scrollProgress / COMPLETION_SCROLL_RATIO)
+        ),
+      };
+    };
+
+    const updateVisualProgress = (videoProgress: number, scrollProgress: number) => {
+      setHasScrolled((prev) => {
+        const next = scrollProgress > 0.025;
+        return prev === next ? prev : next;
+      });
+
       const clamped = Math.max(0, Math.min(1, videoProgress));
       const stageIndex = Math.min(
         stageCount - 1,
@@ -138,69 +535,74 @@ export function HeroVideoSequence() {
       }
     };
 
-    const syncFromScroll = (scrollProgress: number) => {
-      setHasScrolled((prev) => {
-        const next = scrollProgress > 0.025;
-        return prev === next ? prev : next;
-      });
-      // Map 0..0.90 of scroll runway to 0..1.00 of full video duration so the video
-      // always reaches 100% completion before the hero releases to the next section.
-      targetVideoProgress = Math.max(
-        0,
-        Math.min(1, scrollProgress / COMPLETION_SCROLL_RATIO)
-      );
-      updateVisualProgress(targetVideoProgress);
-    };
+    const tick = (now: number) => {
+      const { scrollProgress, targetProgress } = readTargetProgress();
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
 
-    const renderLoop = (now: number) => {
-      const diff = targetVideoProgress - smoothedVideoProgress;
-      if (Math.abs(diff) > 0.0004) {
-        smoothedVideoProgress =
-          Math.abs(diff) < 0.0015 || targetVideoProgress >= 0.998
-            ? targetVideoProgress
-            : smoothedVideoProgress + diff * 0.28;
+      if (!initialized) {
+        smoothedProgress = targetProgress;
+        initialized = true;
+      } else {
+        const diff = targetProgress - smoothedProgress;
+        if (Math.abs(diff) < 0.0005 || targetProgress >= 0.998 || targetProgress <= 0.002) {
+          smoothedProgress = targetProgress;
+        } else {
+          const alpha = 1 - Math.exp(-SMOOTHING_LAMBDA * dt);
+          smoothedProgress += diff * alpha;
+        }
+      }
 
+      updateVisualProgress(smoothedProgress, scrollProgress);
+
+      if (renderMode === "canvas") {
+        const frameCount = Math.max(1, totalFramesRef.current);
+        const frameIndex = Math.round(smoothedProgress * (frameCount - 1));
+        currentFrameIndexRef.current = frameIndex;
         if (
+          framesRef.current.length > 0 &&
+          (frameIndex !== lastDrawnFrameRef.current || forceRedrawRef.current)
+        ) {
+          paintCanvasFrame(frameIndex);
+        }
+      } else if (renderMode === "video") {
+        const video = videoRef.current;
+        if (
+          video &&
           video.readyState >= 1 &&
           Number.isFinite(video.duration) &&
           video.duration > 0
         ) {
+          if (!video.paused && !isPrimingVideoRef.current) {
+            video.pause();
+          }
           const maxTime = Math.max(0, video.duration - 0.02);
           const nextTime = Math.max(
             0,
-            Math.min(maxTime, smoothedVideoProgress * maxTime)
+            Math.min(maxTime, smoothedProgress * maxTime)
           );
-          const canSeek = !video.seeking || now - lastSeekAt > 140;
-          if (canSeek && Math.abs(video.currentTime - nextTime) > 0.012) {
+          const canSeek = !video.seeking || now - lastSeekAt > 120;
+          if (
+            canSeek &&
+            (lastSeekedVideoTime < 0 ||
+              Math.abs(lastSeekedVideoTime - nextTime) > 0.012)
+          ) {
             video.currentTime = nextTime;
+            lastSeekedVideoTime = nextTime;
             lastSeekAt = now;
           }
         }
       }
 
-      rafId = window.requestAnimationFrame(renderLoop);
+      rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(renderLoop);
-
-    const trigger = ScrollTrigger.create({
-      trigger: track,
-      start: "top 56px",
-      end: "bottom bottom",
-      scrub: true,
-      onUpdate: (self) => {
-        syncFromScroll(self.progress);
-      },
-    });
-
-    syncFromScroll(trigger.progress);
-    smoothedVideoProgress = targetVideoProgress;
+    rafId = window.requestAnimationFrame(tick);
 
     return () => {
-      trigger.kill();
       window.cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion, runwaySvh, stageCount]);
+  }, [reducedMotion, renderMode, stageCount]);
 
   const currentStage = stages[activeStage];
   const fullStageTag = pickText(currentStage.tag, lang);
@@ -213,14 +615,14 @@ export function HeroVideoSequence() {
     <section
       ref={trackRef}
       aria-labelledby="hero-heading"
-      style={reducedMotion ? undefined : { minHeight: `${runwaySvh}svh` }}
+      style={reducedMotion ? undefined : { minHeight: `${RUNWAY_SVH}svh` }}
       className={
         reducedMotion
           ? "relative w-full bg-[#141416] min-h-[calc(100dvh-3.5rem)]"
           : "relative w-full bg-[#141416]"
       }
     >
-      {/* Full-viewport sticky hero stage sized so the entire 16:9 video shows uncropped */}
+      {/* Full-viewport sticky hero stage sized so the entire 16:9 sequence shows uncropped */}
       <div
         className={
           reducedMotion
@@ -261,12 +663,12 @@ export function HeroVideoSequence() {
           </div>
         </div>
 
-        {/* Full Uncropped 16:9 Video: full-width aspect-video on mobile/tablet, full-bleed object-contain backdrop on desktop */}
+        {/* Full Uncropped 16:9 Stage: WebCodecs canvas frame scrubber with safe video/image fallback */}
         <div
           aria-hidden="true"
           className="pointer-events-none relative my-auto aspect-video w-full overflow-hidden bg-[#141416] lg:absolute lg:inset-0 lg:my-0 lg:aspect-auto lg:h-full lg:w-full"
         >
-          {videoError ? (
+          {renderMode === "error" ? (
             <img
               src="/images/products/craft-atelier.jpg"
               alt=""
@@ -275,10 +677,10 @@ export function HeroVideoSequence() {
               fetchPriority="high"
               className="h-full w-full object-contain object-center opacity-75"
             />
-          ) : (
+          ) : renderMode === "video" ? (
             <video
               ref={videoRef}
-              src="/video/hero-showcase.mp4"
+              src={HERO_VIDEO_URL}
               width={1280}
               height={720}
               muted
@@ -289,9 +691,16 @@ export function HeroVideoSequence() {
               tabIndex={-1}
               className="h-full w-full object-contain object-center"
             />
+          ) : (
+            <canvas
+              ref={canvasRef}
+              width={1280}
+              height={720}
+              className="block h-full w-full"
+            />
           )}
 
-          {/* Soft 16px edge blend on mobile/tablet so video edges melt into #141416 canvas */}
+          {/* Soft edge blend on mobile/tablet so media edges melt into #141416 canvas */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-5 bg-[linear-gradient(180deg,#141416_0%,rgba(20,20,22,0)_100%)] lg:hidden" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-[linear-gradient(0deg,#141416_0%,rgba(20,20,22,0)_100%)] lg:hidden" />
         </div>
@@ -327,7 +736,7 @@ export function HeroVideoSequence() {
               {pickText(currentStage.body, lang)}
             </p>
 
-            {/* Whisper-thin 3-chapter hairline reflecting equal scroll thirds of the video */}
+            {/* Whisper-thin 3-chapter hairline reflecting equal scroll thirds of the sequence */}
             {!reducedMotion && (
               <div
                 aria-hidden="true"
@@ -358,14 +767,14 @@ export function HeroVideoSequence() {
                 aria-live="polite"
                 aria-hidden={videoReady && hasScrolled}
                 className={`mt-2 text-[12px] tracking-[0.01em] text-control-gray transition-opacity duration-300 ${
-                  !videoReady && !videoError
+                  !videoReady && renderMode !== "error"
                     ? "opacity-100"
                     : hasScrolled
                       ? "pointer-events-none opacity-0"
                       : "opacity-100"
                 }`}
               >
-                {!videoReady && !videoError
+                {!videoReady && renderMode !== "error"
                   ? lang === "ms"
                     ? "Memuatkan visual latar..."
                     : "Loading hero sequence..."

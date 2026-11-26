@@ -5,6 +5,7 @@
 
 ## Records (Newest First)
 
+- [2026-11-26: Fix iOS Safari hero scroll/autoplay failure and Android scroll-scrub stutter](2026-11-26-fix-ios-android-hero-scroll-scrub.md)
 - [2026-11-26: Update hero video and copy, and fix full-site antislop + DESIGN.md audit findings](2026-11-26-hero-update-and-fullsite-audit.md)
 - [2026-11-26: Convert hero to full-page scroll-scrubbed background video without control bar](2026-11-26-fullpage-scroll-hero-video.md)
 - [2026-11-26: Build Bylianiesa bilingual storefront with MP4 hero scroll sequence](2026-11-26-build-bylianiesa-storefront.md)

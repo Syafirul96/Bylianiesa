@@ -15,17 +15,19 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
+    const isCoarseTouch = window.matchMedia("(pointer: coarse)").matches;
 
-    if (reducedMotion) {
+    // Use native hardware-composited touch momentum on phones/tablets so Android
+    // and iOS scroll feels soft without JS ticker overhead.
+    if (reducedMotion || isCoarseTouch) {
       ScrollTrigger.refresh();
       return;
     }
 
     const lenis = new Lenis({
-      duration: 1.1,
+      duration: 1.05,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      touchMultiplier: 1.4,
     });
 
     lenis.on("scroll", ScrollTrigger.update);
