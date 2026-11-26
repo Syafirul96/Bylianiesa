@@ -1,0 +1,130 @@
+"use client";
+
+import { useState, type KeyboardEvent } from "react";
+import Link from "next/link";
+import { useLanguage } from "@/context/LanguageContext";
+import { SITE_COPY, pickText } from "@/data/content";
+
+export function MaterialFocusTabs() {
+  const { lang } = useLanguage();
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const tabs = SITE_COPY.materials.tabs;
+  const activeTab = tabs[selectedIndex];
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      const next = (idx + 1) % tabs.length;
+      setSelectedIndex(next);
+      document.getElementById(`material-tab-${tabs[next].id}`)?.focus();
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      const prev = (idx - 1 + tabs.length) % tabs.length;
+      setSelectedIndex(prev);
+      document.getElementById(`material-tab-${tabs[prev].id}`)?.focus();
+    }
+  };
+
+  return (
+    <section
+      aria-labelledby="materials-heading"
+      className="bg-studio-mist py-16 sm:py-20 lg:py-[90px]"
+    >
+      <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
+        <div className="max-w-2xl">
+          <h2 id="materials-heading" className="type-section-heading text-ink">
+            {pickText(SITE_COPY.materials.heading, lang)}
+          </h2>
+          <p className="type-body mt-3 text-slate">
+            {pickText(SITE_COPY.materials.subtitle, lang)}
+          </p>
+        </div>
+
+        {/* Section Anchor / Tab Navigation (DESIGN.md horizontal quiet tabs) */}
+        <div
+          role="tablist"
+          aria-label={pickText(SITE_COPY.materials.heading, lang)}
+          className="mt-8 flex flex-wrap gap-2 border-b border-hairline-silver pb-4"
+        >
+          {tabs.map((tab, idx) => {
+            const isSelected = idx === selectedIndex;
+            return (
+              <button
+                key={tab.id}
+                id={`material-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                aria-controls={`material-panel-${tab.id}`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => setSelectedIndex(idx)}
+                onKeyDown={(e) => handleKeyDown(e, idx)}
+                className={`min-h-[44px] rounded-full px-5 py-2 text-[15px] tracking-[-0.02em] transition-colors ${
+                  isSelected
+                    ? "bg-ink font-medium text-gallery-white"
+                    : "bg-transparent font-medium text-ink hover:bg-control-gray/70 active:bg-control-gray"
+                }`}
+              >
+                {pickText(tab.label, lang)}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Tab Panel */}
+        <div
+          id={`material-panel-${activeTab.id}`}
+          role="tabpanel"
+          aria-labelledby={`material-tab-${activeTab.id}`}
+          className="mt-8 grid grid-cols-1 gap-8 rounded-[28px] bg-gallery-white p-6 sm:p-10 lg:grid-cols-12 lg:items-center lg:gap-10"
+        >
+          <div className="lg:col-span-6">
+            <h3 className="type-feature-heading text-ink">
+              {pickText(activeTab.headline, lang)}
+            </h3>
+            <p className="type-feature-copy mt-4 text-slate">
+              {pickText(activeTab.body, lang)}
+            </p>
+
+            <ul className="mt-6 space-y-3 border-t border-hairline-silver pt-5">
+              {activeTab.points[lang].map((point) => (
+                <li
+                  key={point}
+                  className="flex items-start gap-3 text-[15px] leading-snug text-ink"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ink"
+                  />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-7">
+              <Link
+                href={activeTab.href}
+                className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+              >
+                {pickText(activeTab.cta, lang)}
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="overflow-hidden rounded-[22px] bg-studio-mist">
+              <img
+                src={activeTab.image}
+                alt={pickText(activeTab.imageAlt, lang)}
+                width={1200}
+                height={900}
+                loading="lazy"
+                className="block aspect-[4/3] w-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

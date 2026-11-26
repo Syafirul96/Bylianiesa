@@ -1,0 +1,8 @@
+# Storefront Timeline
+
+> Scope: Public routes (`/`, `/products`, `/contact`), visual token system, bilingual BM/EN state, media assets, and GSAP/Lenis scroll behavior.
+> Last verified: 2026-11-26
+
+## Records (Newest First)
+
+- [2026-11-26: Build Bylianiesa bilingual storefront with MP4 hero scroll sequence](2026-11-26-build-bylianiesa-storefront.md)

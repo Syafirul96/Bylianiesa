@@ -1,0 +1,12 @@
+# Implementation Timeline
+
+> Scope: Chronological index of verified changes by feature domain.
+> Last verified: 2026-11-26
+
+## Domains
+
+- [storefront/](storefront/README.md): Public landing page, product catalog, contact flow, bilingual switcher, and motion shell.
+
+## Recent Records
+
+- `2026-11-26` | [Build Bylianiesa bilingual storefront with MP4 hero scroll sequence](storefront/2026-11-26-build-bylianiesa-storefront.md)
