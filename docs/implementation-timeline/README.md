@@ -9,6 +9,7 @@
 
 ## Recent Records
 
+- `2026-11-27` | [Fix Highlights loading bar on Apple/Safari and cross-device swipe resets, plus smooth start-blur text motion](storefront/2026-11-27-fix-ios-loading-bar-and-blur-text-motion.md)
 - `2026-11-27` | [Layer hero MP4 behind foreground copy and simplify Highlights cards with kinetic bold text](storefront/2026-11-27-hero-background-layer-and-highlights-kinetic-cards.md)
 - `2026-11-26` | [Fix Highlights animated loading pill, update Contact WhatsApp & Postage, and apply full-site antislop + DESIGN.md audit fixes](storefront/2026-11-26-carousel-loading-contact-whatsapp-and-audit-fixes.md)
 - `2026-11-26` | [Upgrade Highlights carousel to full-card swipe track, Apple loading fill, and 10s idle auto-resume](storefront/2026-11-26-highlights-fullcard-swipe-carousel.md)

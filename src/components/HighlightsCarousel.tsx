@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type AnimationEvent,
   type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
@@ -21,6 +20,8 @@ import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_COPY, pickText } from "@/data/content";
 
+const AUTOPLAY_DURATION_MS = 5000;
+const PILL_WIDTH_PX = 48;
 const IDLE_RESUME_MS = 10000;
 const CLONE_COUNT = 2;
 const SLIDE_TRANSITION_MS = 640;
@@ -30,7 +31,6 @@ const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 type PauseMode = "playing" | "idle-wait" | "manual";
-type PillFillMode = "animating" | "paused" | "resting";
 type EntryPhase = "ready" | "pending" | "entered";
 
 interface DragState {
@@ -54,7 +54,11 @@ export function HighlightsCarousel() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const fillBarRef = useRef<HTMLSpanElement | null>(null);
 
+  const elapsedMsRef = useRef(0);
+  const lastInputWasKeyboardRef = useRef(false);
+  const wasInViewRef = useRef(false);
   const idleTimerRef = useRef<number | null>(null);
   const cloneSnapTimerRef = useRef<number | null>(null);
   const lastWheelAtRef = useRef(0);
@@ -64,12 +68,11 @@ export function HighlightsCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [trackIndex, setTrackIndex] = useState(CLONE_COUNT);
   const [fillCycle, setFillCycle] = useState(0);
-  const [isRestingAfterSlide, setIsRestingAfterSlide] = useState(false);
   const [isInstant, setIsInstant] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [pauseMode, setPauseMode] = useState<PauseMode>("playing");
   const [isKeyboardFocused, setIsKeyboardFocused] = useState(false);
-  const [isInView, setIsInView] = useState(true);
+  const [isInView, setIsInView] = useState(false);
   const [entryPhase, setEntryPhase] = useState<EntryPhase>("ready");
   const [isTabHidden, setIsTabHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -81,6 +84,14 @@ export function HighlightsCarousel() {
   trackIndexRef.current = trackIndex;
   pauseModeRef.current = pauseMode;
   reducedMotionRef.current = reducedMotion;
+
+  const setFillProgress = useCallback((progress: number) => {
+    const el = fillBarRef.current;
+    if (!el) return;
+    const clamped = Math.max(0, Math.min(1, progress));
+    const widthPx = clamped * PILL_WIDTH_PX;
+    el.style.width = `${widthPx.toFixed(2)}px`;
+  }, []);
 
   const extendedSlides = useMemo(() => {
     const items: Array<{
@@ -146,7 +157,7 @@ export function HighlightsCarousel() {
     [totalCards]
   );
 
-  // Resume automatic 5s animated loading fill after 10 seconds with no motion detected
+  // Resume automatic 5s loading fill from 0% after 10 seconds with no motion detected
   const scheduleIdleResume = useCallback(() => {
     clearIdleTimer();
     if (reducedMotionRef.current) return;
@@ -156,16 +167,18 @@ export function HighlightsCarousel() {
       if (reducedMotionRef.current || pauseModeRef.current !== "idle-wait") {
         return;
       }
-      setIsRestingAfterSlide(false);
+      elapsedMsRef.current = 0;
+      setFillProgress(0);
       setFillCycle((prev) => prev + 1);
       setPauseMode("playing");
     }, IDLE_RESUME_MS);
-  }, [clearIdleTimer]);
+  }, [clearIdleTimer, setFillProgress]);
 
   const pauseFromUserMotion = useCallback(
-    (startCountdown: boolean, slideChanged: boolean) => {
-      if (slideChanged) {
-        setIsRestingAfterSlide(true);
+    (startCountdown: boolean, resetProgress: boolean) => {
+      if (resetProgress) {
+        elapsedMsRef.current = 0;
+        setFillProgress(reducedMotionRef.current ? 1 : 0);
       }
       if (reducedMotionRef.current) {
         clearIdleTimer();
@@ -179,7 +192,7 @@ export function HighlightsCarousel() {
         clearIdleTimer();
       }
     },
-    [clearIdleTimer, scheduleIdleResume]
+    [clearIdleTimer, scheduleIdleResume, setFillProgress]
   );
 
   const snapCloneToReal = useCallback(() => {
@@ -205,6 +218,8 @@ export function HighlightsCarousel() {
       const nextReal =
         (((nextTrack - CLONE_COUNT) % totalCards) + totalCards) % totalCards;
 
+      elapsedMsRef.current = 0;
+      setFillProgress(reducedMotionRef.current ? 1 : 0);
       setIsInstant(false);
       setTrackIndex(nextTrack);
       trackIndexRef.current = nextTrack;
@@ -213,11 +228,15 @@ export function HighlightsCarousel() {
 
       if (triggeredByUser) {
         pauseFromUserMotion(true, true);
-      } else {
-        setIsRestingAfterSlide(false);
       }
     },
-    [clearCloneSnapTimer, normalizeTrackPos, pauseFromUserMotion, totalCards]
+    [
+      clearCloneSnapTimer,
+      normalizeTrackPos,
+      pauseFromUserMotion,
+      setFillProgress,
+      totalCards,
+    ]
   );
 
   const selectSlide = useCallback(
@@ -231,6 +250,8 @@ export function HighlightsCarousel() {
 
       clearCloneSnapTimer();
       const targetTrack = CLONE_COUNT + targetRealIndex;
+      elapsedMsRef.current = 0;
+      setFillProgress(reducedMotionRef.current ? 1 : 0);
       setIsInstant(false);
       setTrackIndex(targetTrack);
       trackIndexRef.current = targetTrack;
@@ -238,13 +259,10 @@ export function HighlightsCarousel() {
       setFillCycle((prev) => prev + 1);
 
       if (pauseModeRef.current === "idle-wait") {
-        setIsRestingAfterSlide(true);
         scheduleIdleResume();
-      } else {
-        setIsRestingAfterSlide(false);
       }
     },
-    [activeIndex, clearCloneSnapTimer, scheduleIdleResume]
+    [activeIndex, clearCloneSnapTimer, scheduleIdleResume, setFillProgress]
   );
 
   const handleTogglePlayPause = () => {
@@ -256,12 +274,44 @@ export function HighlightsCarousel() {
       return;
     }
 
-    if (pauseMode === "idle-wait" || isRestingAfterSlide) {
-      setIsRestingAfterSlide(false);
+    if (
+      pauseMode === "idle-wait" ||
+      elapsedMsRef.current >= AUTOPLAY_DURATION_MS
+    ) {
+      elapsedMsRef.current = 0;
+      setFillProgress(0);
       setFillCycle((prev) => prev + 1);
     }
     setPauseMode("playing");
   };
+
+  // Track keyboard vs pointer input so touch taps on iOS Safari never trigger keyboard-focus pause
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.key === "Tab" ||
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowRight" ||
+        event.key === "Home" ||
+        event.key === "End"
+      ) {
+        lastInputWasKeyboardRef.current = true;
+      }
+    };
+    const onPointerDownGlobal = () => {
+      lastInputWasKeyboardRef.current = false;
+      setIsKeyboardFocused(false);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("pointerdown", onPointerDownGlobal, {
+      capture: true,
+      passive: true,
+    });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("pointerdown", onPointerDownGlobal, true);
+    };
+  }, []);
 
   // Respect prefers-reduced-motion: keep autoplay paused by default (R-39)
   useEffect(() => {
@@ -272,6 +322,7 @@ export function HighlightsCarousel() {
       if (matches) {
         clearIdleTimer();
         setPauseMode("manual");
+        setFillProgress(1);
       }
     };
     syncMotion(mq.matches);
@@ -279,15 +330,20 @@ export function HighlightsCarousel() {
     const onChange = (event: MediaQueryListEvent) => syncMotion(event.matches);
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
-  }, [clearIdleTimer]);
+  }, [clearIdleTimer, setFillProgress]);
 
-  // Pause animated fill while offscreen and trigger kinetic text reveal when sliding into the section
+  // Pause loading fill while offscreen and trigger kinetic text reveal when sliding into the section
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
 
+    const initialRect = el.getBoundingClientRect();
+    const initiallyVisible =
+      initialRect.bottom > 0 && initialRect.top < window.innerHeight;
+    wasInViewRef.current = initiallyVisible;
+    setIsInView(initiallyVisible);
+
     if (!reducedMotionRef.current) {
-      const initialRect = el.getBoundingClientRect();
       if (initialRect.top > window.innerHeight * 0.9) {
         setEntryPhase("pending");
       } else {
@@ -301,7 +357,14 @@ export function HighlightsCarousel() {
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
-        setIsInView(entry.isIntersecting);
+
+        const nowInView = entry.isIntersecting;
+        if (nowInView && !wasInViewRef.current && pauseModeRef.current === "playing") {
+          elapsedMsRef.current = 0;
+          setFillProgress(reducedMotionRef.current ? 1 : 0);
+        }
+        wasInViewRef.current = nowInView;
+        setIsInView(nowInView);
 
         if (reducedMotionRef.current) {
           setEntryPhase("entered");
@@ -309,13 +372,13 @@ export function HighlightsCarousel() {
         }
 
         if (
-          entry.isIntersecting &&
+          nowInView &&
           (entry.intersectionRatio >= 0.14 ||
             entry.boundingClientRect.top < window.innerHeight * 0.88)
         ) {
           setEntryPhase("entered");
         } else if (
-          !entry.isIntersecting &&
+          !nowInView &&
           entry.boundingClientRect.top > window.innerHeight
         ) {
           // Reset only when scrolled completely back above the section so re-entering replays cleanly
@@ -326,7 +389,7 @@ export function HighlightsCarousel() {
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [setFillProgress]);
 
   // Pause animated fill when browser tab is backgrounded
   useEffect(() => {
@@ -394,6 +457,12 @@ export function HighlightsCarousel() {
     });
   }, [isDragging, trackIndex]);
 
+  // Reset newly mounted active pill fill to exact 0% before paint (avoids iOS Safari % width jump)
+  useIsomorphicLayoutEffect(() => {
+    elapsedMsRef.current = 0;
+    setFillProgress(reducedMotion ? 1 : 0);
+  }, [activeIndex, reducedMotion, setFillProgress]);
+
   const isPaused = pauseMode !== "playing";
   const shouldRunAutoplay =
     pauseMode === "playing" &&
@@ -403,23 +472,52 @@ export function HighlightsCarousel() {
     isInView &&
     !isTabHidden;
 
-  const activePillMode: PillFillMode =
-    reducedMotion || (isPaused && isRestingAfterSlide)
-      ? "resting"
-      : shouldRunAutoplay
-        ? "animating"
-        : "paused";
-
-  const handlePillAnimationEnd = (event: AnimationEvent<HTMLSpanElement>) => {
-    if (
-      event.animationName !== "highlight-pill-loading" ||
-      !shouldRunAutoplay ||
-      reducedMotionRef.current
-    ) {
+  // Single rAF clock drives pixel-exact translate3d fill across Safari/iOS, Android, and desktop
+  useEffect(() => {
+    if (reducedMotion) {
+      setFillProgress(1);
       return;
     }
-    stepTrackBy(1, false);
-  };
+
+    if (!shouldRunAutoplay) {
+      setFillProgress(elapsedMsRef.current / AUTOPLAY_DURATION_MS);
+      return;
+    }
+
+    let rafId = 0;
+    let lastNow = performance.now();
+    setFillProgress(elapsedMsRef.current / AUTOPLAY_DURATION_MS);
+
+    const tick = (now: number) => {
+      const dt = Math.min(100, Math.max(0, now - lastNow));
+      lastNow = now;
+      elapsedMsRef.current += dt;
+
+      const progress = Math.min(1, elapsedMsRef.current / AUTOPLAY_DURATION_MS);
+      setFillProgress(progress);
+
+      if (elapsedMsRef.current >= AUTOPLAY_DURATION_MS) {
+        elapsedMsRef.current = 0;
+        setFillProgress(0);
+        stepTrackBy(1, false);
+        return;
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [
+    activeIndex,
+    fillCycle,
+    reducedMotion,
+    setFillProgress,
+    shouldRunAutoplay,
+    stepTrackBy,
+  ]);
 
   const measureSlideStep = () => {
     const firstSlide = slideRefs.current[CLONE_COUNT];
@@ -583,7 +681,7 @@ export function HighlightsCarousel() {
       stepTrackBy(delta, true);
     } else {
       setIsInstant(false);
-      pauseFromUserMotion(true, false);
+      pauseFromUserMotion(true, true);
     }
   };
 
@@ -636,6 +734,7 @@ export function HighlightsCarousel() {
   const handleFocusCapture = (event: FocusEvent<HTMLElement>) => {
     const target = event.target;
     if (
+      lastInputWasKeyboardRef.current &&
       target instanceof HTMLElement &&
       target.dataset.carouselToggle !== "true" &&
       target.matches(":focus-visible")
@@ -804,15 +903,16 @@ export function HighlightsCarousel() {
                 >
                   <span
                     aria-hidden="true"
-                    className={`relative block h-2 overflow-hidden rounded-full transition-[width,background-color] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isSelected ? "w-12 bg-[#76767b]" : "w-2 bg-[#626266]"
+                    data-selected={isSelected ? "true" : "false"}
+                    className={`highlight-pill-track relative block h-2 rounded-full transition-[width,background-color] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isSelected ? "w-[48px] bg-[#76767b]" : "w-2 bg-[#626266]"
                     }`}
                   >
                     {isSelected && (
                       <span
-                        key={`fill-${activeIndex}-${fillCycle}`}
-                        data-mode={activePillMode}
-                        onAnimationEnd={handlePillAnimationEnd}
+                        key={`fill-${card.id}-${fillCycle}`}
+                        ref={fillBarRef}
+                        data-reduced={reducedMotion ? "true" : "false"}
                         className="highlight-pill-fill"
                       />
                     )}
