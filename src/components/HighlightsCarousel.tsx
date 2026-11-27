@@ -20,7 +20,7 @@ import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_COPY, pickText } from "@/data/content";
 
-const AUTOPLAY_DURATION_MS = 5000;
+const DEFAULT_AUTOPLAY_DURATION_MS = 5000;
 const PILL_WIDTH_PX = 48;
 const IDLE_RESUME_MS = 10000;
 const CLONE_COUNT = 2;
@@ -54,11 +54,15 @@ export function HighlightsCarousel() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const fillBarRef = useRef<HTMLSpanElement | null>(null);
 
   const elapsedMsRef = useRef(0);
   const lastInputWasKeyboardRef = useRef(false);
   const wasInViewRef = useRef(false);
+  const wasInViewForVideoRef = useRef(false);
+  const prevTrackIndexRef = useRef(CLONE_COUNT);
+  const prevRealIndexRef = useRef(0);
   const idleTimerRef = useRef<number | null>(null);
   const cloneSnapTimerRef = useRef<number | null>(null);
   const lastWheelAtRef = useRef(0);
@@ -76,14 +80,55 @@ export function HighlightsCarousel() {
   const [entryPhase, setEntryPhase] = useState<EntryPhase>("ready");
   const [isTabHidden, setIsTabHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [failedVideos, setFailedVideos] = useState<Record<string, boolean>>({});
+
+  const activeDurationMs =
+    cards[activeIndex]?.durationMs ?? DEFAULT_AUTOPLAY_DURATION_MS;
+  const shouldPlayActiveVideo =
+    isInView && !isTabHidden && pauseMode !== "manual";
 
   const trackIndexRef = useRef(trackIndex);
   const pauseModeRef = useRef(pauseMode);
   const reducedMotionRef = useRef(reducedMotion);
+  const activeDurationMsRef = useRef(activeDurationMs);
+  const shouldPlayVideoRef = useRef(shouldPlayActiveVideo);
 
   trackIndexRef.current = trackIndex;
   pauseModeRef.current = pauseMode;
   reducedMotionRef.current = reducedMotion;
+  activeDurationMsRef.current = activeDurationMs;
+  shouldPlayVideoRef.current = shouldPlayActiveVideo;
+
+  const enforceMutedInline = useCallback((video: HTMLVideoElement) => {
+    video.defaultMuted = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute("muted", "");
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "");
+  }, []);
+
+  const playVideoSafely = useCallback(
+    (video: HTMLVideoElement, resetToStart: boolean) => {
+      enforceMutedInline(video);
+      if (resetToStart) {
+        try {
+          if (video.readyState >= 1) {
+            video.currentTime = 0;
+          }
+        } catch {
+          // Ignore seek error while video metadata is still buffering
+        }
+      }
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          // Autoplay may be deferred until buffer ready or first user gesture in Low Power Mode
+        });
+      }
+    },
+    [enforceMutedInline]
+  );
 
   const setFillProgress = useCallback((progress: number) => {
     const el = fillBarRef.current;
@@ -261,8 +306,20 @@ export function HighlightsCarousel() {
       if (pauseModeRef.current === "idle-wait") {
         scheduleIdleResume();
       }
+      if (pauseModeRef.current !== "manual") {
+        const targetVideo = videoRefs.current[targetTrack];
+        if (targetVideo) {
+          playVideoSafely(targetVideo, true);
+        }
+      }
     },
-    [activeIndex, clearCloneSnapTimer, scheduleIdleResume, setFillProgress]
+    [
+      activeIndex,
+      clearCloneSnapTimer,
+      playVideoSafely,
+      scheduleIdleResume,
+      setFillProgress,
+    ]
   );
 
   const handleTogglePlayPause = () => {
@@ -271,18 +328,26 @@ export function HighlightsCarousel() {
 
     if (pauseMode === "playing") {
       setPauseMode("manual");
+      const activeVideo = videoRefs.current[trackIndexRef.current];
+      if (activeVideo && !activeVideo.paused) {
+        activeVideo.pause();
+      }
       return;
     }
 
     if (
       pauseMode === "idle-wait" ||
-      elapsedMsRef.current >= AUTOPLAY_DURATION_MS
+      elapsedMsRef.current >= activeDurationMsRef.current
     ) {
       elapsedMsRef.current = 0;
       setFillProgress(0);
       setFillCycle((prev) => prev + 1);
     }
     setPauseMode("playing");
+    const activeVideo = videoRefs.current[trackIndexRef.current];
+    if (activeVideo) {
+      playVideoSafely(activeVideo, false);
+    }
   };
 
   // Track keyboard vs pointer input so touch taps on iOS Safari never trigger keyboard-focus pause
@@ -472,7 +537,70 @@ export function HighlightsCarousel() {
     isInView &&
     !isTabHidden;
 
-  // Single rAF clock drives pixel-exact translate3d fill across Safari/iOS, Android, and desktop
+  // Autoplay the active slide's MP4 when the user scrolls into the Highlights section,
+  // sync seamless clone-to-real snaps, and pause immediately when offscreen, backgrounded, or manually paused.
+  useEffect(() => {
+    const prevTrack = prevTrackIndexRef.current;
+    const prevReal = prevRealIndexRef.current;
+    const enteredView = isInView && !wasInViewForVideoRef.current;
+    const isCloneSnap = prevReal === activeIndex && prevTrack !== trackIndex;
+    const realSlideChanged = prevReal !== activeIndex;
+
+    const activeVideo = videoRefs.current[trackIndex];
+    const prevVideo = videoRefs.current[prevTrack];
+
+    if (shouldPlayActiveVideo && activeVideo) {
+      if (isCloneSnap && prevVideo && prevVideo !== activeVideo) {
+        try {
+          if (
+            Number.isFinite(prevVideo.currentTime) &&
+            prevVideo.currentTime > 0 &&
+            activeVideo.readyState >= 1
+          ) {
+            activeVideo.currentTime = prevVideo.currentTime;
+          }
+        } catch {
+          // Safe fallback if browser has not finished metadata load
+        }
+        playVideoSafely(activeVideo, false);
+      } else {
+        playVideoSafely(activeVideo, enteredView || realSlideChanged);
+      }
+    }
+
+    videoRefs.current.forEach((video, idx) => {
+      if (!video) return;
+      if (shouldPlayActiveVideo && idx === trackIndex) return;
+
+      if (!video.paused) {
+        video.pause();
+      }
+
+      const slideMeta = extendedSlides[idx];
+      const shouldReset =
+        !isInView || (slideMeta && slideMeta.realIndex !== activeIndex);
+      if (shouldReset && video.readyState >= 1 && video.currentTime !== 0) {
+        try {
+          video.currentTime = 0;
+        } catch {
+          // Ignore seek errors on unloaded clone videos
+        }
+      }
+    });
+
+    prevTrackIndexRef.current = trackIndex;
+    prevRealIndexRef.current = activeIndex;
+    wasInViewForVideoRef.current = isInView;
+  }, [
+    activeIndex,
+    extendedSlides,
+    isInView,
+    playVideoSafely,
+    shouldPlayActiveVideo,
+    trackIndex,
+  ]);
+
+  // Single rAF clock drives pixel-exact pill fill across Safari/iOS, Android, and desktop
   useEffect(() => {
     if (reducedMotion) {
       setFillProgress(1);
@@ -480,23 +608,23 @@ export function HighlightsCarousel() {
     }
 
     if (!shouldRunAutoplay) {
-      setFillProgress(elapsedMsRef.current / AUTOPLAY_DURATION_MS);
+      setFillProgress(elapsedMsRef.current / activeDurationMs);
       return;
     }
 
     let rafId = 0;
     let lastNow = performance.now();
-    setFillProgress(elapsedMsRef.current / AUTOPLAY_DURATION_MS);
+    setFillProgress(elapsedMsRef.current / activeDurationMs);
 
     const tick = (now: number) => {
       const dt = Math.min(100, Math.max(0, now - lastNow));
       lastNow = now;
       elapsedMsRef.current += dt;
 
-      const progress = Math.min(1, elapsedMsRef.current / AUTOPLAY_DURATION_MS);
+      const progress = Math.min(1, elapsedMsRef.current / activeDurationMs);
       setFillProgress(progress);
 
-      if (elapsedMsRef.current >= AUTOPLAY_DURATION_MS) {
+      if (elapsedMsRef.current >= activeDurationMs) {
         elapsedMsRef.current = 0;
         setFillProgress(0);
         stepTrackBy(1, false);
@@ -511,6 +639,7 @@ export function HighlightsCarousel() {
       window.cancelAnimationFrame(rafId);
     };
   }, [
+    activeDurationMs,
     activeIndex,
     fillCycle,
     reducedMotion,
@@ -573,6 +702,13 @@ export function HighlightsCarousel() {
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    if (shouldPlayVideoRef.current) {
+      const activeVideo = videoRefs.current[trackIndexRef.current];
+      if (activeVideo && activeVideo.paused) {
+        playVideoSafely(activeVideo, false);
+      }
+    }
 
     if (pauseModeRef.current === "idle-wait") {
       scheduleIdleResume();
@@ -830,8 +966,8 @@ export function HighlightsCarousel() {
                 data-position={position}
                 className="highlights-slide overflow-hidden rounded-[28px] bg-gallery-white"
               >
-                <div className="grid h-full grid-cols-1 lg:grid-cols-12 lg:items-center">
-                  <div className="px-6 pb-5 pt-7 sm:px-9 sm:pb-6 sm:pt-9 lg:col-span-5 lg:p-12">
+                <div className="flex h-full flex-col lg:grid lg:grid-cols-12 lg:items-stretch">
+                  <div className="shrink-0 px-6 pb-11 pt-8 sm:px-9 sm:pb-12 sm:pt-10 lg:col-span-5 lg:flex lg:items-start lg:px-12 lg:pb-16 lg:pt-12">
                     <h3 className="type-feature-heading text-ink">
                       <span className="sr-only">{titleText}</span>
                       <span aria-hidden="true">
@@ -856,17 +992,56 @@ export function HighlightsCarousel() {
                     </h3>
                   </div>
 
-                  <div className="bg-gallery-white px-4 pb-4 pt-0 sm:px-6 sm:pb-6 sm:pt-0 lg:col-span-7 lg:p-6">
-                    <div className="overflow-hidden rounded-[20px] bg-studio-mist">
+                  <div className="highlights-media-frame relative aspect-[4/3] min-h-[240px] w-full grow overflow-hidden bg-studio-mist sm:aspect-[16/10] sm:min-h-[320px] lg:col-span-7 lg:aspect-auto lg:h-full lg:min-h-[430px]">
+                    {failedVideos[slide.card.id] ? (
                       <img
-                        src={slide.card.image}
-                        alt={pickText(slide.card.imageAlt, lang)}
-                        width={1200}
-                        height={896}
+                        src={slide.card.poster}
+                        alt={pickText(slide.card.mediaAlt, lang)}
+                        width={1280}
+                        height={720}
                         draggable={false}
-                        className="highlights-media block aspect-[4/3] w-full object-cover"
+                        className="highlights-media pointer-events-none absolute inset-0 block h-full w-full object-cover"
                       />
-                    </div>
+                    ) : (
+                      <video
+                        ref={(el) => {
+                          videoRefs.current[trackPos] = el;
+                          if (el) {
+                            enforceMutedInline(el);
+                          }
+                        }}
+                        src={slide.card.video}
+                        poster={slide.card.poster}
+                        aria-label={pickText(slide.card.mediaAlt, lang)}
+                        width={1280}
+                        height={720}
+                        muted
+                        loop
+                        playsInline
+                        preload={slide.isClone ? "metadata" : "auto"}
+                        disablePictureInPicture
+                        disableRemotePlayback
+                        tabIndex={-1}
+                        draggable={false}
+                        onCanPlay={(event) => {
+                          if (
+                            trackPos === trackIndexRef.current &&
+                            shouldPlayVideoRef.current &&
+                            event.currentTarget.paused
+                          ) {
+                            playVideoSafely(event.currentTarget, false);
+                          }
+                        }}
+                        onError={() => {
+                          setFailedVideos((prev) =>
+                            prev[slide.card.id]
+                              ? prev
+                              : { ...prev, [slide.card.id]: true }
+                          );
+                        }}
+                        className="highlights-media pointer-events-none absolute inset-0 block h-full w-full object-cover"
+                      />
+                    )}
                   </div>
                 </div>
               </div>

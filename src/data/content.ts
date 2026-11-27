@@ -89,8 +89,14 @@ export const SITE_COPY = {
       ms: "Lihat semua produk",
       en: "View all products",
     },
-    pauseLabel: { ms: "Jeda tukar slaid automatik", en: "Pause automatic slides" },
-    playLabel: { ms: "Mainkan tukar slaid automatik", en: "Play automatic slides" },
+    pauseLabel: {
+      ms: "Jeda video dan tukar slaid automatik",
+      en: "Pause video and automatic slides",
+    },
+    playLabel: {
+      ms: "Mainkan video dan tukar slaid automatik",
+      en: "Play video and automatic slides",
+    },
     slideAriaPrefix: { ms: "Pergi ke sorotan", en: "Go to highlight" },
     cards: [
       {
@@ -99,10 +105,12 @@ export const SITE_COPY = {
           ms: "Charms resin comel dalam pek runcit dan borong.",
           en: "Cute resin charms in starter and bulk packs.",
         },
-        image: "/images/products/charms-pack.jpg",
-        imageAlt: {
-          ms: "Charms resin comel warna pastel di atas latar putih",
-          en: "Assorted pastel cute resin charms arranged on white gallery surface",
+        video: "/video/highlight-charms.mp4",
+        poster: "/images/highlights/highlight-charms-poster.jpg",
+        durationMs: 5000,
+        mediaAlt: {
+          ms: "Video charms resin comel warna pastel termasuk arnab, strawberi, makaron, beruang, dan manik huruf",
+          en: "Video showcasing assorted pastel resin charms including bunny, strawberry, macarons, bear, and letter beads",
         },
       },
       {
@@ -111,10 +119,12 @@ export const SITE_COPY = {
           ms: "Lobster clasp logam dalam palet warna pastel.",
           en: "Metal lobster clasps in color-matched pastels.",
         },
-        image: "/images/products/lobster-clasps.jpg",
-        imageAlt: {
-          ms: "Cangkuk lobster clasp logam pelbagai warna pastel tersusun rapi",
-          en: "Rows of matte pastel coated metal lobster clasp hooks",
+        video: "/video/highlight-clasps.mp4",
+        poster: "/images/highlights/highlight-clasps-poster.jpg",
+        durationMs: 8000,
+        mediaAlt: {
+          ms: "Video cangkuk lobster clasp logam pelbagai warna pastel tersusun rapi",
+          en: "Video showcasing rows of matte pastel coated metal lobster clasp hooks",
         },
       },
       {
@@ -123,10 +133,12 @@ export const SITE_COPY = {
           ms: "Keychain nama custom: manik, tag kulit, dan akrilik.",
           en: "Custom name keychains in beads, leather, and acrylic.",
         },
-        image: "/images/products/custom-keychain.jpg",
-        imageAlt: {
-          ms: "Keychain manik nama custom dan tag kulit merah jambu",
-          en: "Custom beaded name keychain beside a blush pink leather tag",
+        video: "/video/highlight-custom.mp4",
+        poster: "/images/highlights/highlight-custom-poster.jpg",
+        durationMs: 8000,
+        mediaAlt: {
+          ms: "Video keychain charm beruang resin pastel merah jambu dan biru pada cangkuk perak",
+          en: "Video showcasing a pastel pink-and-blue resin bear charm keychain hanging from a silver clasp",
         },
       },
     ],
