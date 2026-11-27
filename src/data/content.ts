@@ -1,6 +1,5 @@
 import type { Locale, ProductCategory } from "./products";
 
-export const WHATSAPP_DISPLAY = "+60 11-5444 4138";
 export const WHATSAPP_URL = "https://wa.me/601154444138";
 
 export const SITE_COPY = {
@@ -397,7 +396,7 @@ export const SITE_COPY = {
       {
         id: "whatsapp",
         label: { ms: "WhatsApp Tempahan Custom", en: "Custom Order WhatsApp" },
-        value: { ms: WHATSAPP_DISPLAY, en: WHATSAPP_DISPLAY },
+        value: { ms: "WhatsApp", en: "WhatsApp" },
         note: {
           ms: "Hubungi terus di WhatsApp untuk tempahan custom nama, pek borong, atau semakan stok.",
           en: "Message directly on WhatsApp for custom name keychains, bulk bundles, or stock checks.",
@@ -460,8 +459,8 @@ export const SITE_COPY = {
         en: "Your inquiry summary is ready.",
       },
       successBody: {
-        ms: `Hantar terus ke WhatsApp (${WHATSAPP_DISPLAY}) atau salin mesej berformat di bawah untuk ditampal di TikTok Shop @Ewanano.`,
-        en: `Send directly via WhatsApp (${WHATSAPP_DISPLAY}), or copy the formatted brief below to paste into TikTok Shop @Ewanano.`,
+        ms: "Hantar terus ke WhatsApp atau salin mesej berformat di bawah untuk ditampal di TikTok Shop @Ewanano.",
+        en: "Send directly via WhatsApp, or copy the formatted brief below to paste into TikTok Shop @Ewanano.",
       },
       errors: {
         summaryPrefix: {
@@ -495,8 +494,8 @@ export const SITE_COPY = {
       en: "TikTok Shop: @Ewanano",
     },
     whatsappNote: {
-      ms: `WhatsApp: ${WHATSAPP_DISPLAY}`,
-      en: `WhatsApp: ${WHATSAPP_DISPLAY}`,
+      ms: "WhatsApp",
+      en: "WhatsApp",
     },
     postageNote: {
       ms: "Postage from RM1.50 Semenanjung (Malaysia) · TikTok Shop",

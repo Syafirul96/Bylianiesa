@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -23,7 +22,6 @@ import { SITE_COPY, pickText } from "@/data/content";
 const DEFAULT_AUTOPLAY_DURATION_MS = 5000;
 const PILL_WIDTH_PX = 48;
 const IDLE_RESUME_MS = 10000;
-const CLONE_COUNT = 2;
 const SLIDE_TRANSITION_MS = 640;
 const WHEEL_COOLDOWN_MS = 620;
 
@@ -32,6 +30,22 @@ const useIsomorphicLayoutEffect =
 
 type PauseMode = "playing" | "idle-wait" | "manual";
 type EntryPhase = "ready" | "pending" | "entered";
+
+interface GhostSlot {
+  cardIndex: number;
+  offset: number;
+  instant: boolean;
+  hidden: boolean;
+}
+
+interface StageLayout {
+  active: number;
+  offsets: [number, number, number];
+  instantCard: number | null;
+  wrappingCard: number | null;
+  ghostLeft: GhostSlot;
+  ghostRight: GhostSlot;
+}
 
 interface DragState {
   pointerId: number;
@@ -45,6 +59,37 @@ interface DragState {
   locked: null | "horizontal" | "vertical";
 }
 
+function buildRestLayout(
+  active: number,
+  instantCard: number | null = null,
+  ghostsInstant = false
+): StageLayout {
+  const nextIdx = (active + 1) % 3;
+  const prevIdx = (active + 2) % 3;
+  const offsets: [number, number, number] = [0, 0, 0];
+  offsets[active] = 0;
+  offsets[nextIdx] = 1;
+  offsets[prevIdx] = -1;
+  return {
+    active,
+    offsets,
+    instantCard,
+    wrappingCard: null,
+    ghostLeft: {
+      cardIndex: nextIdx,
+      offset: -2,
+      instant: ghostsInstant,
+      hidden: false,
+    },
+    ghostRight: {
+      cardIndex: prevIdx,
+      offset: 2,
+      instant: ghostsInstant,
+      hidden: false,
+    },
+  };
+}
+
 export function HighlightsCarousel() {
   const { lang } = useLanguage();
   const cards = SITE_COPY.highlights.cards;
@@ -52,9 +97,10 @@ export function HighlightsCarousel() {
 
   const sectionRef = useRef<HTMLElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
-  // Indexed by realIndex (0..totalCards-1): only the 3 real slides mount <video> decoders.
+  // Strictly 3 real <video> decoders indexed by realIndex (0..2).
+  // The active card never teleports DOM positions across any transition (including Slot 3 -> Slot 1).
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const resetTimersRef = useRef<Record<number, number>>({});
   const seekResetTimersRef = useRef<Record<number, number>>({});
@@ -65,17 +111,14 @@ export function HighlightsCarousel() {
   const wasInViewRef = useRef(false);
   const wasInViewForVideoRef = useRef(false);
   const prevRealIndexRef = useRef(0);
-  const pendingStartRealRef = useRef<number | null>(null);
   const idleTimerRef = useRef<number | null>(null);
-  const cloneSnapTimerRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
   const lastWheelAtRef = useRef(0);
   const suppressClickRef = useRef(false);
   const dragRef = useRef<DragState | null>(null);
 
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [trackIndex, setTrackIndex] = useState(CLONE_COUNT);
+  const [layout, setLayout] = useState<StageLayout>(() => buildRestLayout(0));
   const [fillCycle, setFillCycle] = useState(0);
-  const [isInstant, setIsInstant] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [pauseMode, setPauseMode] = useState<PauseMode>("playing");
   const [isKeyboardFocused, setIsKeyboardFocused] = useState(false);
@@ -86,21 +129,20 @@ export function HighlightsCarousel() {
   const [failedVideos, setFailedVideos] = useState<Record<string, boolean>>({});
   const [visibleVideos, setVisibleVideos] = useState<Record<number, boolean>>({});
 
+  const activeIndex = layout.active;
   const activeDurationMs =
     cards[activeIndex]?.durationMs ?? DEFAULT_AUTOPLAY_DURATION_MS;
-  const isTrackOnClone =
-    trackIndex < CLONE_COUNT || trackIndex >= CLONE_COUNT + totalCards;
   const shouldPlayActiveVideo =
-    isInView && !isTabHidden && pauseMode !== "manual" && !isTrackOnClone;
+    isInView && !isTabHidden && pauseMode !== "manual";
 
-  const trackIndexRef = useRef(trackIndex);
+  const layoutRef = useRef(layout);
   const activeIndexRef = useRef(activeIndex);
   const pauseModeRef = useRef(pauseMode);
   const reducedMotionRef = useRef(reducedMotion);
   const activeDurationMsRef = useRef(activeDurationMs);
   const shouldPlayVideoRef = useRef(shouldPlayActiveVideo);
 
-  trackIndexRef.current = trackIndex;
+  layoutRef.current = layout;
   activeIndexRef.current = activeIndex;
   pauseModeRef.current = pauseMode;
   reducedMotionRef.current = reducedMotion;
@@ -120,11 +162,47 @@ export function HighlightsCarousel() {
     }
   }, []);
 
+  const clearSettleTimer = useCallback(() => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  }, []);
+
+  const clearIdleTimer = useCallback(() => {
+    if (idleTimerRef.current !== null) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+  }, []);
+
   const setVideoVisible = useCallback((realIdx: number, visible: boolean) => {
     setVisibleVideos((prev) =>
       Boolean(prev[realIdx]) === visible ? prev : { ...prev, [realIdx]: visible }
     );
   }, []);
+
+  const revealVideoWhenPainted = useCallback(
+    (realIdx: number, video: HTMLVideoElement) => {
+      const videoWithCallback = video as HTMLVideoElement & {
+        requestVideoFrameCallback?: (cb: () => void) => number;
+      };
+      if (typeof videoWithCallback.requestVideoFrameCallback === "function") {
+        videoWithCallback.requestVideoFrameCallback(() => {
+          if (
+            activeIndexRef.current === realIdx &&
+            !video.paused &&
+            video.readyState >= 2
+          ) {
+            setVideoVisible(realIdx, true);
+          }
+        });
+      } else if (video.readyState >= 2) {
+        setVideoVisible(realIdx, true);
+      }
+    },
+    [setVideoVisible]
+  );
 
   const enforceMutedInline = useCallback((video: HTMLVideoElement) => {
     video.defaultMuted = true;
@@ -140,9 +218,9 @@ export function HighlightsCarousel() {
       clearResetTimersFor(realIdx);
       enforceMutedInline(video);
 
-      const needsSeek = resetToStart && video.readyState >= 1 && video.currentTime > 0.08;
+      const needsSeek =
+        resetToStart && video.readyState >= 1 && video.currentTime > 0.08;
       if (needsSeek) {
-        // Hide behind crisp Frame 0 poster during seek so mobile decoders never flash a stale/blank frame
         setVideoVisible(realIdx, false);
         try {
           video.currentTime = 0;
@@ -155,8 +233,8 @@ export function HighlightsCarousel() {
       if (playPromise !== undefined) {
         playPromise
           .then(() => {
-            if (!needsSeek && video.readyState >= 2) {
-              setVideoVisible(realIdx, true);
+            if (!needsSeek) {
+              revealVideoWhenPainted(realIdx, video);
             }
           })
           .catch(() => {
@@ -164,7 +242,12 @@ export function HighlightsCarousel() {
           });
       }
     },
-    [clearResetTimersFor, enforceMutedInline, setVideoVisible]
+    [
+      clearResetTimersFor,
+      enforceMutedInline,
+      revealVideoWhenPainted,
+      setVideoVisible,
+    ]
   );
 
   const setFillProgress = useCallback((progress: number) => {
@@ -175,71 +258,44 @@ export function HighlightsCarousel() {
     el.style.width = `${widthPx.toFixed(2)}px`;
   }, []);
 
-  const extendedSlides = useMemo(() => {
-    const items: Array<{
-      card: (typeof cards)[number];
-      realIndex: number;
-      isClone: boolean;
-      key: string;
-    }> = [];
+  // Silently reposition ONLY the single offscreen wrapping card (-2 -> +1 or +2 -> -1).
+  // The active center card (offset 0) is never touched or teleported.
+  const settleOffscreenWrap = useCallback(() => {
+    clearSettleTimer();
+    setLayout((prev) => {
+      if (prev.wrappingCard === null) return prev;
+      return buildRestLayout(prev.active, prev.wrappingCard, true);
+    });
+  }, [clearSettleTimer]);
 
-    for (let i = CLONE_COUNT; i > 0; i -= 1) {
-      const idx = (((totalCards - i) % totalCards) + totalCards) % totalCards;
-      items.push({
-        card: cards[idx],
-        realIndex: idx,
-        isClone: true,
-        key: `clone-head-${i}-${cards[idx].id}`,
-      });
+  // Clear per-card instant flag one painted frame after offscreen wrap settles
+  useEffect(() => {
+    if (
+      layout.instantCard === null &&
+      !layout.ghostLeft.instant &&
+      !layout.ghostRight.instant
+    ) {
+      return;
     }
-
-    cards.forEach((card, idx) => {
-      items.push({
-        card,
-        realIndex: idx,
-        isClone: false,
-        key: card.id,
+    let rafA = 0;
+    let rafB = 0;
+    rafA = window.requestAnimationFrame(() => {
+      rafB = window.requestAnimationFrame(() => {
+        setLayout((prev) => ({
+          ...prev,
+          instantCard: null,
+          ghostLeft: { ...prev.ghostLeft, instant: false },
+          ghostRight: { ...prev.ghostRight, instant: false },
+        }));
       });
     });
+    return () => {
+      window.cancelAnimationFrame(rafA);
+      window.cancelAnimationFrame(rafB);
+    };
+  }, [layout.instantCard, layout.ghostLeft.instant, layout.ghostRight.instant]);
 
-    for (let i = 0; i < CLONE_COUNT; i += 1) {
-      const idx = i % totalCards;
-      items.push({
-        card: cards[idx],
-        realIndex: idx,
-        isClone: true,
-        key: `clone-tail-${i}-${cards[idx].id}`,
-      });
-    }
-
-    return items;
-  }, [cards, totalCards]);
-
-  const clearIdleTimer = useCallback(() => {
-    if (idleTimerRef.current !== null) {
-      window.clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = null;
-    }
-  }, []);
-
-  const clearCloneSnapTimer = useCallback(() => {
-    if (cloneSnapTimerRef.current !== null) {
-      window.clearTimeout(cloneSnapTimerRef.current);
-      cloneSnapTimerRef.current = null;
-    }
-  }, []);
-
-  const normalizeTrackPos = useCallback(
-    (pos: number) => {
-      let next = pos;
-      while (next < CLONE_COUNT) next += totalCards;
-      while (next >= CLONE_COUNT + totalCards) next -= totalCards;
-      return next;
-    },
-    [totalCards]
-  );
-
-  // Resume automatic 5s loading fill from 0% after 10 seconds with no motion detected
+  // Resume automatic loading fill from 0% after 10 seconds with no user motion
   const scheduleIdleResume = useCallback(() => {
     clearIdleTimer();
     if (reducedMotionRef.current) return;
@@ -277,79 +333,123 @@ export function HighlightsCarousel() {
     [clearIdleTimer, scheduleIdleResume, setFillProgress]
   );
 
-  const snapCloneToReal = useCallback(() => {
-    clearCloneSnapTimer();
-    const currentPos = trackIndexRef.current;
-    if (currentPos < CLONE_COUNT || currentPos >= CLONE_COUNT + totalCards) {
-      const normalized = normalizeTrackPos(currentPos);
-      setIsInstant(true);
-      setTrackIndex(normalized);
-      trackIndexRef.current = normalized;
-    }
-  }, [clearCloneSnapTimer, normalizeTrackPos, totalCards]);
+  const stepCircularBy = useCallback(
+    (delta: 1 | -1, triggeredByUser: boolean) => {
+      clearSettleTimer();
 
-  const stepTrackBy = useCallback(
-    (delta: number, triggeredByUser: boolean) => {
-      clearCloneSnapTimer();
-      let basePos = trackIndexRef.current;
-      if (basePos < CLONE_COUNT || basePos >= CLONE_COUNT + totalCards) {
-        basePos = normalizeTrackPos(basePos);
+      const current = layoutRef.current;
+      const curActive = current.active;
+
+      // If a previous offscreen wrap had not settled yet, snap that offscreen card's
+      // DOM offset silently to its rest side before starting the new glide.
+      if (current.wrappingCard !== null) {
+        const rest = buildRestLayout(curActive);
+        const wrapEl = slideRefs.current[current.wrappingCard];
+        if (wrapEl) {
+          wrapEl.style.transition = "none";
+          wrapEl.style.setProperty(
+            "--slot-offset",
+            String(rest.offsets[current.wrappingCard])
+          );
+          void wrapEl.offsetWidth;
+          wrapEl.style.transition = "";
+        }
       }
 
-      const nextTrack = basePos + delta;
-      const nextReal =
-        (((nextTrack - CLONE_COUNT) % totalCards) + totalCards) % totalCards;
+      const nextActive = (curActive + (delta === 1 ? 1 : 2)) % totalCards;
+      const wrappingIdx = (curActive + (delta === 1 ? 2 : 1)) % totalCards;
+      const nextOffsets: [number, number, number] = [0, 0, 0];
+
+      if (delta === 1) {
+        nextOffsets[nextActive] = 0;
+        nextOffsets[curActive] = -1;
+        nextOffsets[wrappingIdx] = -2;
+      } else {
+        nextOffsets[nextActive] = 0;
+        nextOffsets[curActive] = 1;
+        nextOffsets[wrappingIdx] = 2;
+      }
+
+      const nextLayout: StageLayout = {
+        active: nextActive,
+        offsets: nextOffsets,
+        instantCard: null,
+        wrappingCard: wrappingIdx,
+        ghostLeft:
+          delta === -1
+            ? {
+                cardIndex: wrappingIdx,
+                offset: -1,
+                instant: false,
+                hidden: false,
+              }
+            : {
+                cardIndex: nextActive,
+                offset: -3,
+                instant: true,
+                hidden: true,
+              },
+        ghostRight:
+          delta === 1
+            ? {
+                cardIndex: wrappingIdx,
+                offset: 1,
+                instant: false,
+                hidden: false,
+              }
+            : {
+                cardIndex: nextActive,
+                offset: 3,
+                instant: true,
+                hidden: true,
+              },
+      };
 
       elapsedMsRef.current = 0;
       setFillProgress(reducedMotionRef.current ? 1 : 0);
-      setIsInstant(false);
-      setTrackIndex(nextTrack);
-      trackIndexRef.current = nextTrack;
-      setActiveIndex(nextReal);
+      setLayout(nextLayout);
+      layoutRef.current = nextLayout;
+      activeIndexRef.current = nextActive;
       setFillCycle((prev) => prev + 1);
 
       if (triggeredByUser) {
         pauseFromUserMotion(true, true);
       }
+
+      settleTimerRef.current = window.setTimeout(
+        settleOffscreenWrap,
+        SLIDE_TRANSITION_MS + 40
+      );
     },
     [
-      clearCloneSnapTimer,
-      normalizeTrackPos,
+      clearSettleTimer,
       pauseFromUserMotion,
       setFillProgress,
+      settleOffscreenWrap,
       totalCards,
     ]
   );
 
   const selectSlide = useCallback(
     (targetRealIndex: number) => {
-      if (targetRealIndex === activeIndex) {
+      if (targetRealIndex === activeIndexRef.current) {
         if (pauseModeRef.current === "idle-wait") {
           scheduleIdleResume();
         }
         return;
       }
 
-      clearCloneSnapTimer();
-      const targetTrack = CLONE_COUNT + targetRealIndex;
-      elapsedMsRef.current = 0;
-      setFillProgress(reducedMotionRef.current ? 1 : 0);
-      setIsInstant(false);
-      setTrackIndex(targetTrack);
-      trackIndexRef.current = targetTrack;
-      setActiveIndex(targetRealIndex);
-      setFillCycle((prev) => prev + 1);
-
+      const delta: 1 | -1 =
+        (targetRealIndex - activeIndexRef.current + totalCards) % totalCards ===
+        1
+          ? 1
+          : -1;
+      stepCircularBy(delta, false);
       if (pauseModeRef.current === "idle-wait") {
         scheduleIdleResume();
       }
     },
-    [
-      activeIndex,
-      clearCloneSnapTimer,
-      scheduleIdleResume,
-      setFillProgress,
-    ]
+    [scheduleIdleResume, stepCircularBy, totalCards]
   );
 
   const handleTogglePlayPause = () => {
@@ -455,7 +555,11 @@ export function HighlightsCarousel() {
         if (!entry) return;
 
         const nowInView = entry.isIntersecting;
-        if (nowInView && !wasInViewRef.current && pauseModeRef.current === "playing") {
+        if (
+          nowInView &&
+          !wasInViewRef.current &&
+          pauseModeRef.current === "playing"
+        ) {
           elapsedMsRef.current = 0;
           setFillProgress(reducedMotionRef.current ? 1 : 0);
         }
@@ -477,7 +581,6 @@ export function HighlightsCarousel() {
           !nowInView &&
           entry.boundingClientRect.top > window.innerHeight
         ) {
-          // Reset only when scrolled completely back above the section so re-entering replays cleanly
           setEntryPhase("pending");
         }
       },
@@ -487,7 +590,7 @@ export function HighlightsCarousel() {
     return () => observer.disconnect();
   }, [setFillProgress]);
 
-  // Pause animated fill when browser tab is backgrounded
+  // Pause animated fill and video when browser tab is backgrounded
   useEffect(() => {
     const onVisibility = () => {
       setIsTabHidden(document.visibilityState === "hidden");
@@ -500,7 +603,7 @@ export function HighlightsCarousel() {
   useEffect(() => {
     return () => {
       clearIdleTimer();
-      clearCloneSnapTimer();
+      clearSettleTimer();
       Object.values(resetTimersRef.current).forEach((id) =>
         window.clearTimeout(id)
       );
@@ -510,58 +613,22 @@ export function HighlightsCarousel() {
       resetTimersRef.current = {};
       seekResetTimersRef.current = {};
     };
-  }, [clearCloneSnapTimer, clearIdleTimer]);
-
-  // Safety timer to silently normalize clone positions if transitionend is skipped
-  useEffect(() => {
-    if (isDragging || isInstant) return;
-    if (trackIndex < CLONE_COUNT || trackIndex >= CLONE_COUNT + totalCards) {
-      clearCloneSnapTimer();
-      cloneSnapTimerRef.current = window.setTimeout(
-        snapCloneToReal,
-        SLIDE_TRANSITION_MS + 60
-      );
-    }
-    return () => clearCloneSnapTimer();
-  }, [
-    clearCloneSnapTimer,
-    isDragging,
-    isInstant,
-    snapCloneToReal,
-    totalCards,
-    trackIndex,
-  ]);
-
-  // Re-enable smooth track transitions one painted frame after instant clone snap
-  useEffect(() => {
-    if (!isInstant) return;
-    let rafA = 0;
-    let rafB = 0;
-    rafA = window.requestAnimationFrame(() => {
-      rafB = window.requestAnimationFrame(() => {
-        setIsInstant(false);
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(rafA);
-      window.cancelAnimationFrame(rafB);
-    };
-  }, [isInstant]);
+  }, [clearIdleTimer, clearSettleTimer]);
 
   // Reset inline live-drag transforms atomically before paint when drag releases
   useIsomorphicLayoutEffect(() => {
     if (isDragging) return;
-    if (trackRef.current) {
-      trackRef.current.style.setProperty("--drag-x", "0px");
+    if (stageRef.current) {
+      stageRef.current.style.setProperty("--drag-x", "0px");
     }
     slideRefs.current.forEach((slideEl) => {
       if (!slideEl) return;
-      slideEl.style.transform = "";
+      slideEl.style.removeProperty("--slot-scale");
       slideEl.style.opacity = "";
     });
-  }, [isDragging, trackIndex]);
+  }, [isDragging, activeIndex]);
 
-  // Reset newly mounted active pill fill to exact 0% before paint (avoids iOS Safari % width jump)
+  // Reset newly mounted active pill fill to exact 0% before paint
   useIsomorphicLayoutEffect(() => {
     elapsedMsRef.current = 0;
     setFillProgress(reducedMotion ? 1 : 0);
@@ -576,26 +643,19 @@ export function HighlightsCarousel() {
     isInView &&
     !isTabHidden;
 
-  // Glitch-free video orchestration: only the 3 real slides own <video> decoders.
-  // Outgoing slides pause on their exact visible frame and silently reset to 0s behind
-  // their Frame 0 poster ONLY after the 640ms slide glide finishes (never mid-transition).
+  // Flicker-free video orchestration: the active real card glides straight into center without
+  // ever teleporting DOM nodes. Outgoing slides hold their final frame through the 640ms glide,
+  // then softly fade to Frame 0 poster and rewind silently to 0s off-center.
   useEffect(() => {
     const prevReal = prevRealIndexRef.current;
     const enteredView = isInView && !wasInViewForVideoRef.current;
     const realSlideChanged = prevReal !== activeIndex;
 
-    if (!isInView) {
-      pendingStartRealRef.current = null;
-    } else if (enteredView || realSlideChanged) {
-      pendingStartRealRef.current = activeIndex;
-    }
-
     const activeVideo = videoRefs.current[activeIndex];
 
     if (shouldPlayActiveVideo && activeVideo) {
       clearResetTimersFor(activeIndex);
-      if (pendingStartRealRef.current === activeIndex) {
-        pendingStartRealRef.current = null;
+      if (enteredView || realSlideChanged) {
         playVideoSafely(activeIndex, activeVideo, true);
       } else if (!activeVideo.ended) {
         playVideoSafely(activeIndex, activeVideo, false);
@@ -612,7 +672,6 @@ export function HighlightsCarousel() {
       }
 
       if (!isInView) {
-        // Section is completely offscreen: reset immediately behind poster so re-entry starts clean at 0s
         clearResetTimersFor(realIdx);
         setVideoVisible(realIdx, false);
         if (video.readyState >= 1 && video.currentTime !== 0) {
@@ -623,8 +682,6 @@ export function HighlightsCarousel() {
           }
         }
       } else if (realIdx !== activeIndex) {
-        // Outgoing slide is still gliding off-screen: hold its last frame until transition settles,
-        // then fade back to Frame 0 poster and silently rewind to 0s so next entry needs zero seek.
         clearResetTimersFor(realIdx);
         resetTimersRef.current[realIdx] = window.setTimeout(() => {
           delete resetTimersRef.current[realIdx];
@@ -641,7 +698,7 @@ export function HighlightsCarousel() {
                 // Ignore seek error on unloaded video
               }
             }
-          }, 260);
+          }, 280);
         }, SLIDE_TRANSITION_MS + 140);
       }
     }
@@ -685,7 +742,7 @@ export function HighlightsCarousel() {
       if (elapsedMsRef.current >= activeDurationMs) {
         elapsedMsRef.current = 0;
         setFillProgress(0);
-        stepTrackBy(1, false);
+        stepCircularBy(1, false);
         return;
       }
 
@@ -703,15 +760,17 @@ export function HighlightsCarousel() {
     reducedMotion,
     setFillProgress,
     shouldRunAutoplay,
-    stepTrackBy,
+    stepCircularBy,
   ]);
 
   const measureSlideStep = () => {
-    const firstSlide = slideRefs.current[CLONE_COUNT];
-    const track = trackRef.current;
-    if (firstSlide && track) {
-      const gap = parseFloat(window.getComputedStyle(track).columnGap || "16");
-      const width = firstSlide.getBoundingClientRect().width;
+    const stageEl = stageRef.current;
+    const vpEl = viewportRef.current;
+    if (stageEl && vpEl) {
+      const gap = parseFloat(
+        window.getComputedStyle(vpEl).getPropertyValue("--hl-gap") || "16"
+      );
+      const width = stageEl.getBoundingClientRect().width;
       if (width > 0) {
         return width + (Number.isFinite(gap) ? gap : 16);
       }
@@ -723,39 +782,50 @@ export function HighlightsCarousel() {
     if (reducedMotionRef.current) return;
     const progress = Math.max(-1, Math.min(1, clampedDx / Math.max(1, slideStep)));
     const absProgress = Math.abs(progress);
-    const centerPos = trackIndexRef.current;
+    const curActive = activeIndexRef.current;
+    const nextIdx = (curActive + 1) % totalCards;
+    const prevIdx = (curActive + 2) % totalCards;
 
-    const activeEl = slideRefs.current[centerPos];
+    const activeEl = slideRefs.current[curActive];
     if (activeEl) {
       const scale = 1 - 0.028 * absProgress;
       const opacity = 1 - 0.22 * absProgress;
-      activeEl.style.transform = `scale(${scale.toFixed(4)})`;
+      activeEl.style.setProperty("--slot-scale", scale.toFixed(4));
       activeEl.style.opacity = opacity.toFixed(3);
     }
 
-    const neighborPos = progress < 0 ? centerPos + 1 : centerPos - 1;
-    const oppositePos = progress < 0 ? centerPos - 1 : centerPos + 1;
+    const incomingIdx = progress < 0 ? nextIdx : prevIdx;
+    const oppositeIdx = progress < 0 ? prevIdx : nextIdx;
 
-    const neighborEl = slideRefs.current[neighborPos];
-    if (neighborEl) {
+    const incomingEl = slideRefs.current[incomingIdx];
+    if (incomingEl) {
       const scale = 0.972 + 0.028 * absProgress;
       const opacity = 0.78 + 0.22 * absProgress;
-      neighborEl.style.transform = `scale(${scale.toFixed(4)})`;
-      neighborEl.style.opacity = opacity.toFixed(3);
+      incomingEl.style.setProperty("--slot-scale", scale.toFixed(4));
+      incomingEl.style.opacity = opacity.toFixed(3);
     }
 
-    const oppositeEl = slideRefs.current[oppositePos];
+    const oppositeEl = slideRefs.current[oppositeIdx];
     if (oppositeEl) {
-      oppositeEl.style.transform = "scale(0.972)";
+      oppositeEl.style.setProperty("--slot-scale", "0.972");
       oppositeEl.style.opacity = "0.78";
     }
   };
 
-  const handleTrackTransitionEnd = (event: TransitionEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget || event.propertyName !== "transform") {
+  const handleActiveCardTransitionEnd = (
+    event: TransitionEvent<HTMLDivElement>,
+    realIdx: number
+  ) => {
+    if (
+      event.target !== event.currentTarget ||
+      event.propertyName !== "transform" ||
+      realIdx !== activeIndexRef.current
+    ) {
       return;
     }
-    snapCloneToReal();
+    if (layoutRef.current.wrappingCard !== null) {
+      settleOffscreenWrap();
+    }
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -773,11 +843,8 @@ export function HighlightsCarousel() {
       scheduleIdleResume();
     }
 
-    if (
-      trackIndexRef.current < CLONE_COUNT ||
-      trackIndexRef.current >= CLONE_COUNT + totalCards
-    ) {
-      snapCloneToReal();
+    if (layoutRef.current.wrappingCard !== null) {
+      settleOffscreenWrap();
     }
 
     dragRef.current = {
@@ -826,12 +893,12 @@ export function HighlightsCarousel() {
     drag.lastX = event.clientX;
     drag.lastTime = now;
 
-    const maxTravel = drag.slideStep * 1.1;
+    const maxTravel = drag.slideStep * 1.05;
     const clampedDx = Math.max(-maxTravel, Math.min(maxTravel, dx));
     drag.currentDx = clampedDx;
 
-    if (trackRef.current) {
-      trackRef.current.style.setProperty("--drag-x", `${clampedDx}px`);
+    if (stageRef.current) {
+      stageRef.current.style.setProperty("--drag-x", `${clampedDx}px`);
     }
     applyLiveDragDepth(clampedDx, drag.slideStep);
   };
@@ -860,7 +927,7 @@ export function HighlightsCarousel() {
     }, 80);
 
     const threshold = drag.slideStep * 0.16;
-    let delta = 0;
+    let delta: 0 | 1 | -1 = 0;
 
     if (!cancelled) {
       if (drag.currentDx <= -threshold || drag.velocityX <= -0.32) {
@@ -873,9 +940,8 @@ export function HighlightsCarousel() {
     setIsDragging(false);
 
     if (delta !== 0) {
-      stepTrackBy(delta, true);
+      stepCircularBy(delta, true);
     } else {
-      setIsInstant(false);
       pauseFromUserMotion(true, true);
     }
   };
@@ -902,7 +968,7 @@ export function HighlightsCarousel() {
     }
 
     lastWheelAtRef.current = now;
-    stepTrackBy(event.deltaX > 0 ? 1 : -1, true);
+    stepCircularBy(event.deltaX > 0 ? 1 : -1, true);
   };
 
   const handleTabKeyDown = (
@@ -944,9 +1010,41 @@ export function HighlightsCarousel() {
     }
   };
 
-  const trackStyle = {
-    "--track-index": String(trackIndex),
-  } as CSSProperties;
+  const renderGhostPeek = (ghost: GhostSlot, side: "left" | "right") => {
+    const card = cards[ghost.cardIndex];
+    const ghostStyle = {
+      "--slot-offset": String(ghost.offset),
+    } as CSSProperties;
+
+    return (
+      <div
+        key={`ghost-${side}`}
+        aria-hidden="true"
+        inert
+        data-active="false"
+        data-position={side === "left" ? "prev" : "next"}
+        data-instant={ghost.instant ? "true" : "false"}
+        data-hidden={ghost.hidden ? "true" : "false"}
+        style={ghostStyle}
+        className="highlights-slide rounded-[28px] bg-studio-mist ring-1 ring-black/[0.08]"
+      >
+        <div className="highlights-media-frame relative h-full w-full overflow-hidden rounded-[28px] bg-studio-mist">
+          <img
+            src={card.poster}
+            alt=""
+            width={1280}
+            height={720}
+            loading="eager"
+            decoding="async"
+            draggable={false}
+            className="pointer-events-none absolute inset-0 block h-full w-full object-cover object-center"
+          />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-32 bg-[linear-gradient(180deg,rgba(255,255,255,0.84)_0%,rgba(255,255,255,0.56)_58%,rgba(255,255,255,0)_100%)]" />
+          <div className="pointer-events-none absolute inset-0 z-20 rounded-[28px] ring-1 ring-inset ring-white/45" />
+        </div>
+      </div>
+    );
+  };
 
   return (
     <section
@@ -972,7 +1070,7 @@ export function HighlightsCarousel() {
         </div>
       </div>
 
-      {/* Full-card horizontal sliding stage: entire 28px white card border moves smoothly */}
+      {/* Zero-teleport circular 3-card stage: every active card glides directly into center */}
       <div
         ref={viewportRef}
         onPointerDown={handlePointerDown}
@@ -987,63 +1085,63 @@ export function HighlightsCarousel() {
         }`}
       >
         <div
-          ref={trackRef}
-          style={trackStyle}
-          data-instant={isInstant ? "true" : "false"}
+          ref={stageRef}
           data-dragging={isDragging ? "true" : "false"}
-          onTransitionEnd={handleTrackTransitionEnd}
-          className="highlights-track"
+          className="highlights-stage mx-auto aspect-[4/5] min-h-[440px] sm:aspect-[4/3] sm:min-h-[500px] lg:aspect-[16/9] lg:min-h-[560px] lg:max-h-[620px]"
         >
-          {extendedSlides.map((slide, trackPos) => {
-            const isVisualActive = trackPos === trackIndex;
-            const isRealActive = !slide.isClone && slide.realIndex === activeIndex;
+          {renderGhostPeek(layout.ghostLeft, "left")}
+          {renderGhostPeek(layout.ghostRight, "right")}
+
+          {cards.map((card, realIdx) => {
+            const slotOffset = layout.offsets[realIdx];
+            const isActive = realIdx === activeIndex;
             const position =
-              trackPos < trackIndex
-                ? "prev"
-                : trackPos > trackIndex
-                  ? "next"
-                  : "active";
-            const titleText = pickText(slide.card.title, lang);
+              slotOffset < 0 ? "prev" : slotOffset > 0 ? "next" : "active";
+            const titleText = pickText(card.title, lang);
             const titleWords = titleText.split(/\s+/).filter(Boolean);
+            const slideStyle = {
+              "--slot-offset": String(slotOffset),
+            } as CSSProperties;
 
             return (
               <div
-                key={slide.key}
+                key={card.id}
                 ref={(el) => {
-                  slideRefs.current[trackPos] = el;
+                  slideRefs.current[realIdx] = el;
                 }}
-                id={slide.isClone ? undefined : `highlight-panel-${slide.card.id}`}
-                role={slide.isClone ? undefined : "tabpanel"}
-                aria-roledescription={slide.isClone ? undefined : "slide"}
-                aria-labelledby={
-                  slide.isClone ? undefined : `highlight-tab-${slide.card.id}`
-                }
-                aria-hidden={slide.isClone || !isRealActive}
-                inert={slide.isClone || !isRealActive}
-                aria-live={isRealActive && isPaused ? "polite" : "off"}
-                data-active={isVisualActive ? "true" : "false"}
+                id={`highlight-panel-${card.id}`}
+                role="tabpanel"
+                aria-roledescription="slide"
+                aria-labelledby={`highlight-tab-${card.id}`}
+                aria-hidden={!isActive}
+                inert={!isActive}
+                aria-live={isActive && isPaused ? "polite" : "off"}
+                data-active={isActive ? "true" : "false"}
                 data-position={position}
+                data-instant={layout.instantCard === realIdx ? "true" : "false"}
+                style={slideStyle}
+                onTransitionEnd={(e) => handleActiveCardTransitionEnd(e, realIdx)}
                 className="highlights-slide rounded-[28px] bg-studio-mist ring-1 ring-black/[0.08]"
               >
                 <Link
-                  href={slide.card.href}
-                  tabIndex={slide.isClone || !isRealActive ? -1 : 0}
+                  href={card.href}
+                  tabIndex={isActive ? 0 : -1}
                   draggable={false}
                   onDragStart={(e) => e.preventDefault()}
-                  className={`highlights-card-link relative block aspect-[4/5] min-h-[440px] w-full overflow-hidden rounded-[28px] sm:aspect-[4/3] sm:min-h-[500px] lg:aspect-[16/9] lg:min-h-[560px] lg:max-h-[620px] ${
+                  className={`highlights-card-link relative block h-full w-full overflow-hidden rounded-[28px] ${
                     isDragging ? "cursor-grabbing" : "cursor-pointer"
                   }`}
                 >
-                  {/* Stable media stage: poster base guarantees zero black/seek flash; only the 3 real slides mount <video> */}
+                  {/* Persistent Frame 0 poster behind real <video> eliminates seek/decode flash */}
                   <div className="highlights-media-frame absolute inset-0 h-full w-full overflow-hidden rounded-[28px] bg-studio-mist">
                     <img
-                      src={slide.card.poster}
+                      src={card.poster}
                       alt={
-                        slide.isClone || failedVideos[slide.card.id]
-                          ? pickText(slide.card.mediaAlt, lang)
+                        failedVideos[card.id]
+                          ? pickText(card.mediaAlt, lang)
                           : ""
                       }
-                      aria-hidden={!slide.isClone && !failedVideos[slide.card.id]}
+                      aria-hidden={!failedVideos[card.id]}
                       width={1280}
                       height={720}
                       loading="eager"
@@ -1052,16 +1150,16 @@ export function HighlightsCarousel() {
                       className="pointer-events-none absolute inset-0 z-0 block h-full w-full object-cover object-center"
                     />
 
-                    {!slide.isClone && !failedVideos[slide.card.id] && (
+                    {!failedVideos[card.id] && (
                       <video
                         ref={(el) => {
-                          videoRefs.current[slide.realIndex] = el;
+                          videoRefs.current[realIdx] = el;
                           if (el) {
                             enforceMutedInline(el);
                           }
                         }}
-                        src={slide.card.video}
-                        aria-label={pickText(slide.card.mediaAlt, lang)}
+                        src={card.video}
+                        aria-label={pickText(card.mediaAlt, lang)}
                         width={1280}
                         height={720}
                         muted
@@ -1074,41 +1172,37 @@ export function HighlightsCarousel() {
                         onCanPlay={(event) => {
                           const el = event.currentTarget;
                           if (
-                            slide.realIndex === activeIndexRef.current &&
+                            realIdx === activeIndexRef.current &&
                             shouldPlayVideoRef.current &&
                             el.paused &&
                             !el.ended
                           ) {
-                            playVideoSafely(slide.realIndex, el, false);
+                            playVideoSafely(realIdx, el, false);
                           }
                         }}
-                        onPlaying={() => {
-                          if (slide.realIndex === activeIndexRef.current) {
-                            setVideoVisible(slide.realIndex, true);
+                        onPlaying={(event) => {
+                          if (realIdx === activeIndexRef.current) {
+                            revealVideoWhenPainted(realIdx, event.currentTarget);
                           }
                         }}
                         onSeeked={(event) => {
                           const el = event.currentTarget;
                           if (
-                            slide.realIndex === activeIndexRef.current &&
+                            realIdx === activeIndexRef.current &&
                             !el.paused &&
                             el.readyState >= 2
                           ) {
-                            setVideoVisible(slide.realIndex, true);
+                            revealVideoWhenPainted(realIdx, el);
                           }
                         }}
                         onError={() => {
-                          setVideoVisible(slide.realIndex, false);
+                          setVideoVisible(realIdx, false);
                           setFailedVideos((prev) =>
-                            prev[slide.card.id]
-                              ? prev
-                              : { ...prev, [slide.card.id]: true }
+                            prev[card.id] ? prev : { ...prev, [card.id]: true }
                           );
                         }}
                         className={`highlights-video-layer pointer-events-none absolute inset-0 z-[1] block h-full w-full object-cover object-center ${
-                          visibleVideos[slide.realIndex]
-                            ? "opacity-100"
-                            : "opacity-0"
+                          visibleVideos[realIdx] ? "opacity-100" : "opacity-0"
                         }`}
                       />
                     )}
@@ -1120,7 +1214,7 @@ export function HighlightsCarousel() {
                       <span className="sr-only">{titleText}</span>
                       <span aria-hidden="true">
                         {titleWords.map((word, wordIdx) => (
-                          <Fragment key={`${slide.key}-w-${wordIdx}`}>
+                          <Fragment key={`${card.id}-w-${wordIdx}`}>
                             <span className="highlight-word-mask">
                               <span
                                 className="highlight-word"
@@ -1146,10 +1240,10 @@ export function HighlightsCarousel() {
                     className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-[linear-gradient(0deg,rgba(29,29,31,0.18)_0%,rgba(29,29,31,0)_100%)]"
                   />
 
-                  {/* Centered floating gallery destination pill: unmistakable clickable affordance */}
+                  {/* Centered floating gallery destination pill */}
                   <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center px-4 sm:bottom-6 lg:bottom-7">
-                    <span className="highlights-card-pill inline-flex items-center gap-1.5 rounded-full bg-gallery-white/90 px-4 py-2 text-[13px] font-medium tracking-[-0.014em] text-ink ring-1 ring-black/[0.09] backdrop-blur-sm sm:px-5 sm:py-2.5 sm:text-[14px]">
-                      <span>{pickText(slide.card.linkLabel, lang)}</span>
+                    <span className="highlights-card-pill inline-flex items-center gap-1.5 rounded-full bg-gallery-white/92 px-4 py-2 text-[13px] font-medium tracking-[-0.014em] text-ink ring-1 ring-black/[0.09] backdrop-blur-sm sm:px-5 sm:py-2.5 sm:text-[14px]">
+                      <span>{pickText(card.linkLabel, lang)}</span>
                       <svg
                         width="12"
                         height="12"
@@ -1167,7 +1261,7 @@ export function HighlightsCarousel() {
                     </span>
                   </div>
 
-                  {/* Crisp optical inner specular rim for gallery-card precision */}
+                  {/* Crisp optical inner specular rim */}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 z-30 rounded-[28px] ring-1 ring-inset ring-white/45"
@@ -1180,7 +1274,7 @@ export function HighlightsCarousel() {
       </div>
 
       {/* Centered Apple-style pagination pill with compositor animated loading fill + Play/Pause */}
-      <div className="mx-auto mt-6 max-w-[1160px] px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto mt-7 max-w-[1160px] px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-center gap-3">
           <div
             role="tablist"

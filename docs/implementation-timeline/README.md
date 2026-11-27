@@ -9,6 +9,7 @@
 
 ## Recent Records
 
+- `2026-11-27` | [Eliminate Slot 3 to Slot 1 video flicker with zero-teleport circular stage and hide visible phone number](storefront/2026-11-27-fix-slot3-to-slot1-flicker-and-hide-phone-number.md)
 - `2026-11-27` | [Fix Highlights slide-switch video glitches and elevate card height with premium gallery finish](storefront/2026-11-27-fix-highlights-video-glitch-and-premium-frame.md)
 - `2026-11-27` | [Make Highlights videos full-card to top edge with centered top heading, clickable slot links, non-looping playback, and Slot 3 copy update](storefront/2026-11-27-highlights-full-card-video-links-and-no-loop.md)
 - `2026-11-27` | [Replace Highlights card images with scroll-autoplaying full-bleed MP4 videos and add heading spacing](storefront/2026-11-27-highlights-scroll-autoplay-fullbleed-videos.md)
