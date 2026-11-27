@@ -275,7 +275,7 @@ export const PRODUCTS: ProductItem[] = [
       ms: [
         "Manik huruf A hingga Z untuk tempahan keychain nama",
         "Manik bulat pastel, manik bunga, dan rantai bebola padanan warna",
-        "Boleh digabung bersama pek charms dan lobster clasp dalam satu pos (RM1.50)",
+        "Boleh digabung bersama pek charms dan lobster clasp dalam satu gabungan pos",
       ],
       en: [
         "A-to-Z letter beads for custom name wristlets and bag tags",

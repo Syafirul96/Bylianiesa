@@ -1,6 +1,7 @@
 import type { Locale, ProductCategory } from "./products";
 
 export const WHATSAPP_URL = "https://wa.me/601154444138";
+export const TIKTOK_URL = "https://www.tiktok.com/@ewanano_";
 
 export const SITE_COPY = {
   nav: {
@@ -102,8 +103,8 @@ export const SITE_COPY = {
         id: "hl-charms",
         href: "/products?category=charms",
         linkLabel: {
-          ms: "Charms & Borong",
-          en: "Charms & Bulk",
+          ms: "Charm Comel",
+          en: "Charm Comel",
         },
         title: {
           ms: "Charms resin comel dalam pek runcit dan borong.",
@@ -121,8 +122,8 @@ export const SITE_COPY = {
         id: "hl-clasps",
         href: "/products?category=diy-hardware",
         linkLabel: {
-          ms: "Manik & DIY",
-          en: "Beads & DIY",
+          ms: "Barang DIY",
+          en: "Barang DIY",
         },
         title: {
           ms: "Lobster clasp logam dalam palet warna pastel.",
@@ -166,7 +167,7 @@ export const SITE_COPY = {
     paragraphs: {
       ms: [
         "Bylianiesa bermula daripada minat menghimpun charm comel, manik huruf, dan cangkuk logam yang susah dicari dalam warna sepadan.",
-        "Sama ada anda menyiapkan satu hadiah keychain nama atau membungkus puluhan tempahan pelanggan hujung minggu, kami sediakan pek borong, unit tunggal, dan gabungan pos RM1.50 supaya kos bahan kekal terkawal.",
+        "Sama ada anda menyiapkan satu hadiah keychain nama atau membungkus puluhan tempahan pelanggan hujung minggu, kami sediakan pek borong, unit tunggal, dan pilihan gabungan pos dari Malaysia supaya kos bahan kekal terkawal.",
       ],
       en: [
         "Bylianiesa grew out of sourcing cute charms, letter beads, and color-matched metal clasps that are hard to find in consistent pastel tones.",
@@ -206,12 +207,12 @@ export const SITE_COPY = {
         points: {
           ms: [
             "Boleh campur warna walaupun pembelian unit kecil",
-            "Postage dari RM1.50 Semenanjung (Malaysia) menggunakan TikTok Shop",
+            "Postage from Malaysia melalui TikTok Studio",
             "Sesuai untuk pemula DIY atau peniaga kraf rumah",
           ],
           en: [
             "Mix colors freely even on small starter orders",
-            "Postage from RM1.50 Semenanjung (Malaysia) via TikTok Shop",
+            "Postage from Malaysia via TikTok Studio",
             "Suited for first-time DIY makers and home craft shops",
           ],
         },
@@ -311,8 +312,8 @@ export const SITE_COPY = {
       en: "Listed RM prices follow our shop catalog. Custom builds and seasonal stock are quoted based on your current brief.",
     },
     postageNote: {
-      ms: "Postage dari RM1.50 Semenanjung (Malaysia). Postage menggunakan TikTok Shop (@Ewanano).",
-      en: "Postage from RM1.50 Semenanjung (Malaysia). Postage via TikTok Shop (@Ewanano).",
+      ms: "Postage from Malaysia · TikTok Studio",
+      en: "Postage from Malaysia · TikTok Studio",
     },
     searchLabel: { ms: "Cari produk atau bahan", en: "Search products or supplies" },
     searchPlaceholder: {
@@ -377,25 +378,28 @@ export const SITE_COPY = {
       en: "Share your DIY list or custom order brief.",
     },
     intro: {
-      ms: "Sertakan nama produk, anggaran kuantiti, dan warna pilihan. Ringkasan mesej anda boleh terus disalin untuk dihantar ke TikTok Shop atau WhatsApp.",
-      en: "Include the item name, estimated quantity, and preferred colors. Once submitted, you can also copy the formatted brief straight to TikTok Shop or WhatsApp.",
+      ms: "Sertakan nama produk, anggaran kuantiti, dan warna pilihan. Ringkasan mesej anda boleh terus disalin untuk dihantar ke TikTok Studio atau WhatsApp.",
+      en: "Include the item name, estimated quantity, and preferred colors. Once submitted, you can also copy the formatted brief straight to TikTok Studio or WhatsApp.",
     },
     channelsHeading: { ms: "Saluran Bylianiesa", en: "Bylianiesa Channels" },
     channels: [
       {
         id: "tiktok",
-        label: { ms: "TikTok Shop Rasmi", en: "Official TikTok Shop" },
-        value: { ms: "@Ewanano (Bylianiesa)", en: "@Ewanano (Bylianiesa)" },
+        label: { ms: "TikTok", en: "TikTok" },
+        value: { ms: "TikTok Studio", en: "TikTok Studio" },
         note: {
           ms: "Untuk belian terus charms, lobster clasp, dan keychain siap pasang.",
           en: "For direct checkout on charms, lobster clasps, and ready-made keychains.",
         },
-        href: null as string | null,
-        actionLabel: null as { ms: string; en: string } | null,
+        href: TIKTOK_URL as string | null,
+        actionLabel: {
+          ms: "Buka TikTok Studio",
+          en: "Open TikTok Studio",
+        } as { ms: string; en: string } | null,
       },
       {
         id: "whatsapp",
-        label: { ms: "WhatsApp Tempahan Custom", en: "Custom Order WhatsApp" },
+        label: { ms: "Official WhatsApp Shop", en: "Official WhatsApp Shop" },
         value: { ms: "WhatsApp", en: "WhatsApp" },
         note: {
           ms: "Hubungi terus di WhatsApp untuk tempahan custom nama, pek borong, atau semakan stok.",
@@ -408,12 +412,12 @@ export const SITE_COPY = {
         id: "postage",
         label: { ms: "Postage", en: "Postage" },
         value: {
-          ms: "Postage from RM1.50 Semenanjung (Malaysia)",
-          en: "Postage from RM1.50 Semenanjung (Malaysia)",
+          ms: "Postage from Malaysia",
+          en: "Postage from Malaysia",
         },
         note: {
-          ms: "Postage menggunakan TikTok Shop.",
-          en: "Postage via TikTok Shop.",
+          ms: "Penghantaran melalui TikTok Studio.",
+          en: "Shipping via TikTok Studio.",
         },
         href: null as string | null,
         actionLabel: null as { ms: string; en: string } | null,
@@ -459,8 +463,8 @@ export const SITE_COPY = {
         en: "Your inquiry summary is ready.",
       },
       successBody: {
-        ms: "Hantar terus ke WhatsApp atau salin mesej berformat di bawah untuk ditampal di TikTok Shop @Ewanano.",
-        en: "Send directly via WhatsApp, or copy the formatted brief below to paste into TikTok Shop @Ewanano.",
+        ms: "Hantar terus ke WhatsApp atau salin mesej berformat di bawah untuk ditampal di TikTok Studio.",
+        en: "Send directly via WhatsApp, or copy the formatted brief below to paste into TikTok Studio.",
       },
       errors: {
         summaryPrefix: {
@@ -490,16 +494,16 @@ export const SITE_COPY = {
     pagesHeading: { ms: "Halaman", en: "Pages" },
     studioHeading: { ms: "Kedai & Postage", en: "Shop & Postage" },
     shopNote: {
-      ms: "TikTok Shop: @Ewanano",
-      en: "TikTok Shop: @Ewanano",
+      ms: "TikTok Studio",
+      en: "TikTok Studio",
     },
     whatsappNote: {
       ms: "WhatsApp",
       en: "WhatsApp",
     },
     postageNote: {
-      ms: "Postage from RM1.50 Semenanjung (Malaysia) · TikTok Shop",
-      en: "Postage from RM1.50 Semenanjung (Malaysia) · TikTok Shop",
+      ms: "Postage from Malaysia",
+      en: "Postage from Malaysia",
     },
     copyright: {
       ms: "Bylianiesa. Semua hak cipta terpelihara.",

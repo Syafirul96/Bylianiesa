@@ -5,6 +5,7 @@
 
 ## Records (Newest First)
 
+- [2026-11-27: Wire TikTok Studio link, update Postage and Official WhatsApp Shop labels, and rename Highlights slot pills](2026-11-27-update-tiktok-postage-whatsapp-and-slot-labels.md)
 - [2026-11-27: Eliminate Slot 3 to Slot 1 video flicker with zero-teleport circular stage and hide visible phone number](2026-11-27-fix-slot3-to-slot1-flicker-and-hide-phone-number.md)
 - [2026-11-27: Fix Highlights slide-switch video glitches and elevate card height with premium gallery finish](2026-11-27-fix-highlights-video-glitch-and-premium-frame.md)
 - [2026-11-27: Make Highlights videos full-card to top edge with centered top heading, clickable slot links, non-looping playback, and Slot 3 copy update](2026-11-27-highlights-full-card-video-links-and-no-loop.md)

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { BylianiesaLogo } from "./BylianiesaLogo";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, WHATSAPP_URL, pickText } from "@/data/content";
+import { SITE_COPY, TIKTOK_URL, WHATSAPP_URL, pickText } from "@/data/content";
 
 export function SiteFooter() {
   const { lang, setLang } = useLanguage();
@@ -57,9 +57,15 @@ export function SiteFooter() {
             <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
               {pickText(SITE_COPY.footer.studioHeading, lang)}
             </h2>
-            <div className="mt-3 space-y-1.5 text-[14px] text-slate">
-              <p>{pickText(SITE_COPY.footer.shopNote, lang)}</p>
-              <p>{pickText(SITE_COPY.footer.postageNote, lang)}</p>
+            <div className="mt-3 flex flex-col items-start gap-1 text-[14px] text-slate">
+              <a
+                href={TIKTOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-ink underline-offset-4 transition-colors hover:text-apple-blue hover:underline active:opacity-75"
+              >
+                {pickText(SITE_COPY.footer.shopNote, lang)}
+              </a>
               <a
                 href={WHATSAPP_URL}
                 target="_blank"
@@ -68,14 +74,13 @@ export function SiteFooter() {
               >
                 {pickText(SITE_COPY.footer.whatsappNote, lang)}
               </a>
-              <div>
-                <Link
-                  href="/contact"
-                  className="inline-flex min-h-[44px] items-center font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
-                >
-                  {pickText(SITE_COPY.nav.primaryCta, lang)}
-                </Link>
-              </div>
+              <p className="py-1">{pickText(SITE_COPY.footer.postageNote, lang)}</p>
+              <Link
+                href="/contact"
+                className="inline-flex min-h-[44px] items-center font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+              >
+                {pickText(SITE_COPY.nav.primaryCta, lang)}
+              </Link>
             </div>
           </div>
         </div>
