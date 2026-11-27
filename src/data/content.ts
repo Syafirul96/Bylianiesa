@@ -101,13 +101,18 @@ export const SITE_COPY = {
     cards: [
       {
         id: "hl-charms",
+        href: "/products?category=charms",
+        linkLabel: {
+          ms: "Lihat Charms & Borong",
+          en: "View Charms & Bulk",
+        },
         title: {
           ms: "Charms resin comel dalam pek runcit dan borong.",
           en: "Cute resin charms in starter and bulk packs.",
         },
         video: "/video/highlight-charms.mp4",
         poster: "/images/highlights/highlight-charms-poster.jpg",
-        durationMs: 5000,
+        durationMs: 4000,
         mediaAlt: {
           ms: "Video charms resin comel warna pastel termasuk arnab, strawberi, makaron, beruang, dan manik huruf",
           en: "Video showcasing assorted pastel resin charms including bunny, strawberry, macarons, bear, and letter beads",
@@ -115,13 +120,18 @@ export const SITE_COPY = {
       },
       {
         id: "hl-clasps",
+        href: "/products?category=diy-hardware",
+        linkLabel: {
+          ms: "Lihat Manik & DIY",
+          en: "View Beads & DIY",
+        },
         title: {
           ms: "Lobster clasp logam dalam palet warna pastel.",
           en: "Metal lobster clasps in color-matched pastels.",
         },
         video: "/video/highlight-clasps.mp4",
         poster: "/images/highlights/highlight-clasps-poster.jpg",
-        durationMs: 8000,
+        durationMs: 8200,
         mediaAlt: {
           ms: "Video cangkuk lobster clasp logam pelbagai warna pastel tersusun rapi",
           en: "Video showcasing rows of matte pastel coated metal lobster clasp hooks",
@@ -129,13 +139,18 @@ export const SITE_COPY = {
       },
       {
         id: "hl-custom",
+        href: "/contact",
+        linkLabel: {
+          ms: "Hubungi Studio",
+          en: "Contact Studio",
+        },
         title: {
-          ms: "Keychain nama custom: manik, tag kulit, dan akrilik.",
-          en: "Custom name keychains in beads, leather, and acrylic.",
+          ms: "Dapatkan di Bylianiesa.",
+          en: "Get it at Bylianiesa.",
         },
         video: "/video/highlight-custom.mp4",
         poster: "/images/highlights/highlight-custom-poster.jpg",
-        durationMs: 8000,
+        durationMs: 8200,
         mediaAlt: {
           ms: "Video keychain charm beruang resin pastel merah jambu dan biru pada cangkuk perak",
           en: "Video showcasing a pastel pink-and-blue resin bear charm keychain hanging from a silver clasp",

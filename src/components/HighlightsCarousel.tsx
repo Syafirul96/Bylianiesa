@@ -346,7 +346,7 @@ export function HighlightsCarousel() {
     setPauseMode("playing");
     const activeVideo = videoRefs.current[trackIndexRef.current];
     if (activeVideo) {
-      playVideoSafely(activeVideo, false);
+      playVideoSafely(activeVideo, activeVideo.ended);
     }
   };
 
@@ -551,20 +551,39 @@ export function HighlightsCarousel() {
 
     if (shouldPlayActiveVideo && activeVideo) {
       if (isCloneSnap && prevVideo && prevVideo !== activeVideo) {
-        try {
-          if (
-            Number.isFinite(prevVideo.currentTime) &&
-            prevVideo.currentTime > 0 &&
-            activeVideo.readyState >= 1
-          ) {
-            activeVideo.currentTime = prevVideo.currentTime;
+        if (prevVideo.ended) {
+          try {
+            if (
+              activeVideo.readyState >= 1 &&
+              Number.isFinite(activeVideo.duration) &&
+              activeVideo.duration > 0
+            ) {
+              activeVideo.currentTime = activeVideo.duration;
+            }
+          } catch {
+            // Safe fallback if browser has not finished metadata load
           }
-        } catch {
-          // Safe fallback if browser has not finished metadata load
+          if (!activeVideo.paused) {
+            activeVideo.pause();
+          }
+        } else {
+          try {
+            if (
+              Number.isFinite(prevVideo.currentTime) &&
+              prevVideo.currentTime > 0 &&
+              activeVideo.readyState >= 1
+            ) {
+              activeVideo.currentTime = prevVideo.currentTime;
+            }
+          } catch {
+            // Safe fallback if browser has not finished metadata load
+          }
+          playVideoSafely(activeVideo, false);
         }
+      } else if (enteredView || realSlideChanged) {
+        playVideoSafely(activeVideo, true);
+      } else if (!activeVideo.ended) {
         playVideoSafely(activeVideo, false);
-      } else {
-        playVideoSafely(activeVideo, enteredView || realSlideChanged);
       }
     }
 
@@ -705,7 +724,7 @@ export function HighlightsCarousel() {
 
     if (shouldPlayVideoRef.current) {
       const activeVideo = videoRefs.current[trackIndexRef.current];
-      if (activeVideo && activeVideo.paused) {
+      if (activeVideo && activeVideo.paused && !activeVideo.ended) {
         playVideoSafely(activeVideo, false);
       }
     }
@@ -964,11 +983,72 @@ export function HighlightsCarousel() {
                 aria-live={isRealActive && isPaused ? "polite" : "off"}
                 data-active={isVisualActive ? "true" : "false"}
                 data-position={position}
-                className="highlights-slide overflow-hidden rounded-[28px] bg-gallery-white"
+                className="highlights-slide overflow-hidden rounded-[28px] bg-studio-mist"
               >
-                <div className="flex h-full flex-col lg:grid lg:grid-cols-12 lg:items-stretch">
-                  <div className="shrink-0 px-6 pb-11 pt-8 sm:px-9 sm:pb-12 sm:pt-10 lg:col-span-5 lg:flex lg:items-start lg:px-12 lg:pb-16 lg:pt-12">
-                    <h3 className="type-feature-heading text-ink">
+                <Link
+                  href={slide.card.href}
+                  tabIndex={slide.isClone || !isRealActive ? -1 : 0}
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
+                  className={`highlights-card-link relative block aspect-square min-h-[360px] w-full overflow-hidden sm:aspect-[16/11] sm:min-h-[420px] lg:aspect-[2/1] lg:min-h-[460px] ${
+                    isDragging ? "cursor-grabbing" : "cursor-pointer"
+                  }`}
+                >
+                  <div className="highlights-media-frame absolute inset-0 h-full w-full overflow-hidden bg-studio-mist">
+                    {failedVideos[slide.card.id] ? (
+                      <img
+                        src={slide.card.poster}
+                        alt={pickText(slide.card.mediaAlt, lang)}
+                        width={1280}
+                        height={720}
+                        draggable={false}
+                        className="highlights-media pointer-events-none absolute inset-0 block h-full w-full object-cover object-center"
+                      />
+                    ) : (
+                      <video
+                        ref={(el) => {
+                          videoRefs.current[trackPos] = el;
+                          if (el) {
+                            enforceMutedInline(el);
+                          }
+                        }}
+                        src={slide.card.video}
+                        poster={slide.card.poster}
+                        aria-label={pickText(slide.card.mediaAlt, lang)}
+                        width={1280}
+                        height={720}
+                        muted
+                        playsInline
+                        preload={slide.isClone ? "metadata" : "auto"}
+                        disablePictureInPicture
+                        disableRemotePlayback
+                        tabIndex={-1}
+                        draggable={false}
+                        onCanPlay={(event) => {
+                          if (
+                            trackPos === trackIndexRef.current &&
+                            shouldPlayVideoRef.current &&
+                            event.currentTarget.paused &&
+                            !event.currentTarget.ended
+                          ) {
+                            playVideoSafely(event.currentTarget, false);
+                          }
+                        }}
+                        onError={() => {
+                          setFailedVideos((prev) =>
+                            prev[slide.card.id]
+                              ? prev
+                              : { ...prev, [slide.card.id]: true }
+                          );
+                        }}
+                        className="highlights-media pointer-events-none absolute inset-0 block h-full w-full object-cover object-center"
+                      />
+                    )}
+                  </div>
+
+                  {/* Centered top bold headline over soft luminous top veil (>= 5.0:1 WCAG AA even over dark frames) */}
+                  <div className="relative z-20 flex justify-center bg-[linear-gradient(180deg,rgba(255,255,255,0.74)_0%,rgba(255,255,255,0.58)_68%,rgba(255,255,255,0)_100%)] px-6 pb-14 pt-7 text-center sm:px-10 sm:pb-16 sm:pt-9 lg:px-14 lg:pb-20 lg:pt-11">
+                    <h3 className="type-feature-heading max-w-[20ch] text-ink sm:max-w-[24ch]">
                       <span className="sr-only">{titleText}</span>
                       <span aria-hidden="true">
                         {titleWords.map((word, wordIdx) => (
@@ -992,58 +1072,11 @@ export function HighlightsCarousel() {
                     </h3>
                   </div>
 
-                  <div className="highlights-media-frame relative aspect-[4/3] min-h-[240px] w-full grow overflow-hidden bg-studio-mist sm:aspect-[16/10] sm:min-h-[320px] lg:col-span-7 lg:aspect-auto lg:h-full lg:min-h-[430px]">
-                    {failedVideos[slide.card.id] ? (
-                      <img
-                        src={slide.card.poster}
-                        alt={pickText(slide.card.mediaAlt, lang)}
-                        width={1280}
-                        height={720}
-                        draggable={false}
-                        className="highlights-media pointer-events-none absolute inset-0 block h-full w-full object-cover"
-                      />
-                    ) : (
-                      <video
-                        ref={(el) => {
-                          videoRefs.current[trackPos] = el;
-                          if (el) {
-                            enforceMutedInline(el);
-                          }
-                        }}
-                        src={slide.card.video}
-                        poster={slide.card.poster}
-                        aria-label={pickText(slide.card.mediaAlt, lang)}
-                        width={1280}
-                        height={720}
-                        muted
-                        loop
-                        playsInline
-                        preload={slide.isClone ? "metadata" : "auto"}
-                        disablePictureInPicture
-                        disableRemotePlayback
-                        tabIndex={-1}
-                        draggable={false}
-                        onCanPlay={(event) => {
-                          if (
-                            trackPos === trackIndexRef.current &&
-                            shouldPlayVideoRef.current &&
-                            event.currentTarget.paused
-                          ) {
-                            playVideoSafely(event.currentTarget, false);
-                          }
-                        }}
-                        onError={() => {
-                          setFailedVideos((prev) =>
-                            prev[slide.card.id]
-                              ? prev
-                              : { ...prev, [slide.card.id]: true }
-                          );
-                        }}
-                        className="highlights-media pointer-events-none absolute inset-0 block h-full w-full object-cover"
-                      />
-                    )}
-                  </div>
-                </div>
+                  <span className="sr-only">
+                    {" "}
+                    ({pickText(slide.card.linkLabel, lang)})
+                  </span>
+                </Link>
               </div>
             );
           })}
