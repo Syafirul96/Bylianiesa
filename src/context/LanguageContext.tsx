@@ -14,7 +14,6 @@ import type { Locale } from "@/data/products";
 interface LanguageContextValue {
   lang: Locale;
   setLang: (next: Locale) => void;
-  toggleLang: () => void;
 }
 
 const STORAGE_KEY = "bylianiesa-locale-v2";
@@ -48,14 +47,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const toggleLang = useCallback(() => {
-    setLang(lang === "ms" ? "en" : "ms");
-  }, [lang, setLang]);
-
-  const value = useMemo(
-    () => ({ lang, setLang, toggleLang }),
-    [lang, setLang, toggleLang]
-  );
+  const value = useMemo(() => ({ lang, setLang }), [lang, setLang]);
 
   return (
     <LanguageContext.Provider value={value}>

@@ -12,6 +12,7 @@ export function SiteHeader() {
   const { lang } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const mobilePanelRef = useRef<HTMLDivElement>(null);
   const firstMobileLinkRef = useRef<HTMLAnchorElement>(null);
 
   const navItems = [
@@ -49,6 +50,36 @@ export function SiteHeader() {
       if (event.key === "Escape") {
         setMenuOpen(false);
         triggerRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const panelFocusables = mobilePanelRef.current
+        ? Array.from(
+            mobilePanelRef.current.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )
+          )
+        : [];
+      const focusOrder: HTMLElement[] = [
+        ...(triggerRef.current ? [triggerRef.current] : []),
+        ...panelFocusables,
+      ];
+      if (focusOrder.length === 0) return;
+
+      const first = focusOrder[0];
+      const last = focusOrder[focusOrder.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+
+      if (event.shiftKey) {
+        if (!active || active === first || !focusOrder.includes(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !focusOrder.includes(active)) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
@@ -172,6 +203,7 @@ export function SiteHeader() {
 
         {/* Smoothly expanding/collapsing Mobile Drawer (#fafafc Paper Frost per DESIGN.md) */}
         <div
+          ref={mobilePanelRef}
           id="mobile-nav-panel"
           aria-hidden={!menuOpen}
           inert={!menuOpen}

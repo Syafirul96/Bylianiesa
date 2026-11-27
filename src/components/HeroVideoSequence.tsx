@@ -541,8 +541,9 @@ export function HeroVideoSequence() {
     };
   }, [renderMode]);
 
-  // Direct live getBoundingClientRect() scroll tracking + frame-rate-independent smooth scrub.
-  // Eliminates stale ScrollTrigger geometry after refresh, bfcache restore, or mobile URL bar resize.
+  // Demand-driven live getBoundingClientRect() scroll tracking + frame-rate-independent smooth scrub.
+  // Wakes on scroll/resize/visibility and stops rAF once settled so idle pages and lower sections
+  // (such as Highlights MP4 playback) incur zero continuous main-thread or layout overhead.
   useEffect(() => {
     const track = trackRef.current;
     if (!track || reducedMotion) return;
@@ -551,6 +552,8 @@ export function HeroVideoSequence() {
     let lastNow = performance.now();
     let initialized = false;
     let smoothedProgress = 0;
+    let lastVisualProgress = -1;
+    let lastHasScrolled: boolean | null = null;
     let lastSeekedVideoTime = -1;
     let lastSeekAt = 0;
 
@@ -574,12 +577,18 @@ export function HeroVideoSequence() {
     };
 
     const updateVisualProgress = (videoProgress: number, scrollProgress: number) => {
-      setHasScrolled((prev) => {
-        const next = scrollProgress > 0.025;
-        return prev === next ? prev : next;
-      });
+      const nextHasScrolled = scrollProgress > 0.025;
+      if (lastHasScrolled !== nextHasScrolled) {
+        lastHasScrolled = nextHasScrolled;
+        setHasScrolled(nextHasScrolled);
+      }
 
       const clamped = Math.max(0, Math.min(1, videoProgress));
+      if (Math.abs(clamped - lastVisualProgress) < 0.0002) {
+        return;
+      }
+      lastVisualProgress = clamped;
+
       const stageIndex = Math.min(
         stageCount - 1,
         Math.floor(clamped * stageCount)
@@ -596,9 +605,14 @@ export function HeroVideoSequence() {
     };
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (document.visibilityState === "hidden") return;
+
       const { scrollProgress, targetProgress } = readTargetProgress();
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
       lastNow = now;
+
+      let needsNextFrame = false;
 
       if (!initialized) {
         smoothedProgress = targetProgress;
@@ -610,6 +624,11 @@ export function HeroVideoSequence() {
         } else {
           const alpha = 1 - Math.exp(-SMOOTHING_LAMBDA * dt);
           smoothedProgress += diff * alpha;
+          if (Math.abs(targetProgress - smoothedProgress) >= 0.0005) {
+            needsNextFrame = true;
+          } else {
+            smoothedProgress = targetProgress;
+          }
         }
       }
 
@@ -641,26 +660,74 @@ export function HeroVideoSequence() {
             0,
             Math.min(maxTime, smoothedProgress * maxTime)
           );
+          const needsSeek =
+            lastSeekedVideoTime < 0 ||
+            Math.abs(lastSeekedVideoTime - nextTime) > 0.012;
           const canSeek = !video.seeking || now - lastSeekAt > 120;
-          if (
-            canSeek &&
-            (lastSeekedVideoTime < 0 ||
-              Math.abs(lastSeekedVideoTime - nextTime) > 0.012)
-          ) {
-            video.currentTime = nextTime;
-            lastSeekedVideoTime = nextTime;
-            lastSeekAt = now;
+          if (needsSeek) {
+            if (canSeek) {
+              video.currentTime = nextTime;
+              lastSeekedVideoTime = nextTime;
+              lastSeekAt = now;
+            } else {
+              needsNextFrame = true;
+            }
           }
         }
       }
 
+      if (needsNextFrame) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const scheduleTick = () => {
+      if (rafId !== 0 || document.visibilityState === "hidden") return;
+      lastNow = performance.now();
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        scheduleTick();
+      }
+    };
+
+    scheduleTick();
+
+    const visualViewport = window.visualViewport;
+    const videoEl = renderMode === "video" ? videoRef.current : null;
+
+    window.addEventListener("scroll", scheduleTick, { passive: true });
+    window.addEventListener("resize", scheduleTick, { passive: true });
+    visualViewport?.addEventListener("resize", scheduleTick, { passive: true });
+    visualViewport?.addEventListener("scroll", scheduleTick, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    if (videoEl) {
+      videoEl.addEventListener("loadedmetadata", scheduleTick);
+      videoEl.addEventListener("canplay", scheduleTick);
+      videoEl.addEventListener("seeked", scheduleTick);
+    }
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener("scroll", scheduleTick);
+      window.removeEventListener("resize", scheduleTick);
+      visualViewport?.removeEventListener("resize", scheduleTick);
+      visualViewport?.removeEventListener("scroll", scheduleTick);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (videoEl) {
+        videoEl.removeEventListener("loadedmetadata", scheduleTick);
+        videoEl.removeEventListener("canplay", scheduleTick);
+        videoEl.removeEventListener("seeked", scheduleTick);
+      }
     };
   }, [reducedMotion, renderMode, stageCount]);
 

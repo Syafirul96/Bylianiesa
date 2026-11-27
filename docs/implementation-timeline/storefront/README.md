@@ -5,6 +5,8 @@
 
 ## Records (Newest First)
 
+- [2026-11-27: Full-project audit, runtime and accessibility fixes, and unused file purge](2026-11-27-full-project-audit-fixes-and-cleanup.md)
+- [2026-11-27: Replace Highlights Slot 1 video with Edit/ads.mp4](2026-11-27-replace-slot1-video-with-ads-mp4.md)
 - [2026-11-27: Remove Highlights bottom pill and rebuild editorial story section for TikTok Studio and TikTok Live](2026-11-27-remove-highlights-pill-and-add-tiktok-live-section.md)
 - [2026-11-27: Wire TikTok Studio link, update Postage and Official WhatsApp Shop labels, and rename Highlights slot pills](2026-11-27-update-tiktok-postage-whatsapp-and-slot-labels.md)
 - [2026-11-27: Eliminate Slot 3 to Slot 1 video flicker with zero-teleport circular stage and hide visible phone number](2026-11-27-fix-slot3-to-slot1-flicker-and-hide-phone-number.md)

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_COPY, WHATSAPP_URL, pickText } from "@/data/content";
 
@@ -9,6 +10,22 @@ type TopicKey = "custom" | "bulk" | "diy" | "other";
 
 function isValidTopic(val: string | null): val is TopicKey {
   return val === "custom" || val === "bulk" || val === "diy" || val === "other";
+}
+
+function ContactQuerySync({
+  onSync,
+}: {
+  onSync: (product: string | null, topic: TopicKey | null) => void;
+}) {
+  const searchParams = useSearchParams();
+  const productParam = searchParams.get("product");
+  const topicParam = searchParams.get("topic");
+
+  useEffect(() => {
+    onSync(productParam, isValidTopic(topicParam) ? topicParam : null);
+  }, [onSync, productParam, topicParam]);
+
+  return null;
 }
 
 interface FormErrors {
@@ -38,17 +55,19 @@ export function ContactClient() {
   const copy = SITE_COPY.contactPage;
   const formCopy = copy.form;
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const prefilled = params.get("product");
-    if (prefilled) {
-      setProduct(prefilled);
-    }
-    const prefilledTopic = params.get("topic");
-    if (isValidTopic(prefilledTopic)) {
-      setTopic(prefilledTopic);
-    }
+  const handleQuerySync = useCallback(
+    (prefilledProduct: string | null, prefilledTopic: TopicKey | null) => {
+      if (prefilledProduct) {
+        setProduct(prefilledProduct);
+      }
+      if (prefilledTopic) {
+        setTopic(prefilledTopic);
+      }
+    },
+    []
+  );
 
+  useEffect(() => {
     return () => {
       if (submitTimerRef.current !== null) {
         window.clearTimeout(submitTimerRef.current);
@@ -174,6 +193,9 @@ export function ContactClient() {
 
   return (
     <div className="bg-gallery-white">
+      <Suspense fallback={null}>
+        <ContactQuerySync onSync={handleQuerySync} />
+      </Suspense>
       {/* Page Header */}
       <section className="mx-auto max-w-[1160px] px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-12">
         <p className="type-kicker text-ink">{pickText(copy.kicker, lang)}</p>

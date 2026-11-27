@@ -18,14 +18,12 @@ export function HomeClient() {
   const storyMediaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (reducedMotion || !storySectionRef.current || !storyMediaRef.current) {
+    if (!storySectionRef.current || !storyMediaRef.current) {
       return;
     }
 
-    const ctx = gsap.context(() => {
+    const mm = gsap.matchMedia();
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
       gsap.fromTo(
         storyMediaRef.current,
         { y: 24, scale: 0.985 },
@@ -41,9 +39,9 @@ export function HomeClient() {
           },
         }
       );
-    }, storySectionRef);
+    });
 
-    return () => ctx.revert();
+    return () => mm.revert();
   }, []);
 
   return (

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_COPY, pickText } from "@/data/content";
 import {
@@ -27,6 +28,21 @@ function isValidCategory(val: string | null): val is ProductCategory {
   );
 }
 
+function ProductsCategoryUrlSync({
+  onUrlCategory,
+}: {
+  onUrlCategory: (next: "all" | ProductCategory) => void;
+}) {
+  const searchParams = useSearchParams();
+  const paramCategory = searchParams.get("category");
+
+  useEffect(() => {
+    onUrlCategory(isValidCategory(paramCategory) ? paramCategory : "all");
+  }, [onUrlCategory, paramCategory]);
+
+  return null;
+}
+
 export function ProductsClient() {
   const { lang } = useLanguage();
 
@@ -41,14 +57,36 @@ export function ProductsClient() {
   const modalRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const updateTimerRef = useRef<number | null>(null);
+  const selectedCategoryRef = useRef(selectedCategory);
+  selectedCategoryRef.current = selectedCategory;
+
+  const syncCategoryUrl = (nextCategory: "all" | ProductCategory) => {
+    try {
+      const url = new URL(window.location.href);
+      if (nextCategory === "all") {
+        url.searchParams.delete("category");
+      } else {
+        url.searchParams.set("category", nextCategory);
+      }
+      const nextHref = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(window.history.state, "", nextHref);
+    } catch {
+      // Ignore history sync errors in restricted environments.
+    }
+  };
+
+  const handleUrlCategory = useCallback((nextCategory: "all" | ProductCategory) => {
+    if (nextCategory === selectedCategoryRef.current) return;
+    if (updateTimerRef.current !== null) {
+      window.clearTimeout(updateTimerRef.current);
+      updateTimerRef.current = null;
+    }
+    setIsUpdating(false);
+    setCatalogError(null);
+    setSelectedCategory(nextCategory);
+  }, []);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const paramCategory = params.get("category");
-    if (isValidCategory(paramCategory)) {
-      setSelectedCategory(paramCategory);
-    }
-
     return () => {
       if (updateTimerRef.current !== null) {
         window.clearTimeout(updateTimerRef.current);
@@ -65,6 +103,7 @@ export function ProductsClient() {
     setCatalogError(null);
     setIsUpdating(true);
     setSelectedCategory(nextCategory);
+    syncCategoryUrl(nextCategory);
     updateTimerRef.current = window.setTimeout(() => {
       setIsUpdating(false);
       updateTimerRef.current = null;
@@ -155,7 +194,13 @@ export function ProductsClient() {
   };
 
   const resetFilters = () => {
+    if (updateTimerRef.current !== null) {
+      window.clearTimeout(updateTimerRef.current);
+      updateTimerRef.current = null;
+    }
+    setIsUpdating(false);
     setSelectedCategory("all");
+    syncCategoryUrl("all");
     setQuery("");
     setCatalogError(null);
   };
@@ -164,6 +209,9 @@ export function ProductsClient() {
 
   return (
     <div className="bg-gallery-white">
+      <Suspense fallback={null}>
+        <ProductsCategoryUrlSync onUrlCategory={handleUrlCategory} />
+      </Suspense>
       {/* Page Header */}
       <section className="mx-auto max-w-[1160px] px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-12">
         <p className="type-kicker text-ink">{pickText(copy.kicker, lang)}</p>
@@ -462,6 +510,7 @@ export function ProductsClient() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="product-modal-title"
+            data-lenis-prevent
             className="relative z-10 max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-[28px] bg-gallery-white p-6 sm:p-8"
           >
             <div className="flex items-start justify-between gap-4">

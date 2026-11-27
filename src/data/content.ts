@@ -110,9 +110,9 @@ export const SITE_COPY = {
           ms: "Charms resin comel dalam pek runcit dan borong.",
           en: "Cute resin charms in starter and bulk packs.",
         },
-        video: "/video/highlight-charms.mp4",
-        poster: "/images/highlights/highlight-charms-poster.jpg",
-        durationMs: 4500,
+        video: "/video/highlight-charms.mp4?v=2",
+        poster: "/images/highlights/highlight-charms-poster.jpg?v=2",
+        durationMs: 8400,
         mediaAlt: {
           ms: "Video charms resin comel warna pastel termasuk arnab, strawberi, makaron, beruang, dan manik huruf",
           en: "Video showcasing assorted pastel resin charms including bunny, strawberry, macarons, bear, and letter beads",

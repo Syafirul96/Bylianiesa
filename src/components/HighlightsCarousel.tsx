@@ -113,6 +113,7 @@ export function HighlightsCarousel() {
   const prevRealIndexRef = useRef(0);
   const idleTimerRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
+  const suppressClickTimerRef = useRef<number | null>(null);
   const lastWheelAtRef = useRef(0);
   const suppressClickRef = useRef(false);
   const dragRef = useRef<DragState | null>(null);
@@ -190,6 +191,7 @@ export function HighlightsCarousel() {
       if (typeof videoWithCallback.requestVideoFrameCallback === "function") {
         videoWithCallback.requestVideoFrameCallback(() => {
           if (
+            videoRefs.current[realIdx] === video &&
             activeIndexRef.current === realIdx &&
             !video.paused &&
             video.readyState >= 2
@@ -604,6 +606,10 @@ export function HighlightsCarousel() {
     return () => {
       clearIdleTimer();
       clearSettleTimer();
+      if (suppressClickTimerRef.current !== null) {
+        window.clearTimeout(suppressClickTimerRef.current);
+        suppressClickTimerRef.current = null;
+      }
       Object.values(resetTimersRef.current).forEach((id) =>
         window.clearTimeout(id)
       );
@@ -922,8 +928,12 @@ export function HighlightsCarousel() {
     }
 
     suppressClickRef.current = true;
-    window.setTimeout(() => {
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+    }
+    suppressClickTimerRef.current = window.setTimeout(() => {
       suppressClickRef.current = false;
+      suppressClickTimerRef.current = null;
     }, 80);
 
     const threshold = drag.slideStep * 0.16;

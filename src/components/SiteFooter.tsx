@@ -87,7 +87,8 @@ export function SiteFooter() {
 
         <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-hairline-silver pt-6 sm:flex-row sm:items-center">
           <p className="text-[12px] text-slate">
-            &copy; {new Date().getFullYear()} {pickText(SITE_COPY.footer.copyright, lang)}
+            &copy; <span suppressHydrationWarning>{new Date().getFullYear()}</span>{" "}
+            {pickText(SITE_COPY.footer.copyright, lang)}
           </p>
 
           <div className="flex items-center gap-3 text-[12px]">

@@ -5,7 +5,6 @@ interface BylianiesaLogoProps {
 export function BylianiesaLogo({ compact = false }: BylianiesaLogoProps) {
   return (
     <span className="inline-flex items-center gap-2.5 text-ink select-none">
-      {/* Option A: single continuous-thread B monogram evoking handmade craft stitching */}
       <svg
         width={compact ? 24 : 28}
         height={compact ? 24 : 28}

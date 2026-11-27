@@ -112,12 +112,21 @@ export function demuxMp4VideoTrack(buffer: ArrayBuffer): DemuxedVideoTrack {
     if (handlerType !== "vide") continue;
 
     const mdhd = findBox(bytes, view, mdia.dataStart, mdia.end, "mdhd");
-    if (!mdhd) throw new Error("MP4 mdhd atom not found");
+    if (!mdhd || mdhd.dataStart + 4 > mdhd.end) {
+      throw new Error("MP4 mdhd atom not found");
+    }
     const mdhdVersion = bytes[mdhd.dataStart];
+    const mdhdMinBytes = mdhdVersion === 1 ? 32 : 20;
+    if (mdhd.dataStart + mdhdMinBytes > mdhd.end) {
+      throw new Error("MP4 mdhd atom truncated");
+    }
     const timescale =
       mdhdVersion === 1
         ? view.getUint32(mdhd.dataStart + 20, false)
         : view.getUint32(mdhd.dataStart + 12, false);
+    if (timescale <= 0) {
+      throw new Error("Invalid MP4 video timescale");
+    }
     const mdhdDuration =
       mdhdVersion === 1
         ? readUint64(view, mdhd.dataStart + 24)
@@ -151,9 +160,14 @@ export function demuxMp4VideoTrack(buffer: ArrayBuffer): DemuxedVideoTrack {
 
     // Sample sizes (stsz)
     const stsz = findBox(bytes, view, stbl.dataStart, stbl.end, "stsz");
-    if (!stsz) throw new Error("MP4 stsz atom not found");
+    if (!stsz || stsz.dataStart + 12 > stsz.end) {
+      throw new Error("MP4 stsz atom not found");
+    }
     const constantSize = view.getUint32(stsz.dataStart + 4, false);
     const sampleCount = view.getUint32(stsz.dataStart + 8, false);
+    if (constantSize === 0 && stsz.dataStart + 12 + sampleCount * 4 > stsz.end) {
+      throw new Error("MP4 stsz sample table truncated");
+    }
     const sampleSizes = new Uint32Array(sampleCount);
     if (constantSize > 0) {
       sampleSizes.fill(constantSize);
@@ -165,8 +179,13 @@ export function demuxMp4VideoTrack(buffer: ArrayBuffer): DemuxedVideoTrack {
 
     // Decoding durations (stts)
     const stts = findBox(bytes, view, stbl.dataStart, stbl.end, "stts");
-    if (!stts) throw new Error("MP4 stts atom not found");
+    if (!stts || stts.dataStart + 8 > stts.end) {
+      throw new Error("MP4 stts atom not found");
+    }
     const sttsCount = view.getUint32(stts.dataStart + 4, false);
+    if (stts.dataStart + 8 + sttsCount * 8 > stts.end) {
+      throw new Error("MP4 stts table truncated");
+    }
     const sampleDurations = new Uint32Array(sampleCount);
     let sampleIdx = 0;
     for (let i = 0; i < sttsCount; i += 1) {
@@ -181,9 +200,12 @@ export function demuxMp4VideoTrack(buffer: ArrayBuffer): DemuxedVideoTrack {
     // Optional composition time offsets (ctts)
     const ctts = findBox(bytes, view, stbl.dataStart, stbl.end, "ctts");
     const cttsOffsets = new Int32Array(sampleCount);
-    if (ctts) {
+    if (ctts && ctts.dataStart + 8 <= ctts.end) {
       const cttsVersion = bytes[ctts.dataStart];
       const cttsCount = view.getUint32(ctts.dataStart + 4, false);
+      if (ctts.dataStart + 8 + cttsCount * 8 > ctts.end) {
+        throw new Error("MP4 ctts table truncated");
+      }
       let idx = 0;
       for (let i = 0; i < cttsCount; i += 1) {
         const count = view.getUint32(ctts.dataStart + 8 + i * 8, false);
@@ -203,7 +225,13 @@ export function demuxMp4VideoTrack(buffer: ArrayBuffer): DemuxedVideoTrack {
     const keyframeSet = new Set<number>();
     const hasStss = Boolean(stss);
     if (stss) {
+      if (stss.dataStart + 8 > stss.end) {
+        throw new Error("MP4 stss atom truncated");
+      }
       const stssCount = view.getUint32(stss.dataStart + 4, false);
+      if (stss.dataStart + 8 + stssCount * 4 > stss.end) {
+        throw new Error("MP4 stss table truncated");
+      }
       for (let i = 0; i < stssCount; i += 1) {
         keyframeSet.add(view.getUint32(stss.dataStart + 8 + i * 4, false) - 1);
       }
@@ -214,12 +242,24 @@ export function demuxMp4VideoTrack(buffer: ArrayBuffer): DemuxedVideoTrack {
     const co64 = findBox(bytes, view, stbl.dataStart, stbl.end, "co64");
     const chunkOffsets: number[] = [];
     if (stco) {
+      if (stco.dataStart + 8 > stco.end) {
+        throw new Error("MP4 stco atom truncated");
+      }
       const count = view.getUint32(stco.dataStart + 4, false);
+      if (stco.dataStart + 8 + count * 4 > stco.end) {
+        throw new Error("MP4 stco table truncated");
+      }
       for (let i = 0; i < count; i += 1) {
         chunkOffsets.push(view.getUint32(stco.dataStart + 8 + i * 4, false));
       }
     } else if (co64) {
+      if (co64.dataStart + 8 > co64.end) {
+        throw new Error("MP4 co64 atom truncated");
+      }
       const count = view.getUint32(co64.dataStart + 4, false);
+      if (co64.dataStart + 8 + count * 8 > co64.end) {
+        throw new Error("MP4 co64 table truncated");
+      }
       for (let i = 0; i < count; i += 1) {
         chunkOffsets.push(readUint64(view, co64.dataStart + 8 + i * 8));
       }
@@ -229,8 +269,13 @@ export function demuxMp4VideoTrack(buffer: ArrayBuffer): DemuxedVideoTrack {
 
     // Sample-to-chunk mapping (stsc)
     const stsc = findBox(bytes, view, stbl.dataStart, stbl.end, "stsc");
-    if (!stsc) throw new Error("MP4 stsc atom not found");
+    if (!stsc || stsc.dataStart + 8 > stsc.end) {
+      throw new Error("MP4 stsc atom not found");
+    }
     const stscCount = view.getUint32(stsc.dataStart + 4, false);
+    if (stsc.dataStart + 8 + stscCount * 12 > stsc.end) {
+      throw new Error("MP4 stsc table truncated");
+    }
     const stscEntries: Array<{ firstChunk: number; samplesPerChunk: number }> = [];
     for (let i = 0; i < stscCount; i += 1) {
       stscEntries.push({
@@ -257,6 +302,9 @@ export function demuxMp4VideoTrack(buffer: ArrayBuffer): DemuxedVideoTrack {
 
       for (let s = 0; s < samplesInChunk && currentSample < sampleCount; s += 1) {
         const size = sampleSizes[currentSample];
+        if (byteOffset < 0 || byteOffset + size > bytes.byteLength) {
+          throw new Error("MP4 sample exceeds buffer bounds");
+        }
         const duration = sampleDurations[currentSample];
         const pts = dts + cttsOffsets[currentSample];
         samples.push({
