@@ -44,7 +44,6 @@ export const SITE_COPY = {
     stages: [
       {
         id: "assembled",
-        timeFraction: 0.06,
         tag: { ms: "01 / Hasil Siap", en: "01 / The Finished Piece" },
         title: {
           ms: "Akrilik jernih, tag nama ukiran, dan cangkuk sepadan.",
@@ -57,7 +56,6 @@ export const SITE_COPY = {
       },
       {
         id: "disassembly",
-        timeFraction: 0.34,
         tag: { ms: "02 / Susunan Perkakasan", en: "02 / Hardware Breakdown" },
         title: {
           ms: "Setiap jump ring dan rantai dipadankan dengan teliti.",
@@ -70,7 +68,6 @@ export const SITE_COPY = {
       },
       {
         id: "knolling",
-        timeFraction: 0.85,
         tag: { ms: "03 / Sedia Untuk Projek Anda", en: "03 / Ready for Your Bench" },
         title: {
           ms: "Padankan charm, manik huruf, dan cangkuk mengikut tema.",

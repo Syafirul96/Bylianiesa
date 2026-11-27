@@ -834,7 +834,7 @@ export function HighlightsCarousel() {
                   <div className="px-6 pb-5 pt-7 sm:px-9 sm:pb-6 sm:pt-9 lg:col-span-5 lg:p-12">
                     <h3 className="type-feature-heading text-ink">
                       <span className="sr-only">{titleText}</span>
-                      <span aria-hidden="true" className="highlight-words">
+                      <span aria-hidden="true">
                         {titleWords.map((word, wordIdx) => (
                           <Fragment key={`${slide.key}-w-${wordIdx}`}>
                             <span className="highlight-word-mask">

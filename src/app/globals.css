@@ -18,19 +18,8 @@
   --font-display: "SF Pro Display", var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-text: "SF Pro Text", var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  /* Named Radii from DESIGN.md */
-  --radius-cards: 28px;
-  --radius-links: 10px;
-  --radius-pills: 36px;
-  --radius-badges: 0px;
-  --radius-images: 28px;
-  --radius-inputs: 980px;
-  --radius-buttons: 9999px;
-  --radius-navigation: 20px;
-
   /* Shadows from DESIGN.md (hairline outlines only) */
   --shadow-subtle: 0 0 0 1px rgb(230, 230, 232);
-  --shadow-subtle-2: 0 0 0 1px rgb(134, 134, 139);
 }
 
 @layer base {
