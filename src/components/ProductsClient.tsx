@@ -1,10 +1,9 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, pickText } from "@/data/content";
+import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
 import {
   PRODUCTS,
   type ProductCategory,
@@ -123,9 +122,12 @@ export function ProductsClient() {
         item.name.en,
         item.summary.ms,
         item.summary.en,
-        item.price.ms,
+        item.unit.ms,
+        item.unit.en,
         item.specs.material.ms,
         item.specs.material.en,
+        item.specs.suitableFor.ms,
+        item.specs.suitableFor.en,
       ]
         .join(" ")
         .toLowerCase();
@@ -321,12 +323,14 @@ export function ProductsClient() {
                 >
                   {pickText(copy.states.errorRetry, lang)}
                 </button>
-                <Link
-                  href="/contact"
+                <a
+                  href={TIKTOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex min-h-[44px] items-center rounded-full border border-steel px-5 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
                 >
-                  {pickText(SITE_COPY.nav.contact, lang)}
-                </Link>
+                  {pickText(SITE_COPY.nav.primaryCta, lang)}
+                </a>
               </div>
             </div>
           ) : isUpdating ? (
@@ -405,14 +409,14 @@ export function ProductsClient() {
                       </div>
 
                       <div className="mt-7 flex flex-wrap gap-3">
-                        <Link
-                          href={`/contact?product=${encodeURIComponent(
-                            pickText(spotlightProduct.name, lang)
-                          )}`}
+                        <a
+                          href={TIKTOK_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
                         >
-                          {pickText(copy.inquireButton, lang)}
-                        </Link>
+                          {pickText(copy.buyLiveButton, lang)}
+                        </a>
                         <button
                           type="button"
                           onClick={(e) =>
@@ -469,14 +473,14 @@ export function ProductsClient() {
                     </div>
 
                     <div className="mt-6 flex flex-wrap gap-2.5 border-t border-hairline-silver pt-5">
-                      <Link
-                        href={`/contact?product=${encodeURIComponent(
-                          pickText(product.name, lang)
-                        )}`}
+                      <a
+                        href={TIKTOK_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
                       >
-                        {pickText(copy.inquireButton, lang)}
-                      </Link>
+                        {pickText(copy.buyLiveButton, lang)}
+                      </a>
                       <button
                         type="button"
                         onClick={(e) =>
@@ -612,14 +616,14 @@ export function ProductsClient() {
               >
                 {pickText(copy.closeModal, lang)}
               </button>
-              <Link
-                href={`/contact?product=${encodeURIComponent(
-                  pickText(activeProduct.name, lang)
-                )}`}
+              <a
+                href={TIKTOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
               >
-                {pickText(copy.inquireButton, lang)}
-              </Link>
+                {pickText(copy.buyLiveButton, lang)}
+              </a>
             </div>
           </div>
         </div>

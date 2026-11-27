@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, pickText } from "@/data/content";
+import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
 import { demuxMp4VideoTrack } from "@/lib/mp4Demuxer";
 
 const HERO_VIDEO_URL = "/video/hero-showcase.mp4?v=2";
@@ -880,14 +880,16 @@ export function HeroVideoSequence() {
             </p>
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 sm:mt-5 sm:gap-3.5">
-              <Link
-                href="/products"
+              <a
+                href={TIKTOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
                 {pickText(SITE_COPY.hero.primaryCta, lang)}
-              </Link>
+              </a>
               <Link
-                href="/contact?topic=bulk"
+                href="/products"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-[#121215]/70 px-5 py-2 text-[14px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-[#121215]/90 active:bg-[#121215] focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
                 {pickText(SITE_COPY.hero.secondaryCta, lang)}

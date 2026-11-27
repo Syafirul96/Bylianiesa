@@ -43,12 +43,12 @@ export const PRODUCTS: ProductItem[] = [
       en: "Custom Acrylic Character & Name Tag Keychain",
     },
     price: {
-      ms: "Ikut rekaan (Tanya sebut harga)",
-      en: "Custom quote by design",
+      ms: "Harga di TikTok Live",
+      en: "Live Price on TikTok",
     },
     unit: {
-      ms: "Set lengkap dengan tag nama & ring",
-      en: "Complete set with name plate & keyring",
+      ms: "Pilih rekaan & nama semasa TikTok Live",
+      en: "Pick your design & name in TikTok Live",
     },
     image: "/images/products/custom-keychain.jpg",
     imageAlt: {
@@ -56,18 +56,18 @@ export const PRODUCTS: ProductItem[] = [
       en: "Handmade custom beaded keychain and blush leather name tag on a clean gallery tray",
     },
     summary: {
-      ms: "Gabungkan watak akrilik, tag nama ukiran, atau manik huruf mengikut nama pilihan anda. Dipasang kemas dengan jump ring, rantai pendek, dan split ring logam.",
-      en: "Combine an acrylic figure, engraved name tag, or pastel letter beads to spell any name. Assembled by hand with metal jump rings, link chain, and split keyring.",
+      ms: "Gabungkan watak akrilik, tag nama ukiran, atau manik huruf mengikut nama pilihan anda. Dipasang kemas dengan jump ring, rantai pendek, dan split ring logam serta dipilih terus semasa sesi TikTok Live.",
+      en: "Combine an acrylic figure, engraved name tag, or pastel letter beads to spell any name. Assembled by hand with metal jump rings, link chain, and split keyring, picked directly during TikTok Live.",
     },
     details: {
       ms: [
         "Pilihan tag nama akrilik ukiran, tag kulit jahitan, atau tali manik nama",
-        "Boleh pilih warna pastel atau gelap mengikut tema hadiah",
+        "Boleh lihat padanan warna pastel atau gelap secara langsung di depan kamera Live",
         "Setiap komponen dipasang satu per satu sebelum dibungkus",
       ],
       en: [
         "Choose engraved acrylic name plate, stitched leather tag, or letter-bead strap",
-        "Color-matched hardware and charms for personal gifts or brand merch",
+        "Check pastel or dark color pairings directly on camera during TikTok Live",
         "Each link and ring is assembled by hand before packing",
       ],
     },
@@ -77,8 +77,8 @@ export const PRODUCTS: ProductItem[] = [
         en: "Clear acrylic, acrylic beads or PU leather, alloy hardware",
       },
       minimumOrder: {
-        ms: "1 unit (borong acara tersedia)",
-        en: "1 piece (event bulk orders welcome)",
+        ms: "1 unit (ikut slot TikTok Live)",
+        en: "1 piece (per TikTok Live slot)",
       },
       suitableFor: {
         ms: "Hadiah peribadi, cenderahati majlis, dan koleksi sendiri",
@@ -98,12 +98,12 @@ export const PRODUCTS: ProductItem[] = [
       en: "Cartoon Resin Charms (Assorted Pack)",
     },
     price: {
-      ms: "RM17.90",
-      en: "RM17.90",
+      ms: "Harga di TikTok Live",
+      en: "Live Price on TikTok",
     },
     unit: {
-      ms: "Per pek",
-      en: "Per pack",
+      ms: "Per pek (pilih corak semasa Live)",
+      en: "Per pack (pick designs in Live)",
     },
     image: "/images/products/charms-pack.jpg",
     imageAlt: {
@@ -111,8 +111,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "Studio flat-lay of assorted pastel resin cute charms including bears, bows, and mini desserts on white",
     },
     summary: {
-      ms: "Koleksi charm resin watak comel dalam warna pastel untuk hiasan decoden, sarung telefon, klip rambut, dan projek keychain DIY.",
-      en: "Assorted cute character resin flatback charms in soft pastel tones for decoden cases, hair clips, and DIY keychain builds.",
+      ms: "Koleksi charm resin watak comel dalam warna pastel untuk hiasan decoden, sarung telefon, klip rambut, dan projek keychain DIY. Masuk TikTok Live untuk lihat corak semasa dan buat belian.",
+      en: "Assorted cute character resin flatback charms in soft pastel tones for decoden cases, hair clips, and DIY keychain builds. Join TikTok Live to inspect current designs and buy.",
     },
     details: {
       ms: [
@@ -132,8 +132,8 @@ export const PRODUCTS: ProductItem[] = [
         en: "Smooth-finish molded resin",
       },
       minimumOrder: {
-        ms: "1 pek",
-        en: "1 pack",
+        ms: "1 pek di TikTok Live",
+        en: "1 pack in TikTok Live",
       },
       suitableFor: {
         ms: "Decoden, hiasan casing, gelang, dan jualan semula crafter",
@@ -153,12 +153,12 @@ export const PRODUCTS: ProductItem[] = [
       en: "Bulk Cute Charms Bundle (50 / 100 / 200 pcs)",
     },
     price: {
-      ms: "RM15.00 (50pcs) / RM28.00 (100pcs)",
-      en: "RM15.00 (50pcs) / RM28.00 (100pcs)",
+      ms: "Harga di TikTok Live",
+      en: "Live Price on TikTok",
     },
     unit: {
-      ms: "Beli 200pcs percuma 50pcs tambahan",
-      en: "Buy 200pcs get 50pcs extra free",
+      ms: "Pilihan pek 50pcs, 100pcs & 200pcs di Live",
+      en: "50pcs, 100pcs & 200pcs packs in Live",
     },
     image: "/images/products/charms-pack.jpg",
     imageAlt: {
@@ -166,19 +166,19 @@ export const PRODUCTS: ProductItem[] = [
       en: "Assorted bulk cute resin charms bundle arranged for handmade crafters",
     },
     summary: {
-      ms: "Direka khas untuk crafter yang perlukan stok banyak pada kos rendah. Pilihan campuran rawak pelbagai corak comel terus dari meja stok Bylianiesa.",
-      en: "Built for active handmade crafters who need reliable charm stock at low unit cost. Random mix of cute designs packed straight from our studio stock.",
+      ms: "Direka khas untuk crafter yang perlukan stok banyak. Pilihan campuran rawak pelbagai corak comel terus dari meja stok Bylianiesa semasa sesi TikTok Live.",
+      en: "Built for active handmade crafters who need reliable charm stock. Random mix of cute designs packed straight from our studio stock during TikTok Live.",
     },
     details: {
       ms: [
-        "50pcs RM15.00 atau 100pcs RM28.00 (pilihan random mix)",
-        "Pembelian 200pcs disertakan 50pcs extra percuma",
-        "Tersedia juga pek kecil resin reben & beruang dari RM1.99 (min. 10pcs)",
+        "Pilihan pek borong 50pcs, 100pcs, dan 200pcs (campuran rawak)",
+        "Tersedia juga pek kecil resin reben dan beruang (min. 10pcs)",
+        "Harga pek borong dan tawaran semasa diumumkan terus dalam TikTok Live",
       ],
       en: [
-        "50pcs at RM15.00 or 100pcs at RM28.00 in a varied random mix",
-        "Orders of 200pcs include 50 extra charms at no added cost",
-        "Smaller resin bow and bear mini packs also available from RM1.99 (min. 10pcs)",
+        "Available in 50pcs, 100pcs, and 200pcs varied random mixes",
+        "Smaller resin bow and bear mini packs also available (min. 10pcs)",
+        "Current bundle pricing and live offers are shared directly in TikTok Live",
       ],
     },
     specs: {
@@ -187,8 +187,8 @@ export const PRODUCTS: ProductItem[] = [
         en: "Assorted resin and acrylic charms",
       },
       minimumOrder: {
-        ms: "50 pcs per pek borong",
-        en: "50 pcs per bulk bundle",
+        ms: "50 pcs per pek borong (min. 10pcs pek kecil)",
+        en: "50 pcs per bulk bundle (min. 10pcs mini pack)",
       },
       suitableFor: {
         ms: "Peniaga keychain, bengkel kraf, dan stok DIY bulanan",
@@ -204,12 +204,12 @@ export const PRODUCTS: ProductItem[] = [
       en: "Pastel Coated Metal Lobster Clasp Hook",
     },
     price: {
-      ms: "RM1.69",
-      en: "RM1.69",
+      ms: "Harga di TikTok Live",
+      en: "Live Price on TikTok",
     },
     unit: {
-      ms: "Per unit",
-      en: "Per piece",
+      ms: "Per unit (campur warna semasa Live)",
+      en: "Per piece (mix colors in Live)",
     },
     image: "/images/products/lobster-clasps.jpg",
     imageAlt: {
@@ -217,8 +217,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "Three aligned rows of matte pastel coated metal lobster clasp hooks on white background",
     },
     summary: {
-      ms: "Cangkuk keychain logam bersalut warna pastel dan matte yang kukuh serta mudah dipadankan dengan warna charm dan manik anda.",
-      en: "Sturdy metal swivel clasps finished in matte pastel and neutral coats to color-match your charms and beaded straps.",
+      ms: "Cangkuk keychain logam bersalut warna pastel dan matte yang kukuh serta mudah dipadankan dengan warna charm dan manik anda. Pilih warna kegemaran terus semasa TikTok Live.",
+      en: "Sturdy metal swivel clasps finished in matte pastel and neutral coats to color-match your charms and beaded straps. Pick your favorite colors directly during TikTok Live.",
     },
     details: {
       ms: [
@@ -238,8 +238,8 @@ export const PRODUCTS: ProductItem[] = [
         en: "Color-coated metal alloy",
       },
       minimumOrder: {
-        ms: "1 unit (boleh campur warna)",
-        en: "1 piece (mix and match colors)",
+        ms: "1 unit (boleh campur warna di Live)",
+        en: "1 piece (mix and match colors in Live)",
       },
       suitableFor: {
         ms: "Keychain DIY, tali beg, charm telefon, dan lanyard",
@@ -255,8 +255,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "Pastel Beads, Letter Beads & DIY Findings",
     },
     price: {
-      ms: "Tanya senarai harga mengikut pek",
-      en: "Request current pack price list",
+      ms: "Harga di TikTok Live",
+      en: "Live Price on TikTok",
     },
     unit: {
       ms: "Manik, ball chain, jump ring & spacer",
@@ -268,19 +268,19 @@ export const PRODUCTS: ProductItem[] = [
       en: "Clear organizer tray with pastel beads, white alphabet letter beads, silver jump rings, ball chains, and pliers",
     },
     summary: {
-      ms: "Lengkapkan projek handmade anda dengan manik huruf, manik bunga pastel, rantai bebola berwarna, dan komponen penyambung logam asas.",
-      en: "Complete every handmade build with alphabet letter beads, pastel spacer beads, colored ball chains, and core metal findings.",
+      ms: "Lengkapkan projek handmade anda dengan manik huruf, manik bunga pastel, rantai bebola berwarna, dan komponen penyambung logam asas yang tersedia dalam sesi TikTok Live.",
+      en: "Complete every handmade build with alphabet letter beads, pastel spacer beads, colored ball chains, and core metal findings featured in our TikTok Live sessions.",
     },
     details: {
       ms: [
-        "Manik huruf A hingga Z untuk tempahan keychain nama",
+        "Manik huruf A hingga Z untuk projek keychain nama",
         "Manik bulat pastel, manik bunga, dan rantai bebola padanan warna",
-        "Boleh digabung bersama pek charms dan lobster clasp dalam satu gabungan pos",
+        "Boleh digabung bersama pek charms dan lobster clasp dalam satu belian Live",
       ],
       en: [
         "A-to-Z letter beads for custom name wristlets and bag tags",
         "Pastel round beads, floral spacers, and color-matched ball chains",
-        "Combine with charms and lobster clasps under combined postage",
+        "Combine with charms and lobster clasps in a single TikTok Live checkout",
       ],
     },
     specs: {
@@ -289,8 +289,8 @@ export const PRODUCTS: ProductItem[] = [
         en: "Pastel acrylic, glass beads, and metal connectors",
       },
       minimumOrder: {
-        ms: "Mengikut pek pilihan",
-        en: "By selected pack size",
+        ms: "Mengikut pek pilihan dalam TikTok Live",
+        en: "By selected pack in TikTok Live",
       },
       suitableFor: {
         ms: "Pemula DIY, crafter sepenuh masa, dan set hadiah kraf",
@@ -310,8 +310,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "Cute & Premium Ready-Made Keychains",
     },
     price: {
-      ms: "Tanya harga & stok terkini",
-      en: "Inquire for latest price & stock",
+      ms: "Harga di TikTok Live",
+      en: "Live Price on TikTok",
     },
     unit: {
       ms: "Siap dipasang dengan clasp atau ball chain",
@@ -323,19 +323,19 @@ export const PRODUCTS: ProductItem[] = [
       en: "Finished cute pastel keychains laid out with charms and metal chains on a clean white studio desk",
     },
     summary: {
-      ms: "Keychain siap pasang dengan pilihan charm gitar comel, watak pastel, rantai bebola sewarna, dan cangkuk lobster clasp untuk terus dipakai di beg atau kunci.",
-      en: "Finished keychains pairing cute sculpted charms with color-matched ball chains and pastel clasps, ready to clip onto bags or keys.",
+      ms: "Keychain siap pasang dengan pilihan charm gitar comel, watak pastel, rantai bebola sewarna, dan cangkuk lobster clasp untuk terus dipakai di beg atau kunci. Pilih stok sedia ada semasa TikTok Live.",
+      en: "Finished keychains pairing cute sculpted charms with color-matched ball chains and pastel clasps, ready to clip onto bags or keys. Pick ready stock during TikTok Live.",
     },
     details: {
       ms: [
         "Pilihan rantai bebola pastel atau cangkuk lobster clasp",
-        "Rekaan bertema watak comel dalam kuantiti terhad setiap batch",
-        "Boleh juga ditambah tag nama atau memo pad / sticker sheet (RM5.00 - RM6.00)",
+        "Rekaan bertema watak comel dalam kuantiti terhad setiap batch Live",
+        "Boleh juga dipadankan dengan tag nama, memo pad, atau sticker sheet semasa Live",
       ],
       en: [
         "Available with pastel ball chains or matching metal lobster clasps",
-        "Small-batch cute themes restocked regularly",
-        "Pair easily with sticker sheets (RM6.00) or 50-sheet memo pads (RM5.00)",
+        "Small-batch cute themes restocked for TikTok Live sessions",
+        "Pair easily with a name tag, 50-sheet memo pad, or sticker sheet during Live",
       ],
     },
     specs: {
@@ -344,8 +344,8 @@ export const PRODUCTS: ProductItem[] = [
         en: "Sculpted resin charm, coated ball chain, metal clasp",
       },
       minimumOrder: {
-        ms: "1 unit",
-        en: "1 piece",
+        ms: "1 unit di TikTok Live",
+        en: "1 piece in TikTok Live",
       },
       suitableFor: {
         ms: "Hiasan beg, kunci harian, dan hadiah rakan",

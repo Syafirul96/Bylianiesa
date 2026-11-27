@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
+import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
 
 export default function NotFound() {
   const { lang } = useLanguage();
@@ -16,21 +17,23 @@ export default function NotFound() {
       </h1>
       <p className="type-body mx-auto mt-4 max-w-[46ch] text-slate">
         {lang === "ms"
-          ? "Pautan mungkin sudah berubah. Kembali ke halaman utama atau semak katalog produk Bylianiesa."
-          : "The link may have moved. Return to the home page or browse the Bylianiesa product catalog."}
+          ? "Pautan mungkin sudah berubah. Terus masuk ke TikTok Live Bylianiesa untuk membeli atau kembali ke halaman utama."
+          : "The link may have moved. Head straight to Bylianiesa TikTok Live to shop or return to the home page."}
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link
-          href="/"
+        <a
+          href={TIKTOK_URL}
+          target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
         >
-          {lang === "ms" ? "Kembali ke Utama" : "Back to Home"}
-        </Link>
+          {pickText(SITE_COPY.nav.primaryCta, lang)}
+        </a>
         <Link
-          href="/products"
+          href="/"
           className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-steel px-6 py-2.5 text-[15px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
         >
-          {lang === "ms" ? "Lihat Produk" : "Browse Products"}
+          {lang === "ms" ? "Kembali ke Utama" : "Back to Home"}
         </Link>
       </div>
     </section>

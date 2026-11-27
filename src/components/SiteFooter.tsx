@@ -62,9 +62,9 @@ export function SiteFooter() {
                 href={TIKTOK_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-ink underline-offset-4 transition-colors hover:text-apple-blue hover:underline active:opacity-75"
+                className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
-                {pickText(SITE_COPY.footer.shopNote, lang)}
+                {pickText(SITE_COPY.footer.liveNote, lang)}
               </a>
               <a
                 href={WHATSAPP_URL}
@@ -75,12 +75,6 @@ export function SiteFooter() {
                 {pickText(SITE_COPY.footer.whatsappNote, lang)}
               </a>
               <p className="py-1">{pickText(SITE_COPY.footer.postageNote, lang)}</p>
-              <Link
-                href="/contact"
-                className="inline-flex min-h-[44px] items-center font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
-              >
-                {pickText(SITE_COPY.nav.primaryCta, lang)}
-              </Link>
             </div>
           </div>
         </div>

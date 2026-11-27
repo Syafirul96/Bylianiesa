@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BylianiesaLogo } from "./BylianiesaLogo";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, pickText } from "@/data/content";
+import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -155,12 +155,14 @@ export function SiteHeader() {
 
           {/* Desktop Right Control */}
           <div className="hidden items-center gap-3 md:flex">
-            <Link
-              href="/contact"
+            <a
+              href={TIKTOK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
             >
               {pickText(SITE_COPY.nav.primaryCta, lang)}
-            </Link>
+            </a>
           </div>
 
           {/* Mobile Menu Trigger with morphing two-line affordance */}
@@ -257,8 +259,10 @@ export function SiteHeader() {
                   );
                 })}
 
-                <Link
-                  href="/contact"
+                <a
+                  href={TIKTOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={() => setMenuOpen(false)}
                   style={{
                     transitionDelay: menuOpen
@@ -272,7 +276,7 @@ export function SiteHeader() {
                   }`}
                 >
                   {pickText(SITE_COPY.nav.primaryCta, lang)}
-                </Link>
+                </a>
               </div>
             </nav>
           </div>

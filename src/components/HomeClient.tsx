@@ -132,14 +132,16 @@ export function HomeClient() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-            <Link
-              href="/products"
+            <a
+              href={TIKTOK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
             >
               {pickText(SITE_COPY.closing.primaryCta, lang)}
-            </Link>
+            </a>
             <Link
-              href="/contact"
+              href="/products"
               className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-steel px-6 py-2.5 text-[15px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
             >
               {pickText(SITE_COPY.closing.secondaryCta, lang)}

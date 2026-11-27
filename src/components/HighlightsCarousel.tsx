@@ -17,7 +17,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, pickText } from "@/data/content";
+import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
 
 const DEFAULT_AUTOPLAY_DURATION_MS = 5000;
 const PILL_WIDTH_PX = 48;
@@ -1071,12 +1071,14 @@ export function HighlightsCarousel() {
           <h2 id="highlights-heading" className="type-section-heading text-ink">
             {pickText(SITE_COPY.highlights.heading, lang)}
           </h2>
-          <Link
-            href="/products"
+          <a
+            href={TIKTOK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex min-h-[44px] items-center text-[17px] font-normal tracking-[-0.022em] text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
           >
             {pickText(SITE_COPY.highlights.linkLabel, lang)}
-          </Link>
+          </a>
         </div>
       </div>
 
@@ -1113,6 +1115,127 @@ export function HighlightsCarousel() {
               "--slot-offset": String(slotOffset),
             } as CSSProperties;
 
+            const isExternal = card.href.startsWith("http");
+            const cardLinkClassName = `highlights-card-link relative block h-full w-full overflow-hidden rounded-[28px] ${
+              isDragging ? "cursor-grabbing" : "cursor-pointer"
+            }`;
+            const cardInnerContent = (
+              <>
+                {/* Persistent Frame 0 poster behind real <video> eliminates seek/decode flash */}
+                <div className="highlights-media-frame absolute inset-0 h-full w-full overflow-hidden rounded-[28px] bg-studio-mist">
+                  <img
+                    src={card.poster}
+                    alt={
+                      failedVideos[card.id]
+                        ? pickText(card.mediaAlt, lang)
+                        : ""
+                    }
+                    aria-hidden={!failedVideos[card.id]}
+                    width={1280}
+                    height={720}
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                    className="pointer-events-none absolute inset-0 z-0 block h-full w-full object-cover object-center"
+                  />
+
+                  {!failedVideos[card.id] && (
+                    <video
+                      ref={(el) => {
+                        videoRefs.current[realIdx] = el;
+                        if (el) {
+                          enforceMutedInline(el);
+                        }
+                      }}
+                      src={card.video}
+                      aria-label={pickText(card.mediaAlt, lang)}
+                      width={1280}
+                      height={720}
+                      muted
+                      playsInline
+                      preload="auto"
+                      disablePictureInPicture
+                      disableRemotePlayback
+                      tabIndex={-1}
+                      draggable={false}
+                      onCanPlay={(event) => {
+                        const el = event.currentTarget;
+                        if (
+                          realIdx === activeIndexRef.current &&
+                          shouldPlayVideoRef.current &&
+                          el.paused &&
+                          !el.ended
+                        ) {
+                          playVideoSafely(realIdx, el, false);
+                        }
+                      }}
+                      onPlaying={(event) => {
+                        if (realIdx === activeIndexRef.current) {
+                          revealVideoWhenPainted(realIdx, event.currentTarget);
+                        }
+                      }}
+                      onSeeked={(event) => {
+                        const el = event.currentTarget;
+                        if (
+                          realIdx === activeIndexRef.current &&
+                          !el.paused &&
+                          el.readyState >= 2
+                        ) {
+                          revealVideoWhenPainted(realIdx, el);
+                        }
+                      }}
+                      onError={() => {
+                        setVideoVisible(realIdx, false);
+                        setFailedVideos((prev) =>
+                          prev[card.id] ? prev : { ...prev, [card.id]: true }
+                        );
+                      }}
+                      className={`highlights-video-layer pointer-events-none absolute inset-0 z-[1] block h-full w-full object-cover object-center ${
+                        visibleVideos[realIdx] ? "opacity-100" : "opacity-0"
+                      }`}
+                    />
+                  )}
+                </div>
+
+                {/* Silky multi-stop gallery top veil (>= 5.20:1 WCAG AA even over pure black frames) */}
+                <div className="relative z-20 flex justify-center bg-[linear-gradient(180deg,rgba(255,255,255,0.84)_0%,rgba(255,255,255,0.68)_42%,rgba(255,255,255,0.56)_66%,rgba(255,255,255,0.16)_86%,rgba(255,255,255,0)_100%)] px-6 pb-16 pt-8 text-center sm:px-10 sm:pb-20 sm:pt-10 lg:px-14 lg:pb-24 lg:pt-12">
+                  <h3 className="type-feature-heading max-w-[18ch] text-balance text-ink sm:max-w-[22ch] lg:max-w-[24ch]">
+                    <span className="sr-only">{titleText}</span>
+                    <span aria-hidden="true">
+                      {titleWords.map((word, wordIdx) => (
+                        <Fragment key={`${card.id}-w-${wordIdx}`}>
+                          <span className="highlight-word-mask">
+                            <span
+                              className="highlight-word"
+                              style={
+                                {
+                                  "--word-index": wordIdx,
+                                } as CSSProperties
+                              }
+                            >
+                              {word}
+                            </span>
+                          </span>
+                          {wordIdx < titleWords.length - 1 ? " " : null}
+                        </Fragment>
+                      ))}
+                    </span>
+                  </h3>
+                </div>
+
+                {/* Crisp optical inner specular rim */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-30 rounded-[28px] ring-1 ring-inset ring-white/45"
+                />
+
+                <span className="sr-only">
+                  {" "}
+                  ({pickText(card.linkLabel, lang)})
+                </span>
+              </>
+            );
+
             return (
               <div
                 key={card.id}
@@ -1133,128 +1256,29 @@ export function HighlightsCarousel() {
                 onTransitionEnd={(e) => handleActiveCardTransitionEnd(e, realIdx)}
                 className="highlights-slide rounded-[28px] bg-studio-mist ring-1 ring-black/[0.08]"
               >
-                <Link
-                  href={card.href}
-                  tabIndex={isActive ? 0 : -1}
-                  draggable={false}
-                  onDragStart={(e) => e.preventDefault()}
-                  className={`highlights-card-link relative block h-full w-full overflow-hidden rounded-[28px] ${
-                    isDragging ? "cursor-grabbing" : "cursor-pointer"
-                  }`}
-                >
-                  {/* Persistent Frame 0 poster behind real <video> eliminates seek/decode flash */}
-                  <div className="highlights-media-frame absolute inset-0 h-full w-full overflow-hidden rounded-[28px] bg-studio-mist">
-                    <img
-                      src={card.poster}
-                      alt={
-                        failedVideos[card.id]
-                          ? pickText(card.mediaAlt, lang)
-                          : ""
-                      }
-                      aria-hidden={!failedVideos[card.id]}
-                      width={1280}
-                      height={720}
-                      loading="eager"
-                      decoding="async"
-                      draggable={false}
-                      className="pointer-events-none absolute inset-0 z-0 block h-full w-full object-cover object-center"
-                    />
-
-                    {!failedVideos[card.id] && (
-                      <video
-                        ref={(el) => {
-                          videoRefs.current[realIdx] = el;
-                          if (el) {
-                            enforceMutedInline(el);
-                          }
-                        }}
-                        src={card.video}
-                        aria-label={pickText(card.mediaAlt, lang)}
-                        width={1280}
-                        height={720}
-                        muted
-                        playsInline
-                        preload="auto"
-                        disablePictureInPicture
-                        disableRemotePlayback
-                        tabIndex={-1}
-                        draggable={false}
-                        onCanPlay={(event) => {
-                          const el = event.currentTarget;
-                          if (
-                            realIdx === activeIndexRef.current &&
-                            shouldPlayVideoRef.current &&
-                            el.paused &&
-                            !el.ended
-                          ) {
-                            playVideoSafely(realIdx, el, false);
-                          }
-                        }}
-                        onPlaying={(event) => {
-                          if (realIdx === activeIndexRef.current) {
-                            revealVideoWhenPainted(realIdx, event.currentTarget);
-                          }
-                        }}
-                        onSeeked={(event) => {
-                          const el = event.currentTarget;
-                          if (
-                            realIdx === activeIndexRef.current &&
-                            !el.paused &&
-                            el.readyState >= 2
-                          ) {
-                            revealVideoWhenPainted(realIdx, el);
-                          }
-                        }}
-                        onError={() => {
-                          setVideoVisible(realIdx, false);
-                          setFailedVideos((prev) =>
-                            prev[card.id] ? prev : { ...prev, [card.id]: true }
-                          );
-                        }}
-                        className={`highlights-video-layer pointer-events-none absolute inset-0 z-[1] block h-full w-full object-cover object-center ${
-                          visibleVideos[realIdx] ? "opacity-100" : "opacity-0"
-                        }`}
-                      />
-                    )}
-                  </div>
-
-                  {/* Silky multi-stop gallery top veil (>= 5.20:1 WCAG AA even over pure black frames) */}
-                  <div className="relative z-20 flex justify-center bg-[linear-gradient(180deg,rgba(255,255,255,0.84)_0%,rgba(255,255,255,0.68)_42%,rgba(255,255,255,0.56)_66%,rgba(255,255,255,0.16)_86%,rgba(255,255,255,0)_100%)] px-6 pb-16 pt-8 text-center sm:px-10 sm:pb-20 sm:pt-10 lg:px-14 lg:pb-24 lg:pt-12">
-                    <h3 className="type-feature-heading max-w-[18ch] text-balance text-ink sm:max-w-[22ch] lg:max-w-[24ch]">
-                      <span className="sr-only">{titleText}</span>
-                      <span aria-hidden="true">
-                        {titleWords.map((word, wordIdx) => (
-                          <Fragment key={`${card.id}-w-${wordIdx}`}>
-                            <span className="highlight-word-mask">
-                              <span
-                                className="highlight-word"
-                                style={
-                                  {
-                                    "--word-index": wordIdx,
-                                  } as CSSProperties
-                                }
-                              >
-                                {word}
-                              </span>
-                            </span>
-                            {wordIdx < titleWords.length - 1 ? " " : null}
-                          </Fragment>
-                        ))}
-                      </span>
-                    </h3>
-                  </div>
-
-                  {/* Crisp optical inner specular rim */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 z-30 rounded-[28px] ring-1 ring-inset ring-white/45"
-                  />
-
-                  <span className="sr-only">
-                    {" "}
-                    ({pickText(card.linkLabel, lang)})
-                  </span>
-                </Link>
+                {isExternal ? (
+                  <a
+                    href={card.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    tabIndex={isActive ? 0 : -1}
+                    draggable={false}
+                    onDragStart={(e) => e.preventDefault()}
+                    className={cardLinkClassName}
+                  >
+                    {cardInnerContent}
+                  </a>
+                ) : (
+                  <Link
+                    href={card.href}
+                    tabIndex={isActive ? 0 : -1}
+                    draggable={false}
+                    onDragStart={(e) => e.preventDefault()}
+                    className={cardLinkClassName}
+                  >
+                    {cardInnerContent}
+                  </Link>
+                )}
               </div>
             );
           })}

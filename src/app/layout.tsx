@@ -15,11 +15,11 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "Bylianiesa | Cute Charms, Custom Keychains & DIY Supplies",
+    default: "Bylianiesa | Beli Charm Comel, Keychain & Bahan DIY di TikTok Live",
     template: "%s | Bylianiesa",
   },
   description:
-    "Cute resin charms, custom name keychains, pastel beads, and DIY hardware curated for handmade crafters.",
+    "Pilih charm resin comel, keychain custom nama, manik pastel, dan perkakasan DIY secara langsung dan beli terus di TikTok Live Bylianiesa.",
 };
 
 export const viewport: Viewport = {
@@ -33,7 +33,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={plusJakartaSans.variable}>
+    <html lang="ms" className={plusJakartaSans.variable}>
       <body className="min-h-screen bg-gallery-white text-ink antialiased">
         <LanguageProvider>
           <SmoothScrollProvider>

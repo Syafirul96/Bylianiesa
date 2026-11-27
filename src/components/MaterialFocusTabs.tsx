@@ -106,12 +106,20 @@ export function MaterialFocusTabs() {
               ))}
             </ul>
 
-            <div className="mt-7">
-              <Link
+            <div className="mt-7 flex flex-wrap items-center gap-4">
+              <a
                 href={activeTab.href}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
               >
                 {pickText(activeTab.cta, lang)}
+              </a>
+              <Link
+                href={activeTab.secondaryHref}
+                className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+              >
+                {pickText(activeTab.secondaryCta, lang)}
               </Link>
             </div>
           </div>

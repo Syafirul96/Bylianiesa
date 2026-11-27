@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ContactClient } from "@/components/ContactClient";
 
 export const metadata: Metadata = {
-  title: "Contact & Custom Orders",
+  title: "TikTok Live & Pertanyaan Pelanggan",
   description:
-    "Contact Bylianiesa for custom name keychains, bulk resin charm packs, and DIY beading supplies.",
+    "Beli terus dalam TikTok Live Bylianiesa atau hubungi kami melalui WhatsApp dan borang pertanyaan untuk soalan stok, bahan, dan sesi Live.",
 };
 
 export default function ContactPage() {

@@ -120,22 +120,22 @@ export function ContactClient() {
     const lines =
       lang === "ms"
         ? [
-            "Pertanyaan Bylianiesa",
+            "Pertanyaan Pelanggan Bylianiesa",
             `Nama: ${name.trim()}`,
             `Hubungi: ${contact.trim()}`,
-            `Jenis: ${topicLabel}`,
+            `Topik: ${topicLabel}`,
             product.trim() ? `Produk: ${product.trim()}` : null,
             quantity.trim() ? `Kuantiti: ${quantity.trim()}` : null,
-            `Butiran: ${message.trim()}`,
+            `Soalan: ${message.trim()}`,
           ].filter(Boolean)
         : [
-            "Bylianiesa Inquiry",
+            "Bylianiesa Customer Inquiry",
             `Name: ${name.trim()}`,
             `Contact: ${contact.trim()}`,
             `Topic: ${topicLabel}`,
             product.trim() ? `Product: ${product.trim()}` : null,
             quantity.trim() ? `Quantity: ${quantity.trim()}` : null,
-            `Details: ${message.trim()}`,
+            `Question: ${message.trim()}`,
           ].filter(Boolean);
 
     if (submitTimerRef.current !== null) {
@@ -237,7 +237,11 @@ export function ContactClient() {
                         href={channel.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] items-center rounded-full border border-steel px-4 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                        className={
+                          channel.primary
+                            ? "inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                            : "inline-flex min-h-[44px] items-center rounded-full border border-steel px-4 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                        }
                       >
                         {pickText(channel.actionLabel, lang)}
                       </a>
@@ -253,8 +257,8 @@ export function ContactClient() {
                 className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
                 {lang === "ms"
-                  ? "Kembali ke katalog produk"
-                  : "Back to product catalog"}
+                  ? "Lihat galeri koleksi produk"
+                  : "Browse product gallery"}
               </Link>
             </div>
           </aside>
