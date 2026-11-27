@@ -1234,38 +1234,16 @@ export function HighlightsCarousel() {
                     </h3>
                   </div>
 
-                  {/* Subtle bottom atmospheric depth behind floating gallery destination pill */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-[linear-gradient(0deg,rgba(29,29,31,0.18)_0%,rgba(29,29,31,0)_100%)]"
-                  />
-
-                  {/* Centered floating gallery destination pill */}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center px-4 sm:bottom-6 lg:bottom-7">
-                    <span className="highlights-card-pill inline-flex items-center gap-1.5 rounded-full bg-gallery-white/92 px-4 py-2 text-[13px] font-medium tracking-[-0.014em] text-ink ring-1 ring-black/[0.09] backdrop-blur-sm sm:px-5 sm:py-2.5 sm:text-[14px]">
-                      <span>{pickText(card.linkLabel, lang)}</span>
-                      <svg
-                        width="12"
-                        height="12"
-                        viewBox="0 0 12 12"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                        className="highlights-card-chevron"
-                      >
-                        <path d="M4.5 2.5L8 6L4.5 9.5" />
-                      </svg>
-                    </span>
-                  </div>
-
                   {/* Crisp optical inner specular rim */}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 z-30 rounded-[28px] ring-1 ring-inset ring-white/45"
                   />
+
+                  <span className="sr-only">
+                    {" "}
+                    ({pickText(card.linkLabel, lang)})
+                  </span>
                 </Link>
               </div>
             );

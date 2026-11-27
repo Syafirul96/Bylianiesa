@@ -9,6 +9,7 @@
 
 ## Recent Records
 
+- `2026-11-27` | [Remove Highlights bottom pill and rebuild editorial story section for TikTok Studio and TikTok Live](storefront/2026-11-27-remove-highlights-pill-and-add-tiktok-live-section.md)
 - `2026-11-27` | [Wire TikTok Studio link, update Postage and Official WhatsApp Shop labels, and rename Highlights slot pills](storefront/2026-11-27-update-tiktok-postage-whatsapp-and-slot-labels.md)
 - `2026-11-27` | [Eliminate Slot 3 to Slot 1 video flicker with zero-teleport circular stage and hide visible phone number](storefront/2026-11-27-fix-slot3-to-slot1-flicker-and-hide-phone-number.md)
 - `2026-11-27` | [Fix Highlights slide-switch video glitches and elevate card height with premium gallery finish](storefront/2026-11-27-fix-highlights-video-glitch-and-premium-frame.md)

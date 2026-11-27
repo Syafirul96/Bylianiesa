@@ -5,7 +5,7 @@ import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, pickText } from "@/data/content";
+import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
 import { HeroVideoSequence } from "./HeroVideoSequence";
 import { HighlightsCarousel } from "./HighlightsCarousel";
 import { MaterialFocusTabs } from "./MaterialFocusTabs";
@@ -54,7 +54,7 @@ export function HomeClient() {
       {/* 2. Highlights Stage (#f5f5f7) */}
       <HighlightsCarousel />
 
-      {/* 3. Asymmetric Editorial Feature Block (#ffffff) */}
+      {/* 3. TikTok Studio & Live Editorial Showcase (#ffffff) */}
       <section
         ref={storySectionRef}
         aria-labelledby="story-heading"
@@ -78,20 +78,28 @@ export function HomeClient() {
                 </p>
               ))}
             </div>
-            <div className="mt-7">
-              <Link
-                href="/contact"
-                className="inline-flex min-h-[44px] items-center text-[17px] font-medium tracking-[-0.02em] text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+            <div className="mt-7 flex flex-wrap items-center gap-4">
+              <a
+                href={TIKTOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
               >
                 {pickText(SITE_COPY.story.cta, lang)}
+              </a>
+              <Link
+                href="/products"
+                className="inline-flex min-h-[44px] items-center text-[15px] font-medium tracking-[-0.015em] text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+              >
+                {pickText(SITE_COPY.story.secondaryCta, lang)}
               </Link>
             </div>
           </div>
 
           <div ref={storyMediaRef} className="lg:col-span-7">
-            <div className="overflow-hidden rounded-[28px] bg-studio-mist">
+            <div className="overflow-hidden rounded-[28px] bg-studio-mist ring-1 ring-black/[0.06]">
               <img
-                src="/images/products/craft-atelier.jpg"
+                src="/images/products/tiktok-live-studio.jpg"
                 alt={pickText(SITE_COPY.story.imageAlt, lang)}
                 width={1376}
                 height={768}

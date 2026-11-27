@@ -159,28 +159,32 @@ export const SITE_COPY = {
     ],
   },
   story: {
-    kicker: { ms: "Untuk Meja Kerja Crafter", en: "Built for the Craft Bench" },
+    kicker: { ms: "TikTok Studio & Live", en: "TikTok Studio & Live" },
     heading: {
-      ms: "Bahan yang kemas menjadikan hasil handmade lebih tahan lama.",
-      en: "Clean components make handmade work last longer.",
+      ms: "Sertai TikTok Live kami untuk harga lebih murah.",
+      en: "Join our TikTok Live for lower studio prices.",
     },
     paragraphs: {
       ms: [
-        "Bylianiesa bermula daripada minat menghimpun charm comel, manik huruf, dan cangkuk logam yang susah dicari dalam warna sepadan.",
-        "Sama ada anda menyiapkan satu hadiah keychain nama atau membungkus puluhan tempahan pelanggan hujung minggu, kami sediakan pek borong, unit tunggal, dan pilihan gabungan pos dari Malaysia supaya kos bahan kekal terkawal.",
+        "Lawati halaman TikTok Studio Bylianiesa untuk melihat stok baharu charm resin, lobster clasp pastel, manik huruf, dan barang DIY secara dekat.",
+        "Setiap kali sesi TikTok Live berlangsung, anda boleh pilih terus corak kegemaran, semak padanan warna di depan kamera, dan membeli bahan kraf dengan harga lebih jimat terus dari siaran langsung kami.",
       ],
       en: [
-        "Bylianiesa grew out of sourcing cute charms, letter beads, and color-matched metal clasps that are hard to find in consistent pastel tones.",
-        "Whether you are making one custom name gift or fulfilling dozens of weekend orders, we stock single findings, bulk charm bundles, and combined postage options so material costs stay predictable.",
+        "Visit the Bylianiesa TikTok Studio page to browse new pastel resin charms, matte lobster clasps, letter beads, and DIY craft supplies up close.",
+        "When our TikTok Live is on, you can pick your favorite designs live on camera, check color pairings in real time, and buy craft supplies at lower live prices.",
       ],
     },
     imageAlt: {
-      ms: "Meja studio kraf Bylianiesa dengan keychain, charm pastel, dan rantai logam",
-      en: "Bylianiesa white studio desk showing finished keychains, pastel charms, and fine chains",
+      ms: "Susunan meja studio kraf Bylianiesa dengan telefon di atas tripod untuk siaran TikTok Live bersama charm resin pastel, lobster clasp, dan manik DIY",
+      en: "Minimalist white Bylianiesa craft studio desk set up with a mounted smartphone for TikTok Live beside pastel resin charms, lobster clasps, and DIY beads",
     },
     cta: {
-      ms: "Bincang keperluan bahan anda",
-      en: "Discuss your material list",
+      ms: "Lawat TikTok Studio",
+      en: "Visit TikTok Studio",
+    },
+    secondaryCta: {
+      ms: "Lihat katalog produk",
+      en: "Browse product catalog",
     },
   },
   materials: {
