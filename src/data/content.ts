@@ -103,8 +103,8 @@ export const SITE_COPY = {
         id: "hl-charms",
         href: "/products?category=charms",
         linkLabel: {
-          ms: "Lihat Charms & Borong",
-          en: "View Charms & Bulk",
+          ms: "Charms & Borong",
+          en: "Charms & Bulk",
         },
         title: {
           ms: "Charms resin comel dalam pek runcit dan borong.",
@@ -112,7 +112,7 @@ export const SITE_COPY = {
         },
         video: "/video/highlight-charms.mp4",
         poster: "/images/highlights/highlight-charms-poster.jpg",
-        durationMs: 4000,
+        durationMs: 4500,
         mediaAlt: {
           ms: "Video charms resin comel warna pastel termasuk arnab, strawberi, makaron, beruang, dan manik huruf",
           en: "Video showcasing assorted pastel resin charms including bunny, strawberry, macarons, bear, and letter beads",
@@ -122,8 +122,8 @@ export const SITE_COPY = {
         id: "hl-clasps",
         href: "/products?category=diy-hardware",
         linkLabel: {
-          ms: "Lihat Manik & DIY",
-          en: "View Beads & DIY",
+          ms: "Manik & DIY",
+          en: "Beads & DIY",
         },
         title: {
           ms: "Lobster clasp logam dalam palet warna pastel.",
@@ -131,7 +131,7 @@ export const SITE_COPY = {
         },
         video: "/video/highlight-clasps.mp4",
         poster: "/images/highlights/highlight-clasps-poster.jpg",
-        durationMs: 8200,
+        durationMs: 8400,
         mediaAlt: {
           ms: "Video cangkuk lobster clasp logam pelbagai warna pastel tersusun rapi",
           en: "Video showcasing rows of matte pastel coated metal lobster clasp hooks",
@@ -150,7 +150,7 @@ export const SITE_COPY = {
         },
         video: "/video/highlight-custom.mp4",
         poster: "/images/highlights/highlight-custom-poster.jpg",
-        durationMs: 8200,
+        durationMs: 8400,
         mediaAlt: {
           ms: "Video keychain charm beruang resin pastel merah jambu dan biru pada cangkuk perak",
           en: "Video showcasing a pastel pink-and-blue resin bear charm keychain hanging from a silver clasp",
