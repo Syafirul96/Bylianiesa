@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -30,6 +31,7 @@ const useIsomorphicLayoutEffect =
 
 type PauseMode = "playing" | "idle-wait" | "manual";
 type PillFillMode = "animating" | "paused" | "resting";
+type EntryPhase = "ready" | "pending" | "entered";
 
 interface DragState {
   pointerId: number;
@@ -68,6 +70,7 @@ export function HighlightsCarousel() {
   const [pauseMode, setPauseMode] = useState<PauseMode>("playing");
   const [isKeyboardFocused, setIsKeyboardFocused] = useState(false);
   const [isInView, setIsInView] = useState(true);
+  const [entryPhase, setEntryPhase] = useState<EntryPhase>("ready");
   const [isTabHidden, setIsTabHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -278,19 +281,48 @@ export function HighlightsCarousel() {
     return () => mq.removeEventListener("change", onChange);
   }, [clearIdleTimer]);
 
-  // Pause animated fill while offscreen; resume immediately when visible
+  // Pause animated fill while offscreen and trigger kinetic text reveal when sliding into the section
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
 
+    if (!reducedMotionRef.current) {
+      const initialRect = el.getBoundingClientRect();
+      if (initialRect.top > window.innerHeight * 0.9) {
+        setEntryPhase("pending");
+      } else {
+        setEntryPhase("entered");
+      }
+    } else {
+      setEntryPhase("entered");
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (entry) {
-          setIsInView(entry.isIntersecting);
+        if (!entry) return;
+        setIsInView(entry.isIntersecting);
+
+        if (reducedMotionRef.current) {
+          setEntryPhase("entered");
+          return;
+        }
+
+        if (
+          entry.isIntersecting &&
+          (entry.intersectionRatio >= 0.14 ||
+            entry.boundingClientRect.top < window.innerHeight * 0.88)
+        ) {
+          setEntryPhase("entered");
+        } else if (
+          !entry.isIntersecting &&
+          entry.boundingClientRect.top > window.innerHeight
+        ) {
+          // Reset only when scrolled completely back above the section so re-entering replays cleanly
+          setEntryPhase("pending");
         }
       },
-      { threshold: 0.05 }
+      { threshold: [0, 0.14, 0.25] }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -627,11 +659,12 @@ export function HighlightsCarousel() {
       ref={sectionRef}
       aria-labelledby="highlights-heading"
       aria-roledescription="carousel"
+      data-entered={reducedMotion ? "entered" : entryPhase}
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
-      className="overflow-x-clip bg-studio-mist py-16 sm:py-20 lg:py-[90px]"
+      className="highlights-section overflow-x-clip bg-studio-mist py-16 sm:py-20 lg:py-[90px]"
     >
-      <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
+      <div className="highlights-header mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <h2 id="highlights-heading" className="type-section-heading text-ink">
             {pickText(SITE_COPY.highlights.heading, lang)}
@@ -676,6 +709,8 @@ export function HighlightsCarousel() {
                 : trackPos > trackIndex
                   ? "next"
                   : "active";
+            const titleText = pickText(slide.card.title, lang);
+            const titleWords = titleText.split(/\s+/).filter(Boolean);
 
             return (
               <div
@@ -696,33 +731,33 @@ export function HighlightsCarousel() {
                 data-position={position}
                 className="highlights-slide overflow-hidden rounded-[28px] bg-gallery-white"
               >
-                <div className="grid h-full grid-cols-1 lg:grid-cols-12">
-                  <div className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-5 lg:p-12">
-                    <div>
-                      <p className="text-[12px] font-semibold tracking-[-0.01em] text-launch-orange">
-                        {pickText(slide.card.kicker, lang)}
-                      </p>
-                      <h3 className="type-feature-heading mt-3 text-ink">
-                        {pickText(slide.card.title, lang)}
-                      </h3>
-                      <p className="type-feature-copy mt-4 text-slate">
-                        {pickText(slide.card.description, lang)}
-                      </p>
-                    </div>
-
-                    <div className="mt-8">
-                      <Link
-                        href={slide.card.href}
-                        draggable={false}
-                        tabIndex={isRealActive ? 0 : -1}
-                        className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
-                      >
-                        {pickText(slide.card.cta, lang)}
-                      </Link>
-                    </div>
+                <div className="grid h-full grid-cols-1 lg:grid-cols-12 lg:items-center">
+                  <div className="px-6 pb-5 pt-7 sm:px-9 sm:pb-6 sm:pt-9 lg:col-span-5 lg:p-12">
+                    <h3 className="type-feature-heading text-ink">
+                      <span className="sr-only">{titleText}</span>
+                      <span aria-hidden="true" className="highlight-words">
+                        {titleWords.map((word, wordIdx) => (
+                          <Fragment key={`${slide.key}-w-${wordIdx}`}>
+                            <span className="highlight-word-mask">
+                              <span
+                                className="highlight-word"
+                                style={
+                                  {
+                                    "--word-index": wordIdx,
+                                  } as CSSProperties
+                                }
+                              >
+                                {word}
+                              </span>
+                            </span>
+                            {wordIdx < titleWords.length - 1 ? " " : null}
+                          </Fragment>
+                        ))}
+                      </span>
+                    </h3>
                   </div>
 
-                  <div className="bg-gallery-white p-4 pt-0 sm:p-6 sm:pt-0 lg:col-span-7 lg:p-8">
+                  <div className="bg-gallery-white px-4 pb-4 pt-0 sm:px-6 sm:pb-6 sm:pt-0 lg:col-span-7 lg:p-6">
                     <div className="overflow-hidden rounded-[20px] bg-studio-mist">
                       <img
                         src={slide.card.image}

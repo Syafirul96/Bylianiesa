@@ -98,60 +98,39 @@ export const SITE_COPY = {
     cards: [
       {
         id: "hl-charms",
-        kicker: { ms: "Bermula RM15.00 / 50pcs", en: "From RM15.00 / 50pcs" },
         title: {
           ms: "Charms resin comel dalam pek runcit dan borong.",
           en: "Cute resin charms in starter and bulk packs.",
-        },
-        description: {
-          ms: "Stok campuran watak pastel, reben, dan pencuci mulut untuk projek decoden serta keychain.",
-          en: "Pastel characters, mini bows, and dessert charms ready for decoden and keychain work.",
         },
         image: "/images/products/charms-pack.jpg",
         imageAlt: {
           ms: "Charms resin comel warna pastel di atas latar putih",
           en: "Assorted pastel cute resin charms arranged on white gallery surface",
         },
-        href: "/products?category=charms",
-        cta: { ms: "Lihat koleksi charms", en: "See charm packs" },
       },
       {
         id: "hl-clasps",
-        kicker: { ms: "RM1.69 seunit", en: "RM1.69 per piece" },
         title: {
           ms: "Lobster clasp logam dalam palet warna pastel.",
           en: "Metal lobster clasps in color-matched pastels.",
-        },
-        description: {
-          ms: "Cangkuk putar yang kemas tanpa mudah tercabut, sesuai dipadankan dengan manik atau tali beg.",
-          en: "Clean swivel triggers that keep beaded straps untangled and secure on daily bags.",
         },
         image: "/images/products/lobster-clasps.jpg",
         imageAlt: {
           ms: "Cangkuk lobster clasp logam pelbagai warna pastel tersusun rapi",
           en: "Rows of matte pastel coated metal lobster clasp hooks",
         },
-        href: "/products?category=diy-hardware",
-        cta: { ms: "Lihat bahan DIY", en: "See DIY hardware" },
       },
       {
         id: "hl-custom",
-        kicker: { ms: "Buatan Tangan Mengikut Nama", en: "Handmade to Order" },
         title: {
           ms: "Keychain nama custom: manik, tag kulit, dan akrilik.",
           en: "Custom name keychains in beads, leather, and acrylic.",
-        },
-        description: {
-          ms: "Susun ejaan nama sendiri dengan pilihan charm dan warna tema untuk hadiah atau cenderahati.",
-          en: "Spell any name with chosen charms and color palettes for gifts or small event orders.",
         },
         image: "/images/products/custom-keychain.jpg",
         imageAlt: {
           ms: "Keychain manik nama custom dan tag kulit merah jambu",
           en: "Custom beaded name keychain beside a blush pink leather tag",
         },
-        href: "/products?category=custom",
-        cta: { ms: "Rancang tempahan custom", en: "Plan a custom order" },
       },
     ],
   },

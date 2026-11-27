@@ -91,7 +91,9 @@ export function HeroVideoSequence() {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
-  // Helper to paint an ImageBitmap with exact centered object-contain geometry
+  // Paint an ImageBitmap as a full-stage background with frame-exact vertical edge feathering.
+  // Portrait viewports open tighter on the assembled keychain and smoothly pull back as parts separate
+  // so all five pieces remain visible while foreground copy sits cleanly in front.
   const paintCanvasFrame = (frameIndex: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -127,12 +129,71 @@ export function HeroVideoSequence() {
 
     ctx.clearRect(0, 0, cw, ch);
 
-    const scale = Math.min(cw / bitmap.width, ch / bitmap.height);
-    const drawW = bitmap.width * scale;
-    const drawH = bitmap.height * scale;
-    const drawX = (cw - drawW) * 0.5;
-    const drawY = (ch - drawH) * 0.5;
+    const progress = frames.length > 1 ? clampedIdx / (frames.length - 1) : 0;
+    const containScale = Math.min(cw / bitmap.width, ch / bitmap.height);
+    const coverScale = Math.max(cw / bitmap.width, ch / bitmap.height);
+    const isPortrait = cw < ch;
+
+    let scale: number;
+    let drawW: number;
+    let drawH: number;
+    let drawX: number;
+    let drawY: number;
+
+    if (!isPortrait) {
+      scale = Math.min(coverScale, containScale * 1.22);
+      drawW = bitmap.width * scale;
+      drawH = bitmap.height * scale;
+      drawX = (cw - drawW) * 0.5;
+      drawY = (ch - drawH) * 0.5;
+    } else {
+      const revealT = 1 - Math.pow(1 - progress, 2.2);
+      const portraitZoom = 1.78 + (1.2 - 1.78) * revealT;
+      const maxHeightScale = (ch * 0.62) / bitmap.height;
+      scale = Math.min(
+        coverScale,
+        Math.max(
+          containScale * 1.18,
+          Math.min(containScale * portraitZoom, maxHeightScale)
+        )
+      );
+      drawW = bitmap.width * scale;
+      drawH = bitmap.height * scale;
+      drawX = (cw - drawW) * 0.5;
+      const targetBottom = ch * (0.925 - 0.015 * revealT);
+      const rawDrawY = targetBottom - drawH;
+      drawY =
+        drawH > ch * 0.62
+          ? (ch - drawH) * 0.54
+          : Math.max(ch * 0.24, Math.min(rawDrawY, ch - drawH));
+    }
+
+    ctx.globalCompositeOperation = "source-over";
     ctx.drawImage(bitmap, drawX, drawY, drawW, drawH);
+
+    // Softly feather top and bottom edges of the drawn frame into the studio atmosphere.
+    // Fill the full canvas so subpixel fractional drawY values on high-DPR screens never leave a 1px seam.
+    const featherGrad = ctx.createLinearGradient(0, drawY, 0, drawY + drawH);
+    featherGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+    featherGrad.addColorStop(0.1, "rgba(0, 0, 0, 1)");
+    featherGrad.addColorStop(0.89, "rgba(0, 0, 0, 1)");
+    featherGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.fillStyle = featherGrad;
+    ctx.fillRect(0, 0, cw, ch);
+
+    if (drawW < cw - 2) {
+      const horizGrad = ctx.createLinearGradient(drawX, 0, drawX + drawW, 0);
+      horizGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+      horizGrad.addColorStop(0.08, "rgba(0, 0, 0, 1)");
+      horizGrad.addColorStop(0.92, "rgba(0, 0, 0, 1)");
+      horizGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = horizGrad;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+
+    ctx.globalCompositeOperation = "source-over";
+
     lastDrawnFrameRef.current = clampedIdx;
     forceRedrawRef.current = false;
   };
@@ -681,8 +742,62 @@ export function HeroVideoSequence() {
           />
         </div>
 
-        {/* Top Editorial Copy & CTAs */}
-        <div className="relative z-10 w-full pb-2.5 pt-4 sm:pb-4 sm:pt-7 lg:bg-[linear-gradient(180deg,rgba(18,18,21,0.72)_0%,rgba(18,18,21,0.52)_72%,rgba(18,18,21,0)_100%)] lg:pb-12 lg:pt-10">
+        {/* Full-stage MP4 background layer behind foreground copy across all viewports */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1] h-full w-full overflow-hidden"
+        >
+          {renderMode === "error" ? (
+            <img
+              src="/images/products/craft-atelier.jpg"
+              alt=""
+              width={1376}
+              height={768}
+              fetchPriority="high"
+              className="hero-media-feather h-full w-full object-contain object-[50%_76%] opacity-75 lg:object-cover lg:object-center"
+            />
+          ) : renderMode === "video" ? (
+            <video
+              ref={videoRef}
+              src={HERO_VIDEO_URL}
+              width={1280}
+              height={720}
+              muted
+              playsInline
+              preload="auto"
+              disablePictureInPicture
+              disableRemotePlayback
+              tabIndex={-1}
+              className="hero-media-feather h-full w-full object-contain object-[50%_76%] lg:object-cover lg:object-center"
+            />
+          ) : (
+            <canvas
+              ref={canvasRef}
+              width={1280}
+              height={720}
+              className={`block h-full w-full transition-opacity duration-300 ${
+                videoReady ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          )}
+        </div>
+
+        {/* Subtle peripheral color veil so wide viewports keep soft edge warmth without tinting center product */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[5] hidden lg:block"
+          style={{
+            backgroundImage: [
+              "radial-gradient(48% 36% at 10% 10%, rgba(236, 140, 172, 0.14) 0%, rgba(236, 140, 172, 0) 70%)",
+              "radial-gradient(48% 36% at 90% 12%, rgba(234, 178, 104, 0.13) 0%, rgba(234, 178, 104, 0) 70%)",
+              "radial-gradient(46% 34% at 16% 92%, rgba(88, 170, 232, 0.13) 0%, rgba(88, 170, 232, 0) 70%)",
+              "radial-gradient(46% 34% at 86% 90%, rgba(112, 206, 180, 0.11) 0%, rgba(112, 206, 180, 0) 70%)",
+            ].join(", "),
+          }}
+        />
+
+        {/* Top Editorial Copy & CTAs in front of the background video */}
+        <div className="relative z-10 w-full bg-[linear-gradient(180deg,rgba(18,18,21,0.84)_0%,rgba(18,18,21,0.56)_74%,rgba(18,18,21,0)_100%)] pb-8 pt-4 sm:pb-10 sm:pt-7 lg:pb-12 lg:pt-10">
           <div className="mx-auto max-w-[980px] px-4 text-center sm:px-6">
             <p className="type-kicker text-gallery-white">
               {pickText(SITE_COPY.hero.kicker, lang)}
@@ -714,68 +829,14 @@ export function HeroVideoSequence() {
           </div>
         </div>
 
-        {/* Full Uncropped 16:9 Stage: WebCodecs canvas frame scrubber with safe video/image fallback */}
+        {/* Open central showcase window separating top copy from foreground bottom caption */}
         <div
           aria-hidden="true"
-          className="hero-media-feather pointer-events-none relative z-[1] my-auto aspect-video w-full overflow-hidden lg:absolute lg:inset-0 lg:my-0 lg:aspect-auto lg:h-full lg:w-full"
-        >
-          {renderMode === "error" ? (
-            <img
-              src="/images/products/craft-atelier.jpg"
-              alt=""
-              width={1376}
-              height={768}
-              fetchPriority="high"
-              className="h-full w-full object-contain object-center opacity-75"
-            />
-          ) : renderMode === "video" ? (
-            <video
-              ref={videoRef}
-              src={HERO_VIDEO_URL}
-              width={1280}
-              height={720}
-              muted
-              playsInline
-              preload="auto"
-              disablePictureInPicture
-              disableRemotePlayback
-              tabIndex={-1}
-              className="h-full w-full object-contain object-center"
-            />
-          ) : (
-            <canvas
-              ref={canvasRef}
-              width={1280}
-              height={720}
-              className={`block h-full w-full transition-opacity duration-300 ${
-                videoReady ? "opacity-100" : "opacity-0"
-              }`}
-            />
-          )}
-        </div>
-
-        {/* Subtle desktop peripheral color veil so wide 16:9 viewports keep soft edge warmth without tinting center product */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[5] hidden lg:block"
-          style={{
-            backgroundImage: [
-              "radial-gradient(48% 36% at 10% 10%, rgba(236, 140, 172, 0.14) 0%, rgba(236, 140, 172, 0) 70%)",
-              "radial-gradient(48% 36% at 90% 12%, rgba(234, 178, 104, 0.13) 0%, rgba(234, 178, 104, 0) 70%)",
-              "radial-gradient(46% 34% at 16% 92%, rgba(88, 170, 232, 0.13) 0%, rgba(88, 170, 232, 0) 70%)",
-              "radial-gradient(46% 34% at 86% 90%, rgba(112, 206, 180, 0.11) 0%, rgba(112, 206, 180, 0) 70%)",
-            ].join(", "),
-          }}
+          className="pointer-events-none relative z-10 min-h-[120px] flex-1 sm:min-h-[150px] lg:min-h-[160px]"
         />
 
-        {/* Desktop-only open central window separating top header from bottom caption */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none relative z-10 hidden lg:block lg:min-h-[160px] lg:flex-1"
-        />
-
-        {/* Refined Centered Editorial Stage Signature (no control bar) */}
-        <div className="relative z-10 w-full pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2.5 sm:pb-6 sm:pt-4 lg:bg-[linear-gradient(0deg,rgba(18,18,21,0.78)_0%,rgba(18,18,21,0.58)_68%,rgba(18,18,21,0)_100%)] lg:pb-8 lg:pt-12">
+        {/* Centered Editorial Stage Signature overlaid in front of lower hero video */}
+        <div className="relative z-10 w-full bg-[linear-gradient(0deg,rgba(18,18,21,0.92)_0%,rgba(18,18,21,0.72)_64%,rgba(18,18,21,0)_100%)] pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10 sm:pb-6 sm:pt-12 lg:pb-8 lg:pt-14">
           <div className="mx-auto flex max-w-[640px] flex-col items-center px-5 text-center sm:px-6">
             <div className="inline-flex items-center gap-2.5 text-[12px] font-medium tracking-[0.04em] text-studio-mist">
               <span className="tabular-nums text-control-gray">
@@ -790,7 +851,7 @@ export function HeroVideoSequence() {
 
             <p
               key={currentStage.id}
-              className="mt-1.5 max-w-[32ch] text-[15px] font-medium leading-snug tracking-[-0.015em] text-gallery-white sm:mt-2 sm:max-w-[42ch] sm:text-[18px]"
+              className="hero-stage-caption mt-1.5 max-w-[32ch] text-[15px] font-medium leading-snug tracking-[-0.015em] text-gallery-white sm:mt-2 sm:max-w-[42ch] sm:text-[18px]"
             >
               {pickText(currentStage.title, lang)}
             </p>
