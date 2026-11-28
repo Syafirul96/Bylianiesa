@@ -24,7 +24,10 @@ const SAFE_MEDIA_NAME_RE = /^[a-zA-Z0-9_-]{4,80}\.(jpg|png|webp)$/;
 const MAX_MEDIA_BYTES = 2_500_000;
 const KV_TIMEOUT_MS = 5000;
 
-type KvSourceName = "UPSTASH_REDIS_REST_*" | "KV_REST_API_*";
+type KvSourceName =
+  | "UPSTASH_REDIS_REST_*"
+  | "BYLIANIESA_KV_REST_API_*"
+  | "KV_REST_API_*";
 
 interface KvPair {
   source: KvSourceName;
@@ -40,7 +43,9 @@ type KvConfigResult =
 function formatSafeKvError(err: unknown): string {
   const message =
     err instanceof Error ? err.message : "Sambungan Upstash Redis / KV gagal.";
-  const sourceMatch = message.match(/\[((?:UPSTASH_REDIS_REST_\*|KV_REST_API_\*)(?:,\s*(?:UPSTASH_REDIS_REST_\*|KV_REST_API_\*))*)\]/);
+  const sourceMatch = message.match(
+    /\[((?:UPSTASH_REDIS_REST_\*|BYLIANIESA_KV_REST_API_\*|KV_REST_API_\*)(?:,\s*(?:UPSTASH_REDIS_REST_\*|BYLIANIESA_KV_REST_API_\*|KV_REST_API_\*))*)\]/
+  );
   const sourceSuffix = sourceMatch ? ` [${sourceMatch[1]}]` : "";
 
   if (/timeout|aborted/i.test(message)) {
@@ -136,6 +141,13 @@ function resolveKvConfig(): KvConfigResult {
       "UPSTASH_REDIS_REST_TOKEN"
     ),
     validateKvPair(
+      "BYLIANIESA_KV_REST_API_*",
+      process.env.BYLIANIESA_KV_REST_API_URL,
+      "BYLIANIESA_KV_REST_API_URL",
+      process.env.BYLIANIESA_KV_REST_API_TOKEN,
+      "BYLIANIESA_KV_REST_API_TOKEN"
+    ),
+    validateKvPair(
       "KV_REST_API_*",
       process.env.KV_REST_API_URL,
       "KV_REST_API_URL",
@@ -223,7 +235,7 @@ async function kvCommand(
   if (lastError instanceof Error) {
     const tag = `[${failedSources.join(", ")}]`;
     const withoutSingleTag = lastError.message.replace(
-      /\s*\[(?:UPSTASH_REDIS_REST_\*|KV_REST_API_\*)\]\s*$/,
+      /\s*\[(?:UPSTASH_REDIS_REST_\*|BYLIANIESA_KV_REST_API_\*|KV_REST_API_\*)\]\s*$/,
       ""
     );
     throw new Error(`${withoutSingleTag} ${tag}`);
