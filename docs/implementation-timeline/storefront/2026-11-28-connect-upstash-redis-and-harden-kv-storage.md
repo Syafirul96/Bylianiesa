@@ -29,3 +29,12 @@ Connected live Upstash Redis REST credentials in gitignored local environment co
   - Verified `POST /api/admin/upload` stored image payload under `bylianiesa:cms:media:v1:*` in Upstash Redis and `GET /api/media/[filename]` served exact PNG bytes.
   - Verified `PUT /api/admin/content` persisted CMS payload directly to `bylianiesa:cms:content:v1` with `ms -> en` auto-translation (`translatedCount: 1` and `11` across runs) without writing `data/cms-content.json`, and `/products` SSR reflected the Upstash data.
   - Verified `POST /api/admin/content/reset` deleted `bylianiesa:cms:content:v1`, returning Upstash Redis cleanly to `DBSIZE: 0`.
+
+## Follow-Up Repair (Vercel 401/403 Copy-Paste & Pair-Isolation Hardening)
+
+- Observed `401/403` on production `/admin` despite the live Upstash token passing `PING` (`200 PONG`).
+- Hardened `src/lib/cmsStorage.ts` (`cleanEnvValue`, `cleanKvUrl`, `cleanKvToken`, `validateKvPair`, `resolveKvConfig`, `kvCommand`) to:
+  - Strip wrapping quotes (`"..."` / `'...'`), accidental `KEY=` prefixes, accidental `Bearer ` prefixes, and stray whitespace/newlines when copied from `.env` snippets into Vercel Project Settings.
+  - Keep `UPSTASH_REDIS_REST_*` and `KV_REST_API_*` strictly paired (never mixing URL from one with token from the other), prioritize `UPSTASH_REDIS_REST_*`, and automatically fall back to `KV_REST_API_*` if both distinct pairs exist and the primary fails.
+  - Distinguish read-only tokens (`NOPERM`) from invalid tokens (`WRONGPASS`) and include the non-secret env source tag (`[UPSTASH_REDIS_REST_*]` or `[KV_REST_API_*]`) in `connectionError`.
+- Verified with `verify-kv-sanitization.mjs` (`quoted_url_and_token`, `key_prefix_bearer_and_stale_kv_shadow`, `fallback_from_bad_upstash_to_valid_kv`, `bad_token_reports_exact_source`) plus `verify-upstash.mjs`, `tsc --noEmit`, and `next build --webpack`.

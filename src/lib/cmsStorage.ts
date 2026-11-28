@@ -24,82 +24,211 @@ const SAFE_MEDIA_NAME_RE = /^[a-zA-Z0-9_-]{4,80}\.(jpg|png|webp)$/;
 const MAX_MEDIA_BYTES = 2_500_000;
 const KV_TIMEOUT_MS = 5000;
 
+type KvSourceName = "UPSTASH_REDIS_REST_*" | "KV_REST_API_*";
+
+interface KvPair {
+  source: KvSourceName;
+  url: string;
+  token: string;
+}
+
+type KvConfigResult =
+  | { ok: true; pairs: KvPair[] }
+  | { ok: false; error: string }
+  | null;
+
 function formatSafeKvError(err: unknown): string {
   const message =
     err instanceof Error ? err.message : "Sambungan Upstash Redis / KV gagal.";
+  const sourceMatch = message.match(/\[((?:UPSTASH_REDIS_REST_\*|KV_REST_API_\*)(?:,\s*(?:UPSTASH_REDIS_REST_\*|KV_REST_API_\*))*)\]/);
+  const sourceSuffix = sourceMatch ? ` [${sourceMatch[1]}]` : "";
+
   if (/timeout|aborted/i.test(message)) {
-    return "Sambungan ke Upstash Redis / KV tamat masa (timeout).";
+    return `Sambungan ke Upstash Redis / KV tamat masa (timeout)${sourceSuffix}.`;
+  }
+  if (/noperm|read-only|readonly/i.test(message)) {
+    return `Token Upstash Redis / KV ini adalah mod baca sahaja (read-only / NOPERM)${sourceSuffix}. Gunakan token baca-tulis penuh.`;
   }
   if (/401|403|unauthorized|wrongpass|invalid token/i.test(message)) {
-    return "Token akses Upstash Redis / KV tidak sah atau ditolak (401/403).";
+    return `Token akses Upstash Redis / KV tidak sah atau ditolak (401/403)${sourceSuffix}.`;
   }
   if (/enotfound|econnrefused|fetch failed|network/i.test(message)) {
-    return "Host Upstash Redis / KV tidak dapat dicapai melalui rangkaian.";
+    return `Host Upstash Redis / KV tidak dapat dicapai melalui rangkaian${sourceSuffix}.`;
   }
   return message.replace(/https?:\/\/\S+/gi, "[url]").slice(0, 180);
 }
 
-type KvConfigResult =
-  | { ok: true; url: string; token: string }
-  | { ok: false; error: string }
-  | null;
+function cleanEnvValue(raw: string | undefined, keyName: string): string {
+  let value = (raw || "").trim();
+  if (!value) return "";
 
-function resolveKvConfig(): KvConfigResult {
-  const url =
-    process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "";
-  const token =
-    process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
-  const trimmedUrl = url.trim().replace(/\/+$/, "");
-  const trimmedToken = token.trim();
-  if (!trimmedUrl && !trimmedToken) return null;
-  if (!trimmedUrl || !trimmedToken) {
+  // Strip accidental "KEY=value" paste into Vercel Dashboard value fields.
+  const keyPrefixRe = new RegExp(`^${keyName}\\s*=\\s*`, "i");
+  if (keyPrefixRe.test(value)) {
+    value = value.replace(keyPrefixRe, "").trim();
+  }
+
+  // Strip wrapping single/double quotes and stray line breaks from copy-paste.
+  value = value
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/[\r\n]+/g, "")
+    .trim();
+  return value;
+}
+
+function cleanKvUrl(raw: string | undefined, keyName: string): string {
+  return cleanEnvValue(raw, keyName).replace(/\/+$/, "");
+}
+
+function cleanKvToken(raw: string | undefined, keyName: string): string {
+  let token = cleanEnvValue(raw, keyName);
+  // Strip accidental "Bearer " header prefix and stray quotes/line-wrap whitespace.
+  token = token
+    .replace(/^Bearer\s+/i, "")
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/\s+/g, "");
+  return token;
+}
+
+function validateKvPair(
+  source: KvSourceName,
+  rawUrl: string | undefined,
+  urlKey: string,
+  rawToken: string | undefined,
+  tokenKey: string
+): { pair: KvPair } | { error: string } | null {
+  const url = cleanKvUrl(rawUrl, urlKey);
+  const token = cleanKvToken(rawToken, tokenKey);
+
+  if (!url && !token) return null;
+  if (!url || !token) {
     return {
-      ok: false,
-      error: "Kedua-dua URL dan TOKEN Upstash Redis / KV diperlukan.",
+      error: `Kedua-dua URL dan TOKEN Upstash Redis / KV diperlukan [${source}].`,
     };
   }
+
   try {
-    const parsed = new URL(trimmedUrl);
+    const parsed = new URL(url);
     const isLocalHttp =
       parsed.protocol === "http:" &&
       (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost");
     if (parsed.protocol !== "https:" && !isLocalHttp) {
       return {
-        ok: false,
-        error: "URL REST Upstash Redis / KV mesti menggunakan HTTPS.",
+        error: `URL REST Upstash Redis / KV mesti menggunakan HTTPS [${source}].`,
       };
     }
   } catch {
     return {
-      ok: false,
-      error: "Format URL REST Upstash Redis / KV tidak sah.",
+      error: `Format URL REST Upstash Redis / KV tidak sah [${source}].`,
     };
   }
-  return { ok: true, url: trimmedUrl, token: trimmedToken };
+
+  return { pair: { source, url, token } };
 }
 
-async function kvCommand(
-  kv: { url: string; token: string },
-  command: string[]
-): Promise<unknown> {
-  const response = await fetch(kv.url, {
+function resolveKvConfig(): KvConfigResult {
+  const candidates = [
+    validateKvPair(
+      "UPSTASH_REDIS_REST_*",
+      process.env.UPSTASH_REDIS_REST_URL,
+      "UPSTASH_REDIS_REST_URL",
+      process.env.UPSTASH_REDIS_REST_TOKEN,
+      "UPSTASH_REDIS_REST_TOKEN"
+    ),
+    validateKvPair(
+      "KV_REST_API_*",
+      process.env.KV_REST_API_URL,
+      "KV_REST_API_URL",
+      process.env.KV_REST_API_TOKEN,
+      "KV_REST_API_TOKEN"
+    ),
+  ];
+
+  const pairs: KvPair[] = [];
+  const errors: string[] = [];
+
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    if ("error" in candidate) {
+      errors.push(candidate.error);
+      continue;
+    }
+    const alreadyExists = pairs.some(
+      (existing) =>
+        existing.url === candidate.pair.url &&
+        existing.token === candidate.pair.token
+    );
+    if (!alreadyExists) {
+      pairs.push(candidate.pair);
+    }
+  }
+
+  if (pairs.length > 0) {
+    return { ok: true, pairs };
+  }
+  if (errors.length > 0) {
+    return { ok: false, error: errors[0] };
+  }
+  return null;
+}
+
+async function kvCommandSingle(pair: KvPair, command: string[]): Promise<unknown> {
+  const response = await fetch(pair.url, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${kv.token}`,
+      Authorization: `Bearer ${pair.token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(command),
     cache: "no-store",
     signal: AbortSignal.timeout(KV_TIMEOUT_MS),
   });
+
   if (!response.ok) {
-    throw new Error(`KV REST error ${response.status}`);
+    let detail = "";
+    try {
+      const errBody = (await response.json()) as { error?: unknown };
+      if (typeof errBody.error === "string") {
+        detail = ` ${errBody.error}`;
+      }
+    } catch {
+      // Ignore non-JSON error responses.
+    }
+    throw new Error(`KV REST error ${response.status}${detail} [${pair.source}]`);
   }
+
   const payload = (await response.json()) as { result?: unknown; error?: string };
   if (payload.error) {
-    throw new Error(payload.error);
+    throw new Error(`${payload.error} [${pair.source}]`);
   }
   return payload.result ?? null;
+}
+
+async function kvCommand(
+  kv: { pairs: KvPair[] },
+  command: string[]
+): Promise<unknown> {
+  const failedSources: KvSourceName[] = [];
+  let lastError: unknown = null;
+
+  for (const pair of kv.pairs) {
+    try {
+      return await kvCommandSingle(pair, command);
+    } catch (err) {
+      failedSources.push(pair.source);
+      lastError = err;
+    }
+  }
+
+  if (lastError instanceof Error) {
+    const tag = `[${failedSources.join(", ")}]`;
+    const withoutSingleTag = lastError.message.replace(
+      /\s*\[(?:UPSTASH_REDIS_REST_\*|KV_REST_API_\*)\]\s*$/,
+      ""
+    );
+    throw new Error(`${withoutSingleTag} ${tag}`);
+  }
+  throw new Error(`KV REST request failed [${failedSources.join(", ")}]`);
 }
 
 async function isLocalDirWritable(): Promise<boolean> {
