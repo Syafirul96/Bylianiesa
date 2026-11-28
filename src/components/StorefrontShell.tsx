@@ -1,0 +1,26 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { SmoothScrollProvider } from "./SmoothScrollProvider";
+import { SiteHeader } from "./SiteHeader";
+import { SiteFooter } from "./SiteFooter";
+
+export function StorefrontShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isAdminRoute = pathname?.startsWith("/admin") ?? false;
+
+  if (isAdminRoute) {
+    return <>{children}</>;
+  }
+
+  return (
+    <SmoothScrollProvider>
+      <SiteHeader />
+      <main id="main-content" tabIndex={-1}>
+        {children}
+      </main>
+      <SiteFooter />
+    </SmoothScrollProvider>
+  );
+}

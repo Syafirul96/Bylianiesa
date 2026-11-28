@@ -3,10 +3,16 @@
 import Link from "next/link";
 import { BylianiesaLogo } from "./BylianiesaLogo";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, TIKTOK_URL, WHATSAPP_URL, pickText } from "@/data/content";
+import { useCmsContent } from "@/context/CmsContext";
+import { pickText } from "@/data/content";
 
 export function SiteFooter() {
   const { lang, setLang } = useLanguage();
+  const cms = useCmsContent();
+  const navCopy = cms.siteCopy.nav;
+  const footerCopy = cms.siteCopy.footer;
+  const tiktokUrl = cms.links.tiktokUrl;
+  const whatsappUrl = cms.links.whatsappUrl;
 
   return (
     <footer className="border-t border-hairline-silver bg-studio-mist text-ink">
@@ -17,13 +23,13 @@ export function SiteFooter() {
               <BylianiesaLogo />
             </Link>
             <p className="type-body-small mt-3 max-w-md text-slate">
-              {pickText(SITE_COPY.footer.tagline, lang)}
+              {pickText(footerCopy.tagline, lang)}
             </p>
           </div>
 
           <div className="md:col-span-3">
             <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
-              {pickText(SITE_COPY.footer.pagesHeading, lang)}
+              {pickText(footerCopy.pagesHeading, lang)}
             </h2>
             <ul className="mt-3 flex flex-col gap-1">
               <li>
@@ -31,7 +37,7 @@ export function SiteFooter() {
                   href="/"
                   className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
                 >
-                  {pickText(SITE_COPY.nav.home, lang)}
+                  {pickText(navCopy.home, lang)}
                 </Link>
               </li>
               <li>
@@ -39,7 +45,7 @@ export function SiteFooter() {
                   href="/products"
                   className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
                 >
-                  {pickText(SITE_COPY.nav.products, lang)}
+                  {pickText(navCopy.products, lang)}
                 </Link>
               </li>
               <li>
@@ -47,7 +53,7 @@ export function SiteFooter() {
                   href="/payment"
                   className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
                 >
-                  {pickText(SITE_COPY.nav.payment, lang)}
+                  {pickText(navCopy.payment, lang)}
                 </Link>
               </li>
               <li>
@@ -55,7 +61,7 @@ export function SiteFooter() {
                   href="/contact"
                   className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
                 >
-                  {pickText(SITE_COPY.nav.contact, lang)}
+                  {pickText(navCopy.contact, lang)}
                 </Link>
               </li>
             </ul>
@@ -63,26 +69,26 @@ export function SiteFooter() {
 
           <div className="md:col-span-3">
             <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
-              {pickText(SITE_COPY.footer.studioHeading, lang)}
+              {pickText(footerCopy.studioHeading, lang)}
             </h2>
             <div className="mt-3 flex flex-col items-start gap-1 text-[14px] text-slate">
               <a
-                href={TIKTOK_URL}
+                href={tiktokUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
-                {pickText(SITE_COPY.footer.liveNote, lang)}
+                {pickText(footerCopy.liveNote, lang)}
               </a>
               <a
-                href={WHATSAPP_URL}
+                href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-ink underline-offset-4 transition-colors hover:text-apple-blue hover:underline active:opacity-75"
               >
-                {pickText(SITE_COPY.footer.whatsappNote, lang)}
+                {pickText(footerCopy.whatsappNote, lang)}
               </a>
-              <p className="py-1">{pickText(SITE_COPY.footer.postageNote, lang)}</p>
+              <p className="py-1">{pickText(footerCopy.postageNote, lang)}</p>
             </div>
           </div>
         </div>
@@ -90,7 +96,7 @@ export function SiteFooter() {
         <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-hairline-silver pt-6 sm:flex-row sm:items-center">
           <p className="text-[12px] text-slate">
             &copy; <span suppressHydrationWarning>{new Date().getFullYear()}</span>{" "}
-            {pickText(SITE_COPY.footer.copyright, lang)}
+            {pickText(footerCopy.copyright, lang)}
           </p>
 
           <div className="flex items-center gap-3 text-[12px]">

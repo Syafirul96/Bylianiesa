@@ -3,17 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { TIKTOK_URL, WHATSAPP_URL, pickText } from "@/data/content";
-import {
-  PAYMENT_COPY,
-  PAYMENT_QR_SLOTS,
-  type PaymentChannelId,
-  type PaymentPurposeId,
-  type PaymentQrSlot,
+import { useCmsContent } from "@/context/CmsContext";
+import { pickText } from "@/data/content";
+import type {
+  PaymentChannelId,
+  PaymentPurposeId,
+  PaymentQrSlot,
 } from "@/data/payment";
 
 export function PaymentClient() {
   const { lang } = useLanguage();
+  const cms = useCmsContent();
+  const paymentCopy = cms.paymentCopy;
+  const paymentQrSlots = cms.paymentQrSlots;
+  const tiktokUrl = cms.links.tiktokUrl;
+  const whatsappUrl = cms.links.whatsappUrl;
   const [purpose, setPurpose] = useState<PaymentPurposeId>("live");
   const [channel, setChannel] = useState<PaymentChannelId>("maybank");
   const [customerName, setCustomerName] = useState("");
@@ -80,10 +84,10 @@ export function PaymentClient() {
   }, [zoomedSlot]);
 
   const activePurpose =
-    PAYMENT_COPY.purposes.find((p) => p.id === purpose) ??
-    PAYMENT_COPY.purposes[0];
+    paymentCopy.purposes.find((p) => p.id === purpose) ??
+    paymentCopy.purposes[0];
   const activeChannel =
-    PAYMENT_QR_SLOTS.find((s) => s.id === channel) ?? PAYMENT_QR_SLOTS[0];
+    paymentQrSlots.find((s) => s.id === channel) ?? paymentQrSlots[0];
 
   const cleanedAmount = amount.trim().replace(/^RM\s*/i, "");
 
@@ -177,33 +181,33 @@ export function PaymentClient() {
     <div className="bg-gallery-white">
       <section className="mx-auto max-w-[1160px] px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-14">
         <p className="type-kicker text-ink">
-          {pickText(PAYMENT_COPY.kicker, lang)}
+          {pickText(paymentCopy.kicker, lang)}
         </p>
         <h1 className="type-hero mt-3 max-w-[18ch] text-ink">
-          {pickText(PAYMENT_COPY.heading, lang)}
+          {pickText(paymentCopy.heading, lang)}
         </h1>
 
         <div className="mt-6 max-w-[66ch] rounded-[20px] border border-hairline-silver bg-studio-mist p-5 sm:p-6">
           <p className="text-[12px] font-semibold tracking-[-0.01em] text-launch-orange">
-            {pickText(PAYMENT_COPY.scopeNoticeTitle, lang)}
+            {pickText(paymentCopy.scopeNoticeTitle, lang)}
           </p>
           <p className="type-feature-copy mt-2 text-ink">
-            {pickText(PAYMENT_COPY.scopeNoticeBody, lang)}
+            {pickText(paymentCopy.scopeNoticeBody, lang)}
           </p>
           <div className="mt-2">
             <a
-              href={TIKTOK_URL}
+              href={tiktokUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-[44px] items-center text-[15px] font-medium tracking-[-0.015em] text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
             >
-              {pickText(PAYMENT_COPY.shopInsteadCta, lang)}
+              {pickText(paymentCopy.shopInsteadCta, lang)}
             </a>
           </div>
         </div>
 
         <dl className="mt-10 grid grid-cols-1 gap-6 border-t border-hairline-silver pt-8 md:grid-cols-3 md:gap-8">
-          {PAYMENT_COPY.purposes.map((item) => (
+          {paymentCopy.purposes.map((item) => (
             <div key={item.id}>
               <dt className="text-[17px] font-semibold tracking-[-0.015em] text-ink">
                 {pickText(item.title, lang)}
@@ -226,25 +230,25 @@ export function PaymentClient() {
               id="payment-qr-heading"
               className="type-section-heading text-ink"
             >
-              {pickText(PAYMENT_COPY.slotsHeading, lang)}
+              {pickText(paymentCopy.slotsHeading, lang)}
             </h2>
             <p className="type-body mt-3 text-slate">
-              {pickText(PAYMENT_COPY.slotsIntro, lang)}
+              {pickText(paymentCopy.slotsIntro, lang)}
             </p>
             <p className="type-body-small mt-3 max-w-[60ch] text-ink">
-              {pickText(PAYMENT_COPY.mobileScanTip, lang)}
+              {pickText(paymentCopy.mobileScanTip, lang)}
             </p>
           </div>
 
           <p aria-live="polite" className="sr-only">
             {copiedAccountId !== null
-              ? pickText(PAYMENT_COPY.accountCopiedAnnouncement, lang)
+              ? pickText(paymentCopy.accountCopiedAnnouncement, lang)
               : ""}
           </p>
 
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
-            {PAYMENT_QR_SLOTS.map((slot) => {
-              const whatsappRequestHref = `${WHATSAPP_URL}?text=${encodeURIComponent(
+            {paymentQrSlots.map((slot) => {
+              const whatsappRequestHref = `${whatsappUrl}?text=${encodeURIComponent(
                 pickText(slot.requestQrMessage, lang)
               )}`;
 
@@ -297,7 +301,7 @@ export function PaymentClient() {
                         {slot.accountHolder && (
                           <div className="flex items-baseline justify-between gap-4">
                             <dt className="text-[13px] text-slate">
-                              {pickText(PAYMENT_COPY.accountHolderLabel, lang)}
+                              {pickText(paymentCopy.accountHolderLabel, lang)}
                             </dt>
                             <dd className="text-right text-[15px] font-semibold text-ink">
                               {slot.accountHolder}
@@ -308,7 +312,7 @@ export function PaymentClient() {
                           <div>
                             <div className="flex min-h-[44px] items-center justify-between gap-3">
                               <dt className="text-[13px] text-slate">
-                                {pickText(PAYMENT_COPY.accountNumberLabel, lang)}
+                                {pickText(paymentCopy.accountNumberLabel, lang)}
                               </dt>
                               <dd className="flex items-center gap-2">
                                 <span className="tabular-nums text-[15px] font-semibold tracking-[0.02em] text-ink">
@@ -326,11 +330,11 @@ export function PaymentClient() {
                                 >
                                   {copiedAccountId === slot.id
                                     ? pickText(
-                                        PAYMENT_COPY.copiedAccountButton,
+                                        paymentCopy.copiedAccountButton,
                                         lang
                                       )
                                     : pickText(
-                                        PAYMENT_COPY.copyAccountButton,
+                                        paymentCopy.copyAccountButton,
                                         lang
                                       )}
                                 </button>
@@ -341,7 +345,7 @@ export function PaymentClient() {
                                 role="alert"
                                 className="mt-2 text-[13px] font-medium text-launch-orange"
                               >
-                                {pickText(PAYMENT_COPY.accountCopyFailed, lang)}{" "}
+                                {pickText(paymentCopy.accountCopyFailed, lang)}{" "}
                                 <span className="tabular-nums">
                                   {slot.accountNumber}
                                 </span>
@@ -351,7 +355,7 @@ export function PaymentClient() {
                         ) : slot.channelDetail ? (
                           <div className="flex min-h-[44px] items-center justify-between gap-4">
                             <dt className="text-[13px] text-slate">
-                              {pickText(PAYMENT_COPY.channelDetailLabel, lang)}
+                              {pickText(paymentCopy.channelDetailLabel, lang)}
                             </dt>
                             <dd className="text-right text-[15px] font-semibold text-ink">
                               {pickText(slot.channelDetail, lang)}
@@ -374,14 +378,14 @@ export function PaymentClient() {
                             }}
                             className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full border border-steel px-4 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
                           >
-                            {pickText(PAYMENT_COPY.zoomQrButton, lang)}
+                            {pickText(paymentCopy.zoomQrButton, lang)}
                           </button>
                           <a
                             href={slot.qrImage}
                             download={slot.downloadFilename}
                             className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full border border-steel px-4 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
                           >
-                            {pickText(PAYMENT_COPY.downloadQrButton, lang)}
+                            {pickText(paymentCopy.downloadQrButton, lang)}
                           </a>
                         </div>
                         <a
@@ -389,7 +393,7 @@ export function PaymentClient() {
                           onClick={() => setChannel(slot.id)}
                           className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
                         >
-                          {pickText(PAYMENT_COPY.sendReceiptShort, lang)}
+                          {pickText(paymentCopy.sendReceiptShort, lang)}
                         </a>
                       </>
                     ) : (
@@ -418,20 +422,20 @@ export function PaymentClient() {
         <div className="mx-auto grid max-w-[1160px] grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12 lg:px-8">
           <div className="lg:col-span-5">
             <p className="type-kicker text-ink">
-              {pickText(PAYMENT_COPY.receiptSection.kicker, lang)}
+              {pickText(paymentCopy.receiptSection.kicker, lang)}
             </p>
             <h2
               id="receipt-heading"
               className="type-section-heading mt-3 text-ink"
             >
-              {pickText(PAYMENT_COPY.receiptSection.heading, lang)}
+              {pickText(paymentCopy.receiptSection.heading, lang)}
             </h2>
             <p className="type-feature-copy mt-4 text-slate">
-              {pickText(PAYMENT_COPY.receiptSection.intro, lang)}
+              {pickText(paymentCopy.receiptSection.intro, lang)}
             </p>
 
             <ul className="mt-6 space-y-3 border-t border-hairline-silver pt-5">
-              {PAYMENT_COPY.receiptSection.checklist[lang].map((line) => (
+              {paymentCopy.receiptSection.checklist[lang].map((line) => (
                 <li
                   key={line}
                   className="flex items-start gap-3 text-[15px] leading-snug text-ink"
@@ -450,30 +454,30 @@ export function PaymentClient() {
                 href="/contact"
                 className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
-                {pickText(PAYMENT_COPY.receiptSection.contactCrossLink, lang)}
+                {pickText(paymentCopy.receiptSection.contactCrossLink, lang)}
               </Link>
             </div>
           </div>
 
           <div className="rounded-[28px] bg-studio-mist p-6 sm:p-8 lg:col-span-7">
             <h3 className="text-[22px] font-semibold tracking-[-0.015em] text-ink">
-              {pickText(PAYMENT_COPY.receiptSection.helperHeading, lang)}
+              {pickText(paymentCopy.receiptSection.helperHeading, lang)}
             </h3>
 
             <div className="mt-5 space-y-5">
               <div>
                 <p className="mb-2 text-[14px] font-medium text-ink">
-                  {pickText(PAYMENT_COPY.receiptSection.purposeLabel, lang)}
+                  {pickText(paymentCopy.receiptSection.purposeLabel, lang)}
                 </p>
                 <div
                   role="group"
                   aria-label={pickText(
-                    PAYMENT_COPY.receiptSection.purposeLabel,
+                    paymentCopy.receiptSection.purposeLabel,
                     lang
                   )}
                   className="flex flex-wrap gap-2"
                 >
-                  {PAYMENT_COPY.purposes.map((item) => {
+                  {paymentCopy.purposes.map((item) => {
                     const isSelected = purpose === item.id;
                     return (
                       <button
@@ -499,17 +503,17 @@ export function PaymentClient() {
 
               <div>
                 <p className="mb-2 text-[14px] font-medium text-ink">
-                  {pickText(PAYMENT_COPY.receiptSection.channelLabel, lang)}
+                  {pickText(paymentCopy.receiptSection.channelLabel, lang)}
                 </p>
                 <div
                   role="group"
                   aria-label={pickText(
-                    PAYMENT_COPY.receiptSection.channelLabel,
+                    paymentCopy.receiptSection.channelLabel,
                     lang
                   )}
                   className="flex flex-wrap gap-2"
                 >
-                  {PAYMENT_QR_SLOTS.map((slot) => {
+                  {paymentQrSlots.map((slot) => {
                     const isSelected = channel === slot.id;
                     return (
                       <button
@@ -539,7 +543,7 @@ export function PaymentClient() {
                     htmlFor="payment-customer-name"
                     className="mb-1.5 block text-[14px] font-medium text-ink"
                   >
-                    {pickText(PAYMENT_COPY.receiptSection.nameLabel, lang)}
+                    {pickText(paymentCopy.receiptSection.nameLabel, lang)}
                   </label>
                   <input
                     id="payment-customer-name"
@@ -550,7 +554,7 @@ export function PaymentClient() {
                       setCopied(false);
                     }}
                     placeholder={pickText(
-                      PAYMENT_COPY.receiptSection.namePlaceholder,
+                      paymentCopy.receiptSection.namePlaceholder,
                       lang
                     )}
                     className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
@@ -562,7 +566,7 @@ export function PaymentClient() {
                     htmlFor="payment-amount"
                     className="mb-1.5 block text-[14px] font-medium text-ink"
                   >
-                    {pickText(PAYMENT_COPY.receiptSection.amountLabel, lang)}
+                    {pickText(paymentCopy.receiptSection.amountLabel, lang)}
                   </label>
                   <input
                     id="payment-amount"
@@ -574,7 +578,7 @@ export function PaymentClient() {
                       setCopied(false);
                     }}
                     placeholder={pickText(
-                      PAYMENT_COPY.receiptSection.amountPlaceholder,
+                      paymentCopy.receiptSection.amountPlaceholder,
                       lang
                     )}
                     className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
@@ -588,12 +592,12 @@ export function PaymentClient() {
 
               <div className="flex flex-wrap gap-3">
                 <a
-                  href={`${WHATSAPP_URL}?text=${encodeURIComponent(receiptMessage)}`}
+                  href={`${whatsappUrl}?text=${encodeURIComponent(receiptMessage)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
                 >
-                  {pickText(PAYMENT_COPY.receiptSection.sendWhatsAppCta, lang)}
+                  {pickText(paymentCopy.receiptSection.sendWhatsAppCta, lang)}
                 </a>
                 <button
                   type="button"
@@ -601,14 +605,14 @@ export function PaymentClient() {
                   className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-5 py-2.5 text-[14px] font-medium text-ink transition-colors hover:bg-control-gray/70 active:bg-control-gray"
                 >
                   {copied
-                    ? pickText(PAYMENT_COPY.receiptSection.copiedNoteCta, lang)
-                    : pickText(PAYMENT_COPY.receiptSection.copyNoteCta, lang)}
+                    ? pickText(paymentCopy.receiptSection.copiedNoteCta, lang)
+                    : pickText(paymentCopy.receiptSection.copyNoteCta, lang)}
                 </button>
               </div>
 
               <p aria-live="polite" className="sr-only">
                 {copied
-                  ? pickText(PAYMENT_COPY.receiptSection.copiedNoteCta, lang)
+                  ? pickText(paymentCopy.receiptSection.copiedNoteCta, lang)
                   : ""}
               </p>
 
@@ -617,7 +621,7 @@ export function PaymentClient() {
                   role="alert"
                   className="text-[13px] font-medium text-launch-orange"
                 >
-                  {pickText(PAYMENT_COPY.receiptSection.copyFailed, lang)}
+                  {pickText(paymentCopy.receiptSection.copyFailed, lang)}
                 </p>
               )}
             </div>
@@ -630,7 +634,7 @@ export function PaymentClient() {
           <button
             type="button"
             tabIndex={-1}
-            aria-label={pickText(PAYMENT_COPY.closeModal, lang)}
+            aria-label={pickText(paymentCopy.closeModal, lang)}
             onClick={() => setZoomedSlot(null)}
             className="fixed inset-0 border-0 bg-ink/50 p-0"
           />
@@ -657,7 +661,7 @@ export function PaymentClient() {
               <button
                 type="button"
                 onClick={() => setZoomedSlot(null)}
-                aria-label={pickText(PAYMENT_COPY.closeModal, lang)}
+                aria-label={pickText(paymentCopy.closeModal, lang)}
                 className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-steel bg-gallery-white text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
               >
                 <svg
@@ -708,14 +712,14 @@ export function PaymentClient() {
                 download={zoomedSlot.downloadFilename}
                 className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-ink px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
               >
-                {pickText(PAYMENT_COPY.downloadQrButton, lang)}
+                {pickText(paymentCopy.downloadQrButton, lang)}
               </a>
               <button
                 type="button"
                 onClick={() => setZoomedSlot(null)}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-steel px-5 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
               >
-                {pickText(PAYMENT_COPY.closeModal, lang)}
+                {pickText(paymentCopy.closeModal, lang)}
               </button>
             </div>
           </div>

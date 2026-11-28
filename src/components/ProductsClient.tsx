@@ -4,12 +4,9 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
-import {
-  PRODUCTS,
-  type ProductCategory,
-  type ProductItem,
-} from "@/data/products";
+import { useCmsContent } from "@/context/CmsContext";
+import { pickText } from "@/data/content";
+import type { ProductCategory, ProductItem } from "@/data/products";
 
 const CATEGORY_ORDER: Array<"all" | ProductCategory> = [
   "all",
@@ -45,6 +42,11 @@ function ProductsCategoryUrlSync({
 
 export function ProductsClient() {
   const { lang } = useLanguage();
+  const cms = useCmsContent();
+  const products = cms.products;
+  const copy = cms.siteCopy.productsPage;
+  const tiktokUrl = cms.links.tiktokUrl;
+  const navPrimaryCta = cms.siteCopy.nav.primaryCta;
 
   const [selectedCategory, setSelectedCategory] = useState<
     "all" | ProductCategory
@@ -112,7 +114,7 @@ export function ProductsClient() {
 
   const filteredProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return PRODUCTS.filter((item) => {
+    return products.filter((item) => {
       const categoryMatch =
         selectedCategory === "all" || item.category === selectedCategory;
       if (!categoryMatch) return false;
@@ -135,7 +137,7 @@ export function ProductsClient() {
 
       return haystack.includes(normalized);
     });
-  }, [selectedCategory, query]);
+  }, [products, selectedCategory, query]);
 
   const showSpotlight =
     selectedCategory === "all" &&
@@ -207,8 +209,6 @@ export function ProductsClient() {
     setQuery("");
     setCatalogError(null);
   };
-
-  const copy = SITE_COPY.productsPage;
 
   return (
     <div className="bg-gallery-white">
@@ -324,12 +324,12 @@ export function ProductsClient() {
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <a
-                  href={TIKTOK_URL}
+                  href={tiktokUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
                 >
-                  {pickText(SITE_COPY.nav.primaryCta, lang)}
+                  {pickText(navPrimaryCta, lang)}
                 </a>
                 <button
                   type="button"
@@ -417,7 +417,7 @@ export function ProductsClient() {
 
                       <div className="mt-7 flex flex-wrap gap-3">
                         <a
-                          href={TIKTOK_URL}
+                          href={tiktokUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
@@ -485,7 +485,7 @@ export function ProductsClient() {
 
                     <div className="mt-6 flex flex-wrap gap-2.5 border-t border-hairline-silver pt-5">
                       <a
-                        href={TIKTOK_URL}
+                        href={tiktokUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
@@ -661,7 +661,7 @@ export function ProductsClient() {
                   {pickText(copy.closeModal, lang)}
                 </button>
                 <a
-                  href={TIKTOK_URL}
+                  href={tiktokUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"

@@ -5,6 +5,7 @@
 
 ## Records (Newest First)
 
+- [2026-11-28: Add protected Admin Panel and CMS persistence layer](2026-11-28-add-admin-panel-and-cms.md)
 - [2026-11-28: Full-project audit fixes, performance optimization, copy parity, and UX upgrades](2026-11-28-full-audit-fixes-perf-copy-ux-and-payment-upgrades.md)
 - [2026-11-28: Add Payment menu and /payment page with Maybank and Touch 'n Go eWallet QR slots](2026-11-28-add-payment-menu-and-maybank-tng-qr-slots.md)
 - [2026-11-28: Rebuild Bylianiesa logo and icon suite as true vector SVGs and 4x HD supersampled icons](2026-11-28-vectorize-hd-logo-and-icons.md)

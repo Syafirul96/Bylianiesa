@@ -5,21 +5,25 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BylianiesaLogo } from "./BylianiesaLogo";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
+import { useCmsContent } from "@/context/CmsContext";
+import { pickText } from "@/data/content";
 
 export function SiteHeader() {
   const pathname = usePathname();
   const { lang } = useLanguage();
+  const cms = useCmsContent();
+  const navCopy = cms.siteCopy.nav;
+  const tiktokUrl = cms.links.tiktokUrl;
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const mobilePanelRef = useRef<HTMLDivElement>(null);
   const firstMobileLinkRef = useRef<HTMLAnchorElement>(null);
 
   const navItems = [
-    { href: "/", label: pickText(SITE_COPY.nav.home, lang) },
-    { href: "/products", label: pickText(SITE_COPY.nav.products, lang) },
-    { href: "/payment", label: pickText(SITE_COPY.nav.payment, lang) },
-    { href: "/contact", label: pickText(SITE_COPY.nav.contact, lang) },
+    { href: "/", label: pickText(navCopy.home, lang) },
+    { href: "/products", label: pickText(navCopy.products, lang) },
+    { href: "/payment", label: pickText(navCopy.payment, lang) },
+    { href: "/contact", label: pickText(navCopy.contact, lang) },
   ];
 
   useEffect(() => {
@@ -95,7 +99,7 @@ export function SiteHeader() {
   return (
     <>
       <a href="#main-content" className="skip-link">
-        {pickText(SITE_COPY.nav.skipToContent, lang)}
+        {pickText(navCopy.skipToContent, lang)}
       </a>
 
       {/* Soft backdrop veil separating opened mobile navigation from page content */}
@@ -103,7 +107,7 @@ export function SiteHeader() {
         type="button"
         tabIndex={-1}
         aria-hidden={!menuOpen}
-        aria-label={pickText(SITE_COPY.nav.menuClose, lang)}
+        aria-label={pickText(navCopy.menuClose, lang)}
         disabled={!menuOpen}
         onClick={() => {
           setMenuOpen(false);
@@ -154,12 +158,12 @@ export function SiteHeader() {
 
           <div className="hidden items-center gap-3 justify-self-end lg:flex">
             <a
-              href={TIKTOK_URL}
+              href={tiktokUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
             >
-              {pickText(SITE_COPY.nav.primaryCta, lang)}
+              {pickText(navCopy.primaryCta, lang)}
             </a>
           </div>
 
@@ -193,8 +197,8 @@ export function SiteHeader() {
               </span>
               <span>
                 {menuOpen
-                  ? pickText(SITE_COPY.nav.menuClose, lang)
-                  : pickText(SITE_COPY.nav.menuOpen, lang)}
+                  ? pickText(navCopy.menuClose, lang)
+                  : pickText(navCopy.menuOpen, lang)}
               </span>
             </button>
           </div>
@@ -256,7 +260,7 @@ export function SiteHeader() {
                 })}
 
                 <a
-                  href={TIKTOK_URL}
+                  href={tiktokUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setMenuOpen(false)}
@@ -271,7 +275,7 @@ export function SiteHeader() {
                       : "-translate-y-1.5 opacity-0"
                   }`}
                 >
-                  {pickText(SITE_COPY.nav.primaryCta, lang)}
+                  {pickText(navCopy.primaryCta, lang)}
                 </a>
               </div>
             </nav>

@@ -3,13 +3,17 @@
 import { useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, pickText } from "@/data/content";
+import { useCmsContent } from "@/context/CmsContext";
+import { pickText } from "@/data/content";
 
 export function MaterialFocusTabs() {
   const { lang } = useLanguage();
+  const cms = useCmsContent();
+  const materialsCopy = cms.siteCopy.materials;
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const tabs = SITE_COPY.materials.tabs;
-  const activeTab = tabs[selectedIndex];
+  const tabs = materialsCopy.tabs;
+  const safeIndex = selectedIndex < tabs.length ? selectedIndex : 0;
+  const activeTab = tabs[safeIndex] ?? tabs[0];
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     let nextIndex: number | null = null;
@@ -29,6 +33,8 @@ export function MaterialFocusTabs() {
     }
   };
 
+  if (!activeTab) return null;
+
   return (
     <section
       aria-labelledby="materials-heading"
@@ -37,20 +43,20 @@ export function MaterialFocusTabs() {
       <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <h2 id="materials-heading" className="type-section-heading text-ink">
-            {pickText(SITE_COPY.materials.heading, lang)}
+            {pickText(materialsCopy.heading, lang)}
           </h2>
           <p className="type-body mt-3 text-slate">
-            {pickText(SITE_COPY.materials.subtitle, lang)}
+            {pickText(materialsCopy.subtitle, lang)}
           </p>
         </div>
 
         <div
           role="tablist"
-          aria-label={pickText(SITE_COPY.materials.heading, lang)}
+          aria-label={pickText(materialsCopy.heading, lang)}
           className="mt-8 flex flex-wrap gap-2 border-b border-hairline-silver pb-4"
         >
           {tabs.map((tab, idx) => {
-            const isSelected = idx === selectedIndex;
+            const isSelected = idx === safeIndex;
             return (
               <button
                 key={tab.id}
@@ -107,8 +113,8 @@ export function MaterialFocusTabs() {
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <a
                 href={activeTab.href}
-                target="_blank"
-                rel="noopener noreferrer"
+                target={activeTab.href.startsWith("http") ? "_blank" : undefined}
+                rel={activeTab.href.startsWith("http") ? "noopener noreferrer" : undefined}
                 className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
               >
                 {pickText(activeTab.cta, lang)}

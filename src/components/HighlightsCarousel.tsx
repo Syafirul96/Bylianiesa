@@ -17,7 +17,8 @@ import {
 } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
+import { useCmsContent } from "@/context/CmsContext";
+import { pickText } from "@/data/content";
 
 const DEFAULT_AUTOPLAY_DURATION_MS = 5000;
 const PILL_WIDTH_PX = 48;
@@ -92,7 +93,10 @@ function buildRestLayout(
 
 export function HighlightsCarousel() {
   const { lang } = useLanguage();
-  const cards = SITE_COPY.highlights.cards;
+  const cms = useCmsContent();
+  const highlightsCopy = cms.siteCopy.highlights;
+  const tiktokUrl = cms.links.tiktokUrl;
+  const cards = highlightsCopy.cards;
   const totalCards = cards.length;
 
   const sectionRef = useRef<HTMLElement>(null);
@@ -1086,15 +1090,15 @@ export function HighlightsCarousel() {
       <div className="highlights-header mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <h2 id="highlights-heading" className="type-section-heading text-ink">
-            {pickText(SITE_COPY.highlights.heading, lang)}
+            {pickText(highlightsCopy.heading, lang)}
           </h2>
           <a
-            href={TIKTOK_URL}
+            href={tiktokUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-[44px] items-center text-[17px] font-normal tracking-[-0.022em] text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
           >
-            {pickText(SITE_COPY.highlights.linkLabel, lang)}
+            {pickText(highlightsCopy.linkLabel, lang)}
           </a>
         </div>
       </div>
@@ -1307,7 +1311,7 @@ export function HighlightsCarousel() {
         <div className="flex items-center justify-center gap-3">
           <div
             role="tablist"
-            aria-label={pickText(SITE_COPY.highlights.heading, lang)}
+            aria-label={pickText(highlightsCopy.heading, lang)}
             className="inline-flex h-12 items-center gap-1 rounded-full bg-carousel-pill/65 px-1.5"
           >
             {cards.map((card, index) => {
@@ -1321,7 +1325,7 @@ export function HighlightsCarousel() {
                   aria-selected={isSelected}
                   aria-controls={`highlight-panel-${card.id}`}
                   tabIndex={isSelected ? 0 : -1}
-                  aria-label={`${pickText(SITE_COPY.highlights.slideAriaPrefix, lang)} ${index + 1}`}
+                  aria-label={`${pickText(highlightsCopy.slideAriaPrefix, lang)} ${index + 1}`}
                   onClick={() => selectSlide(index)}
                   onKeyDown={(e) => handleTabKeyDown(e, index)}
                   className={`flex min-h-[44px] items-center justify-center rounded-full transition-[min-width,background-color] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink/10 active:bg-ink/20 ${
@@ -1356,8 +1360,8 @@ export function HighlightsCarousel() {
             aria-pressed={isPaused}
             aria-label={
               isPaused
-                ? pickText(SITE_COPY.highlights.playLabel, lang)
-                : pickText(SITE_COPY.highlights.pauseLabel, lang)
+                ? pickText(highlightsCopy.playLabel, lang)
+                : pickText(highlightsCopy.pauseLabel, lang)
             }
             className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-carousel-pill/65 text-ink transition-[background-color,transform] duration-200 hover:bg-carousel-pill active:scale-95 active:bg-hairline-silver"
           >

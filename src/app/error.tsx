@@ -1,7 +1,8 @@
 "use client";
 
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
+import { useCmsContent } from "@/context/CmsContext";
+import { pickText } from "@/data/content";
 
 export default function GlobalRouteError({
   reset,
@@ -10,6 +11,9 @@ export default function GlobalRouteError({
   reset: () => void;
 }) {
   const { lang } = useLanguage();
+  const cms = useCmsContent();
+  const tiktokUrl = cms.links.tiktokUrl;
+  const primaryCta = cms.siteCopy.hero.primaryCta;
 
   return (
     <section
@@ -31,12 +35,12 @@ export default function GlobalRouteError({
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <a
-          href={TIKTOK_URL}
+          href={tiktokUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
         >
-          {pickText(SITE_COPY.hero.primaryCta, lang)}
+          {pickText(primaryCta, lang)}
         </a>
         <button
           type="button"

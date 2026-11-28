@@ -4,7 +4,8 @@ import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } fr
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, WHATSAPP_URL, pickText } from "@/data/content";
+import { useCmsContent } from "@/context/CmsContext";
+import { pickText } from "@/data/content";
 
 type TopicKey = "custom" | "bulk" | "diy" | "other";
 
@@ -55,7 +56,9 @@ export function ContactClient() {
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const submitTimerRef = useRef<number | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
-  const copy = SITE_COPY.contactPage;
+  const cms = useCmsContent();
+  const whatsappUrl = cms.links.whatsappUrl;
+  const copy = cms.siteCopy.contactPage;
   const formCopy = copy.form;
 
   const handleQuerySync = useCallback(
@@ -263,8 +266,8 @@ export function ContactClient() {
                     <div className="mt-3.5">
                       <a
                         href={channel.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        target={channel.href.startsWith("http") ? "_blank" : undefined}
+                        rel={channel.href.startsWith("http") ? "noopener noreferrer" : undefined}
                         className={
                           channel.primary
                             ? "inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
@@ -321,7 +324,7 @@ export function ContactClient() {
 
                 <div className="flex flex-wrap gap-3">
                   <a
-                    href={`${WHATSAPP_URL}?text=${encodeURIComponent(formattedBrief)}`}
+                    href={`${whatsappUrl}?text=${encodeURIComponent(formattedBrief)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"

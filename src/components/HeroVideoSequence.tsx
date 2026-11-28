@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
+import { useCmsContent } from "@/context/CmsContext";
+import { pickText } from "@/data/content";
 import { demuxMp4VideoTrack } from "@/lib/mp4Demuxer";
 
-const HERO_VIDEO_URL = "/video/hero-showcase.mp4?v=2";
 // Fixed 260svh scroll runway for the 3.0s (72-frame) showcase sequence so there is
 // zero layout shift when media metadata arrives.
 const RUNWAY_SVH = 260;
@@ -46,6 +46,11 @@ function getTargetDecodeSize(
 
 export function HeroVideoSequence() {
   const { lang } = useLanguage();
+  const cms = useCmsContent();
+  const heroCopy = cms.siteCopy.hero;
+  const heroVideoUrl = cms.links.heroVideoUrl;
+  const heroPosterUrl = cms.links.heroPosterUrl;
+  const tiktokUrl = cms.links.tiktokUrl;
   const trackRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -66,7 +71,7 @@ export function HeroVideoSequence() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  const stages = SITE_COPY.hero.stages;
+  const stages = heroCopy.stages;
   const stageCount = stages.length;
 
   // Watch prefers-reduced-motion
@@ -243,7 +248,7 @@ export function HeroVideoSequence() {
 
     const decodeSequence = async () => {
       try {
-        const response = await fetch(HERO_VIDEO_URL, {
+        const response = await fetch(heroVideoUrl, {
           signal: abortController.signal,
           cache: "default",
         });
@@ -442,7 +447,7 @@ export function HeroVideoSequence() {
       }
       releaseBitmaps();
     };
-  }, [renderMode, reducedMotion, reloadNonce]);
+  }, [renderMode, reducedMotion, reloadNonce, heroVideoUrl]);
 
   // Keep canvas backing resolution crisp on resize/orientation change
   useEffect(() => {
@@ -768,7 +773,7 @@ export function HeroVideoSequence() {
           className="pointer-events-none absolute inset-0 z-[1] h-full w-full overflow-hidden"
         >
           <img
-            src="/images/hero-poster.jpg"
+            src={heroPosterUrl}
             alt=""
             width={1280}
             height={720}
@@ -782,7 +787,7 @@ export function HeroVideoSequence() {
           {renderMode === "video" ? (
             <video
               ref={videoRef}
-              src={HERO_VIDEO_URL}
+              src={heroVideoUrl}
               width={1280}
               height={720}
               muted
@@ -811,32 +816,32 @@ export function HeroVideoSequence() {
         <div className="relative z-10 w-full bg-[linear-gradient(180deg,rgba(18,18,21,0.88)_0%,rgba(18,18,21,0.74)_76%,rgba(18,18,21,0)_100%)] pb-4 pt-3 sm:pb-8 sm:pt-6 lg:pb-10 lg:pt-9">
           <div className="mx-auto max-w-[980px] px-4 text-center sm:px-6">
             <p className="type-kicker text-gallery-white">
-              {pickText(SITE_COPY.hero.kicker, lang)}
+              {pickText(heroCopy.kicker, lang)}
             </p>
             <h1
               id="hero-heading"
               className="type-hero mx-auto mt-1.5 max-w-[16ch] text-gallery-white sm:mt-2.5"
             >
-              {pickText(SITE_COPY.hero.headline, lang)}
+              {pickText(heroCopy.headline, lang)}
             </h1>
             <p className="mx-auto mt-2 max-w-[48ch] text-[14px] leading-snug tracking-[-0.015em] text-control-gray sm:mt-3.5 sm:text-[17px] sm:leading-[1.45]">
-              {pickText(SITE_COPY.hero.subheadline, lang)}
+              {pickText(heroCopy.subheadline, lang)}
             </p>
 
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:mt-5 sm:gap-3.5">
               <a
-                href={TIKTOK_URL}
+                href={tiktokUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-4 py-2 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
-                {pickText(SITE_COPY.hero.primaryCta, lang)}
+                {pickText(heroCopy.primaryCta, lang)}
               </a>
               <Link
                 href="/products"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-hero-stage/70 px-4 py-2 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-hero-stage/90 active:bg-hero-stage focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
-                {pickText(SITE_COPY.hero.secondaryCta, lang)}
+                {pickText(heroCopy.secondaryCta, lang)}
               </Link>
             </div>
           </div>
@@ -915,7 +920,7 @@ export function HeroVideoSequence() {
                   ? lang === "ms"
                     ? "Memuatkan visual latar..."
                     : "Loading hero sequence..."
-                  : pickText(SITE_COPY.hero.scrollHint, lang)}
+                  : pickText(heroCopy.scrollHint, lang)}
               </p>
             )}
           </div>
