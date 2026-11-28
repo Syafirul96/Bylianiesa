@@ -1,0 +1,41 @@
+"use client";
+
+import Link from "next/link";
+import { useLanguage } from "@/context/LanguageContext";
+import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
+
+export function NotFoundClient() {
+  const { lang } = useLanguage();
+
+  return (
+    <section className="mx-auto max-w-[720px] px-4 py-24 text-center sm:px-6">
+      <p className="text-[12px] font-semibold text-launch-orange">404</p>
+      <h1 className="type-section-heading mt-3 text-ink">
+        {lang === "ms"
+          ? "Halaman ini tidak ditemui."
+          : "This page could not be found."}
+      </h1>
+      <p className="type-body mx-auto mt-4 max-w-[48ch] text-slate">
+        {lang === "ms"
+          ? "Pautan mungkin sudah berubah. Terus masuk ke akaun TikTok Bylianiesa untuk follow bagi notifikasi Live, voucher Live, dan pembelian semasa Live, atau kembali ke halaman utama."
+          : "The link may have moved. Head straight to Bylianiesa on TikTok to follow for Live notifications, Live vouchers, and Live shopping, or return home."}
+      </p>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <a
+          href={TIKTOK_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+        >
+          {pickText(SITE_COPY.hero.primaryCta, lang)}
+        </a>
+        <Link
+          href="/"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-steel px-6 py-2.5 text-[15px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+        >
+          {lang === "ms" ? "Kembali ke Utama" : "Back to Home"}
+        </Link>
+      </div>
+    </section>
+  );
+}

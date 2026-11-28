@@ -108,7 +108,7 @@ export function SiteHeader() {
           setMenuOpen(false);
           triggerRef.current?.focus();
         }}
-        className={`fixed inset-x-0 bottom-0 top-14 z-30 border-0 bg-ink/25 p-0 transition-opacity duration-300 ease-out md:hidden ${
+        className={`fixed inset-x-0 bottom-0 top-[57px] z-30 border-0 bg-ink/25 p-0 transition-opacity duration-300 ease-out md:hidden ${
           menuOpen
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0"
@@ -116,19 +116,19 @@ export function SiteHeader() {
       />
 
       <header className="sticky top-0 z-40 border-b border-control-gray bg-gallery-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-4 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-8">
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center rounded-[10px] py-1 pr-2 transition-opacity hover:opacity-80 active:opacity-65"
+            className="inline-flex min-h-[44px] items-center justify-self-start rounded-[10px] py-1 pr-2 transition-opacity hover:opacity-80 active:opacity-65"
             aria-label="Bylianiesa"
           >
             <BylianiesaLogo compact />
           </Link>
 
-          {/* Desktop Navigation */}
+          {/* Desktop Navigation (strictly centered in 3-column grid) */}
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-1 md:flex"
+            className="hidden items-center gap-1 justify-self-center md:flex"
           >
             {navItems.map((item) => {
               const isActive =
@@ -143,7 +143,7 @@ export function SiteHeader() {
                   aria-current={isActive ? "page" : undefined}
                   className={`inline-flex min-h-[44px] items-center rounded-[10px] px-4 text-[14px] tracking-[-0.01em] transition-colors ${
                     isActive
-                      ? "font-semibold text-ink underline decoration-ink/35 decoration-[1.5px] underline-offset-8"
+                      ? "font-semibold text-ink underline decoration-ink/60 decoration-[1.5px] underline-offset-8"
                       : "font-normal text-ink/80 hover:text-apple-blue active:text-ink"
                   }`}
                 >
@@ -154,7 +154,7 @@ export function SiteHeader() {
           </nav>
 
           {/* Desktop Right Control */}
-          <div className="hidden items-center gap-3 md:flex">
+          <div className="hidden items-center gap-3 justify-self-end md:flex">
             <a
               href={TIKTOK_URL}
               target="_blank"

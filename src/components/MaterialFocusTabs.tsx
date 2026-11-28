@@ -99,7 +99,7 @@ export function MaterialFocusTabs() {
                 >
                   <span
                     aria-hidden="true"
-                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ink"
+                    className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink"
                   />
                   <span>{point}</span>
                 </li>
@@ -125,7 +125,7 @@ export function MaterialFocusTabs() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="overflow-hidden rounded-[20px] bg-studio-mist">
+            <div className="overflow-hidden rounded-[10px] bg-studio-mist">
               <img
                 src={activeTab.image}
                 alt={pickText(activeTab.imageAlt, lang)}

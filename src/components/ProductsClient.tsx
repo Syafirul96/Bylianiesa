@@ -275,7 +275,7 @@ export function ProductsClient() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={pickText(copy.searchPlaceholder, lang)}
-                  className="min-h-[46px] w-full rounded-[980px] border border-steel bg-gallery-white pl-5 pr-12 text-[14px] text-ink placeholder:text-slate"
+                  className="search-input-clean min-h-[46px] w-full rounded-[980px] border border-steel bg-gallery-white pl-5 pr-12 text-[14px] text-ink placeholder:text-slate"
                 />
                 {query.trim().length > 0 && (
                   <button
@@ -284,9 +284,20 @@ export function ProductsClient() {
                     aria-label={pickText(copy.clearSearch, lang)}
                     className="absolute right-0.5 top-1/2 flex h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full text-slate transition-colors hover:bg-studio-mist hover:text-ink active:bg-control-gray"
                   >
-                    <span aria-hidden="true" className="text-[18px] leading-none">
-                      &times;
-                    </span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M4 4L12 12M12 4L4 12"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                      />
+                    </svg>
                   </button>
                 )}
               </div>
@@ -344,10 +355,10 @@ export function ProductsClient() {
                   key={skeleton}
                   className="rounded-[28px] bg-gallery-white p-6"
                 >
-                  <div className="aspect-[4/3] w-full rounded-[20px] bg-studio-mist" />
+                  <div className="aspect-[4/3] w-full rounded-[10px] bg-studio-mist" />
                   <div className="mt-5 h-5 w-3/4 rounded-md bg-studio-mist" />
                   <div className="mt-3 h-4 w-1/2 rounded-md bg-studio-mist" />
-                  <div className="mt-6 h-10 w-36 rounded-full bg-studio-mist" />
+                  <div className="mt-6 h-[44px] w-36 rounded-full bg-studio-mist" />
                 </div>
               ))}
             </div>
@@ -372,22 +383,24 @@ export function ProductsClient() {
             <div className="mt-6 space-y-6">
               {/* Spotlight Featured Product Card (breaks uniform card monotony per R-14) */}
               {spotlightProduct && (
-                <article className="overflow-hidden rounded-[28px] bg-gallery-white">
-                  <div className="grid grid-cols-1 lg:grid-cols-12">
-                    <div className="bg-gallery-white p-4 sm:p-6 lg:col-span-6 lg:p-8">
-                      <div className="overflow-hidden rounded-[20px] bg-studio-mist">
+                <article className="overflow-hidden rounded-[28px] bg-gallery-white p-5 sm:p-6 lg:p-8">
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center lg:gap-8">
+                    <div className="lg:col-span-6">
+                      <div className="overflow-hidden rounded-[10px] bg-studio-mist">
                         <img
                           src={spotlightProduct.image}
                           alt={pickText(spotlightProduct.imageAlt, lang)}
-                          width={1200}
-                          height={896}
+                          width={spotlightProduct.imageWidth}
+                          height={spotlightProduct.imageHeight}
                           fetchPriority="high"
-                          className="block aspect-[4/3] w-full object-cover"
+                          className={`block aspect-[4/3] w-full object-cover ${
+                            spotlightProduct.imagePosition ?? "object-center"
+                          }`}
                         />
                       </div>
                     </div>
 
-                    <div className="flex flex-col justify-between p-6 pt-2 sm:p-8 lg:col-span-6 lg:p-10">
+                    <div className="flex flex-col justify-between lg:col-span-6 lg:py-2">
                       <div>
                         {spotlightProduct.launchTag && (
                           <p className="text-[12px] font-semibold text-launch-orange">
@@ -440,14 +453,16 @@ export function ProductsClient() {
                     className="flex flex-col justify-between overflow-hidden rounded-[28px] bg-gallery-white p-5 sm:p-6"
                   >
                     <div>
-                      <div className="overflow-hidden rounded-[20px] bg-studio-mist">
+                      <div className="overflow-hidden rounded-[10px] bg-studio-mist">
                         <img
                           src={product.image}
                           alt={pickText(product.imageAlt, lang)}
-                          width={1200}
-                          height={896}
+                          width={product.imageWidth}
+                          height={product.imageHeight}
                           loading="lazy"
-                          className="block aspect-[4/3] w-full object-cover"
+                          className={`block aspect-[4/3] w-full object-cover ${
+                            product.imagePosition ?? "object-center"
+                          }`}
                         />
                       </div>
 
@@ -538,19 +553,32 @@ export function ProductsClient() {
                 aria-label={pickText(copy.closeModal, lang)}
                 className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-steel bg-gallery-white text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
               >
-                <span aria-hidden="true" className="text-[20px] leading-none">
-                  &times;
-                </span>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4 4L12 12M12 4L4 12"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </button>
             </div>
 
-            <div className="mt-5 overflow-hidden rounded-[20px] bg-studio-mist">
+            <div className="mt-5 overflow-hidden rounded-[10px] bg-studio-mist">
               <img
                 src={activeProduct.image}
                 alt={pickText(activeProduct.imageAlt, lang)}
-                width={1200}
-                height={896}
-                className="block aspect-[4/3] w-full object-cover"
+                width={activeProduct.imageWidth}
+                height={activeProduct.imageHeight}
+                className={`block aspect-[4/3] w-full object-cover ${
+                  activeProduct.imagePosition ?? "object-center"
+                }`}
               />
             </div>
 
@@ -574,14 +602,14 @@ export function ProductsClient() {
                 >
                   <span
                     aria-hidden="true"
-                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ink"
+                    className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink"
                   />
                   <span>{line}</span>
                 </li>
               ))}
             </ul>
 
-            <dl className="mt-5 grid grid-cols-1 gap-4 rounded-[20px] bg-studio-mist p-5 sm:grid-cols-3">
+            <dl className="mt-5 grid grid-cols-1 gap-4 rounded-[10px] bg-studio-mist p-5 sm:grid-cols-3">
               <div>
                 <dt className="text-[12px] font-semibold text-slate">
                   {pickText(copy.specsLabels.material, lang)}

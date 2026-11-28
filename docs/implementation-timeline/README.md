@@ -9,6 +9,7 @@
 
 ## Recent Records
 
+- `2026-11-27` | [Fix UI geometry, monogram icon centering, SVG angles, carousel math, contrast, and icon/metadata wiring](storefront/2026-11-27-ui-geometry-icons-centering-contrast-and-metadata-fixes.md)
 - `2026-11-27` | [Refocus entire storefront on TikTok Live purchases, remove RM prices, and default to Bahasa Malaysia](storefront/2026-11-27-refocus-storefront-to-tiktok-live-and-remove-rm-prices.md)
 - `2026-11-27` | [Full-project audit, runtime and accessibility fixes, and unused file purge](storefront/2026-11-27-full-project-audit-fixes-and-cleanup.md)
 - `2026-11-27` | [Replace Highlights Slot 1 video with Edit/ads.mp4](storefront/2026-11-27-replace-slot1-video-with-ads-mp4.md)

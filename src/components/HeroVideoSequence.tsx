@@ -47,6 +47,7 @@ function getTargetDecodeSize(
 export function HeroVideoSequence() {
   const { lang } = useLanguage();
   const trackRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const segmentRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -148,24 +149,24 @@ export function HeroVideoSequence() {
       drawY = (ch - drawH) * 0.5;
     } else {
       const revealT = 1 - Math.pow(1 - progress, 2.2);
-      const portraitZoom = 1.78 + (1.2 - 1.78) * revealT;
+      const portraitZoom = 1.48 + (1.28 - 1.48) * revealT;
       const maxHeightScale = (ch * 0.62) / bitmap.height;
       scale = Math.min(
         coverScale,
         Math.max(
-          containScale * 1.18,
+          containScale * 1.24,
           Math.min(containScale * portraitZoom, maxHeightScale)
         )
       );
       drawW = bitmap.width * scale;
       drawH = bitmap.height * scale;
       drawX = (cw - drawW) * 0.5;
-      const targetBottom = ch * (0.925 - 0.015 * revealT);
-      const rawDrawY = targetBottom - drawH;
+      const targetCenterY = ch * (0.58 - 0.01 * revealT);
+      const rawDrawY = targetCenterY - drawH * 0.5;
       drawY =
         drawH > ch * 0.62
-          ? (ch - drawH) * 0.54
-          : Math.max(ch * 0.24, Math.min(rawDrawY, ch - drawH));
+          ? (ch - drawH) * 0.52
+          : Math.max(ch * 0.24, Math.min(rawDrawY, ch * 0.92 - drawH));
     }
 
     ctx.globalCompositeOperation = "source-over";
@@ -559,12 +560,14 @@ export function HeroVideoSequence() {
 
     const readTargetProgress = () => {
       const rect = track.getBoundingClientRect();
-      const stickyTop = 56;
+      const headerEl = document.querySelector("header");
+      const stickyTop = headerEl
+        ? Math.round(headerEl.getBoundingClientRect().height)
+        : 57;
       const viewportH = window.visualViewport?.height ?? window.innerHeight;
-      const scrollable = Math.max(
-        1,
-        track.offsetHeight - Math.max(1, viewportH - stickyTop)
-      );
+      const stageH =
+        stageRef.current?.offsetHeight ?? Math.max(1, viewportH - stickyTop);
+      const scrollable = Math.max(1, track.offsetHeight - stageH);
       const scrolled = Math.max(0, stickyTop - rect.top);
       const scrollProgress = Math.max(0, Math.min(1, scrolled / scrollable));
       return {
@@ -745,16 +748,17 @@ export function HeroVideoSequence() {
       style={reducedMotion ? undefined : { minHeight: `${RUNWAY_SVH}svh` }}
       className={
         reducedMotion
-          ? "relative w-full bg-[#121215] min-h-[calc(100dvh-3.5rem)]"
+          ? "relative w-full bg-[#121215] min-h-[calc(100dvh-57px)]"
           : "relative w-full bg-[#121215]"
       }
     >
-      {/* Full-viewport sticky hero stage sized so the entire 16:9 sequence shows uncropped */}
+      {/* Full-viewport sticky hero stage sized flush beneath the 57px header (56px bar + 1px border) */}
       <div
+        ref={stageRef}
         className={
           reducedMotion
-            ? "relative flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip bg-[#121215]"
-            : "sticky top-14 flex min-h-[calc(100dvh-3.5rem)] w-full flex-col justify-between overflow-x-clip bg-[#121215]"
+            ? "relative flex min-h-[calc(100dvh-57px)] w-full flex-col justify-between overflow-x-clip bg-[#121215]"
+            : "sticky top-[57px] flex min-h-[calc(100dvh-57px)] w-full flex-col justify-between overflow-x-clip bg-[#121215]"
         }
       >
         {/* Subtle brand-derived craft-studio ambient light washes (blush rose, champagne gold,
@@ -863,34 +867,34 @@ export function HeroVideoSequence() {
           }}
         />
 
-        {/* Top Editorial Copy & CTAs in front of the background video */}
-        <div className="relative z-10 w-full bg-[linear-gradient(180deg,rgba(18,18,21,0.84)_0%,rgba(18,18,21,0.56)_74%,rgba(18,18,21,0)_100%)] pb-8 pt-4 sm:pb-10 sm:pt-7 lg:pb-12 lg:pt-10">
+        {/* Top Editorial Copy & CTAs in front of the background video (>= 6.64:1 AA even over bright frames) */}
+        <div className="relative z-10 w-full bg-[linear-gradient(180deg,rgba(18,18,21,0.88)_0%,rgba(18,18,21,0.74)_76%,rgba(18,18,21,0)_100%)] pb-4 pt-3 sm:pb-8 sm:pt-6 lg:pb-10 lg:pt-9">
           <div className="mx-auto max-w-[980px] px-4 text-center sm:px-6">
             <p className="type-kicker text-gallery-white">
               {pickText(SITE_COPY.hero.kicker, lang)}
             </p>
             <h1
               id="hero-heading"
-              className="type-hero mx-auto mt-2 max-w-[16ch] text-gallery-white sm:mt-2.5"
+              className="type-hero mx-auto mt-1.5 max-w-[16ch] text-gallery-white sm:mt-2.5"
             >
               {pickText(SITE_COPY.hero.headline, lang)}
             </h1>
-            <p className="mx-auto mt-2.5 max-w-[48ch] text-[14px] leading-snug tracking-[-0.015em] text-control-gray sm:mt-3.5 sm:text-[17px] sm:leading-[1.45]">
+            <p className="mx-auto mt-2 max-w-[48ch] text-[14px] leading-snug tracking-[-0.015em] text-control-gray sm:mt-3.5 sm:text-[17px] sm:leading-[1.45]">
               {pickText(SITE_COPY.hero.subheadline, lang)}
             </p>
 
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 sm:mt-5 sm:gap-3.5">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:mt-5 sm:gap-3.5">
               <a
                 href={TIKTOK_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-4 py-2 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
                 {pickText(SITE_COPY.hero.primaryCta, lang)}
               </a>
               <Link
                 href="/products"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-[#121215]/70 px-5 py-2 text-[14px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-[#121215]/90 active:bg-[#121215] focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-[#121215]/70 px-4 py-2 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-[#121215]/90 active:bg-[#121215] focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
                 {pickText(SITE_COPY.hero.secondaryCta, lang)}
               </Link>
@@ -901,11 +905,11 @@ export function HeroVideoSequence() {
         {/* Open central showcase window separating top copy from foreground bottom caption */}
         <div
           aria-hidden="true"
-          className="pointer-events-none relative z-10 min-h-[120px] flex-1 sm:min-h-[150px] lg:min-h-[160px]"
+          className="pointer-events-none relative z-10 min-h-[72px] flex-1 sm:min-h-[120px] lg:min-h-[160px]"
         />
 
         {/* Centered Editorial Stage Signature overlaid in front of lower hero video */}
-        <div className="relative z-10 w-full bg-[linear-gradient(0deg,rgba(18,18,21,0.92)_0%,rgba(18,18,21,0.72)_64%,rgba(18,18,21,0)_100%)] pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10 sm:pb-6 sm:pt-12 lg:pb-8 lg:pt-14">
+        <div className="relative z-10 w-full bg-[linear-gradient(0deg,rgba(18,18,21,0.92)_0%,rgba(18,18,21,0.74)_66%,rgba(18,18,21,0)_100%)] pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 sm:pb-6 sm:pt-10 lg:pb-8 lg:pt-12">
           <div className="mx-auto flex max-w-[640px] flex-col items-center px-5 text-center sm:px-6">
             <div className="inline-flex items-center gap-2.5 text-[12px] font-medium tracking-[0.04em] text-studio-mist">
               <span className="tabular-nums text-control-gray">
@@ -913,14 +917,14 @@ export function HeroVideoSequence() {
               </span>
               <span
                 aria-hidden="true"
-                className="h-2.5 w-px bg-gallery-white/35"
+                className="h-2.5 w-px bg-gallery-white/40"
               />
               <span>{stageLabel}</span>
             </div>
 
             <p
               key={currentStage.id}
-              className="hero-stage-caption mt-1.5 max-w-[32ch] text-[15px] font-medium leading-snug tracking-[-0.015em] text-gallery-white sm:mt-2 sm:max-w-[42ch] sm:text-[18px]"
+              className="hero-stage-caption mt-1 max-w-[32ch] text-[15px] font-medium leading-snug tracking-[-0.015em] text-gallery-white sm:mt-2 sm:max-w-[42ch] sm:text-[18px]"
             >
               {pickText(currentStage.title, lang)}
             </p>
@@ -929,16 +933,16 @@ export function HeroVideoSequence() {
               {pickText(currentStage.body, lang)}
             </p>
 
-            {/* Whisper-thin 3-chapter hairline reflecting equal scroll thirds of the sequence */}
+            {/* Whisper-thin 3-chapter hairline reflecting equal scroll thirds of the sequence (>= 3.94:1 contrast) */}
             {!reducedMotion && (
               <div
                 aria-hidden="true"
-                className="mt-3 flex items-center justify-center gap-2 sm:mt-3.5"
+                className="mt-2.5 flex items-center justify-center gap-2 sm:mt-3.5"
               >
                 {stages.map((stage, idx) => (
                   <span
                     key={stage.id}
-                    className="block h-[2px] w-10 overflow-hidden rounded-full bg-gallery-white/25 sm:w-12"
+                    className="block h-[2px] w-10 overflow-hidden rounded-full bg-gallery-white/40 sm:w-12"
                   >
                     <span
                       ref={(node) => {
@@ -959,7 +963,7 @@ export function HeroVideoSequence() {
               <p
                 aria-live="polite"
                 aria-hidden={videoReady && hasScrolled}
-                className={`mt-2 text-[12px] tracking-[0.01em] text-control-gray transition-opacity duration-300 ${
+                className={`mt-1.5 text-[12px] tracking-[0.01em] text-control-gray transition-opacity duration-300 sm:mt-2 ${
                   !videoReady && renderMode !== "error"
                     ? "opacity-100"
                     : hasScrolled

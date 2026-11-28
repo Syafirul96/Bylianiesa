@@ -78,6 +78,13 @@
   select {
     scroll-margin-bottom: 120px;
   }
+
+  /* Hide native WebKit/Blink search cancel icon when a custom clear button is rendered */
+  .search-input-clean::-webkit-search-cancel-button,
+  .search-input-clean::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
 
 /* Skip link for keyboard navigation */
@@ -104,9 +111,9 @@
 .type-hero {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: clamp(1.9375rem, 5.6vw, 4.75rem);
+  font-size: clamp(1.75rem, 5.4vw, 5rem);
   line-height: 1.05;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
 }
 
 .type-section-heading {
@@ -157,23 +164,24 @@
   letter-spacing: -0.016em;
 }
 
-/* Highlights circular 3-card stage: zero teleport on the active card across all wraps (including Slot 3 -> Slot 1) */
+/* Highlights circular 3-card stage: header-aligned card width + scale-compensated step so adjacent peeks stay clean on all viewports */
 .highlights-viewport {
   container-type: inline-size;
-  --hl-gap: 12px;
-  --hl-card-w: min(calc(100cqi - 36px), 1096px);
+  --hl-gap: 10px;
+  --hl-card-w: min(calc(100cqi - 32px), 1096px);
+  --hl-step: calc(98.6% + var(--hl-gap));
 }
 
 @media (min-width: 640px) {
   .highlights-viewport {
-    --hl-gap: 18px;
-    --hl-card-w: min(calc(100cqi - 64px), 1096px);
+    --hl-gap: 14px;
+    --hl-card-w: min(calc(100cqi - 48px), 1096px);
   }
 }
 
 @media (min-width: 1024px) {
   .highlights-viewport {
-    --hl-gap: 24px;
+    --hl-gap: 20px;
     --hl-card-w: min(calc(100cqi - 64px), 1096px);
   }
 }
@@ -196,7 +204,7 @@
   --slot-offset: 0;
   --slot-scale: 1;
   transform: translate3d(
-      calc(var(--slot-offset) * (100% + var(--hl-gap)) + var(--drag-x, 0px)),
+      calc(var(--slot-offset) * var(--hl-step) + var(--drag-x, 0px)),
       0,
       0
     )
@@ -466,6 +474,10 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .highlights-viewport {
+    --hl-step: calc(100% + var(--hl-gap));
   }
 
   .highlights-slide[data-active="false"] {

@@ -16,6 +16,9 @@ export interface ProductItem {
   price: BilingualText;
   unit: BilingualText;
   image: string;
+  imageWidth: number;
+  imageHeight: number;
+  imagePosition?: string;
   imageAlt: BilingualText;
   summary: BilingualText;
   details: {
@@ -51,6 +54,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "Pick your design & name in TikTok Live",
     },
     image: "/images/products/custom-keychain.jpg",
+    imageWidth: 1200,
+    imageHeight: 896,
     imageAlt: {
       ms: "Keychain custom buatan tangan dengan manik pastel dan tag nama kulit merah jambu",
       en: "Handmade custom beaded keychain and blush leather name tag on a clean gallery tray",
@@ -106,6 +111,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "Per pack (pick designs in Live)",
     },
     image: "/images/products/charms-pack.jpg",
+    imageWidth: 1200,
+    imageHeight: 896,
     imageAlt: {
       ms: "Susunan charms resin kartun pastel comel termasuk beruang, reben, dan pencuci mulut di atas latar putih",
       en: "Studio flat-lay of assorted pastel resin cute charms including bears, bows, and mini desserts on white",
@@ -161,6 +168,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "50pcs, 100pcs & 200pcs packs in Live",
     },
     image: "/images/products/charms-pack.jpg",
+    imageWidth: 1200,
+    imageHeight: 896,
     imageAlt: {
       ms: "Pek borong charms resin comel pelbagai bentuk untuk stok crafter handmade",
       en: "Assorted bulk cute resin charms bundle arranged for handmade crafters",
@@ -212,6 +221,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "Per piece (mix colors in Live)",
     },
     image: "/images/products/lobster-clasps.jpg",
+    imageWidth: 1200,
+    imageHeight: 896,
     imageAlt: {
       ms: "Barisan cangkuk lobster clasp logam warna pastel merah jambu, biru, hijau pudina, ungu, kuning, dan hitam",
       en: "Three aligned rows of matte pastel coated metal lobster clasp hooks on white background",
@@ -263,6 +274,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "Beads, ball chains, jump rings & spacers",
     },
     image: "/images/products/diy-beads-kit.jpg",
+    imageWidth: 1200,
+    imageHeight: 896,
     imageAlt: {
       ms: "Bekas lutsinar berisi manik pastel, manik huruf, jump ring perak, rantai bebola, dan playar kraf",
       en: "Clear organizer tray with pastel beads, white alphabet letter beads, silver jump rings, ball chains, and pliers",
@@ -318,6 +331,9 @@ export const PRODUCTS: ProductItem[] = [
       en: "Pre-assembled with clasp or ball chain",
     },
     image: "/images/products/craft-atelier.jpg",
+    imageWidth: 1376,
+    imageHeight: 768,
+    imagePosition: "object-right",
     imageAlt: {
       ms: "Susunan keychain comel siap pasang bersama charm pastel dan rantai logam di meja studio putih",
       en: "Finished cute pastel keychains laid out with charms and metal chains on a clean white studio desk",

@@ -1,0 +1,22 @@
+{
+  "name": "Bylianiesa",
+  "short_name": "Bylianiesa",
+  "description": "Saluran rasmi ke akaun TikTok Bylianiesa. Follow untuk notifikasi Live, voucher dalam Live, dan belian charm serta bahan DIY.",
+  "lang": "ms",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

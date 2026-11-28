@@ -774,11 +774,12 @@ export function HighlightsCarousel() {
     const vpEl = viewportRef.current;
     if (stageEl && vpEl) {
       const gap = parseFloat(
-        window.getComputedStyle(vpEl).getPropertyValue("--hl-gap") || "16"
+        window.getComputedStyle(vpEl).getPropertyValue("--hl-gap") || "14"
       );
       const width = stageEl.getBoundingClientRect().width;
       if (width > 0) {
-        return width + (Number.isFinite(gap) ? gap : 16);
+        const scaleFactor = reducedMotionRef.current ? 1 : 0.986;
+        return width * scaleFactor + (Number.isFinite(gap) ? gap : 14);
       }
     }
     return viewportRef.current?.clientWidth || 360;
@@ -1049,7 +1050,7 @@ export function HighlightsCarousel() {
             draggable={false}
             className="pointer-events-none absolute inset-0 block h-full w-full object-cover object-center"
           />
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-32 bg-[linear-gradient(180deg,rgba(255,255,255,0.84)_0%,rgba(255,255,255,0.56)_58%,rgba(255,255,255,0)_100%)]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-44 bg-[linear-gradient(180deg,rgba(255,255,255,0.88)_0%,rgba(255,255,255,0.76)_48%,rgba(255,255,255,0.62)_74%,rgba(255,255,255,0.22)_90%,rgba(255,255,255,0)_100%)] sm:h-48 lg:h-56" />
           <div className="pointer-events-none absolute inset-0 z-20 rounded-[28px] ring-1 ring-inset ring-white/45" />
         </div>
       </div>
@@ -1099,7 +1100,7 @@ export function HighlightsCarousel() {
         <div
           ref={stageRef}
           data-dragging={isDragging ? "true" : "false"}
-          className="highlights-stage mx-auto aspect-[4/5] min-h-[440px] sm:aspect-[4/3] sm:min-h-[500px] lg:aspect-[16/9] lg:min-h-[560px] lg:max-h-[620px]"
+          className="highlights-stage mx-auto aspect-[4/3] min-h-[300px] sm:aspect-[16/10] sm:min-h-[400px] lg:aspect-[16/9] lg:min-h-[540px] lg:max-h-[620px]"
         >
           {renderGhostPeek(layout.ghostLeft, "left")}
           {renderGhostPeek(layout.ghostRight, "right")}
@@ -1197,8 +1198,8 @@ export function HighlightsCarousel() {
                   )}
                 </div>
 
-                {/* Silky multi-stop gallery top veil (>= 5.20:1 WCAG AA even over pure black frames) */}
-                <div className="relative z-20 flex justify-center bg-[linear-gradient(180deg,rgba(255,255,255,0.84)_0%,rgba(255,255,255,0.68)_42%,rgba(255,255,255,0.56)_66%,rgba(255,255,255,0.16)_86%,rgba(255,255,255,0)_100%)] px-6 pb-16 pt-8 text-center sm:px-10 sm:pb-20 sm:pt-10 lg:px-14 lg:pb-24 lg:pt-12">
+                {/* Silky multi-stop gallery top veil (>= 6.38:1 WCAG AA through 74% even over pure black frames) */}
+                <div className="relative z-20 flex justify-center bg-[linear-gradient(180deg,rgba(255,255,255,0.88)_0%,rgba(255,255,255,0.76)_48%,rgba(255,255,255,0.62)_74%,rgba(255,255,255,0.22)_90%,rgba(255,255,255,0)_100%)] px-6 pb-16 pt-8 text-center sm:px-10 sm:pb-20 sm:pt-10 lg:px-14 lg:pb-24 lg:pt-12">
                   <h3 className="type-feature-heading max-w-[18ch] text-balance text-ink sm:max-w-[22ch] lg:max-w-[24ch]">
                     <span className="sr-only">{titleText}</span>
                     <span aria-hidden="true">
@@ -1291,7 +1292,7 @@ export function HighlightsCarousel() {
           <div
             role="tablist"
             aria-label={pickText(SITE_COPY.highlights.heading, lang)}
-            className="inline-flex h-12 items-center rounded-[36px] bg-[#d2d2d7]/65 px-2"
+            className="inline-flex h-12 items-center gap-1 rounded-full bg-[#d2d2d7]/65 px-1.5"
           >
             {cards.map((card, index) => {
               const isSelected = index === activeIndex;
@@ -1308,7 +1309,7 @@ export function HighlightsCarousel() {
                   onClick={() => selectSlide(index)}
                   onKeyDown={(e) => handleTabKeyDown(e, index)}
                   className={`flex min-h-[44px] items-center justify-center rounded-full transition-[min-width,background-color] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-ink/10 active:bg-ink/20 ${
-                    isSelected ? "min-w-[68px]" : "min-w-[44px]"
+                    isSelected ? "min-w-[84px]" : "min-w-[44px]"
                   }`}
                 >
                   <span
@@ -1346,24 +1347,24 @@ export function HighlightsCarousel() {
           >
             {isPaused ? (
               <svg
-                width="15"
-                height="15"
-                viewBox="0 0 14 14"
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
                 fill="currentColor"
                 aria-hidden="true"
               >
-                <path d="M4.2 2.4L11.6 7L4.2 11.6V2.4Z" />
+                <path d="M5.34 3.4L13.31 8L5.34 12.6V3.4Z" />
               </svg>
             ) : (
               <svg
-                width="15"
-                height="15"
-                viewBox="0 0 14 14"
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
                 fill="currentColor"
                 aria-hidden="true"
               >
-                <rect x="3" y="2.4" width="2.75" height="9.2" rx="0.95" />
-                <rect x="8.25" y="2.4" width="2.75" height="9.2" rx="0.95" />
+                <rect x="4" y="3" width="3" height="10" rx="1" />
+                <rect x="9" y="3" width="3" height="10" rx="1" />
               </svg>
             )}
           </button>

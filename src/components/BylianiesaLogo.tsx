@@ -4,31 +4,30 @@ interface BylianiesaLogoProps {
 
 export function BylianiesaLogo({ compact = false }: BylianiesaLogoProps) {
   return (
-    <span className="inline-flex items-center gap-2.5 text-ink select-none">
+    <span className="inline-flex items-center gap-2 text-ink select-none">
       <svg
-        width={compact ? 24 : 28}
-        height={compact ? 24 : 28}
-        viewBox="0 0 32 32"
+        width={compact ? 19 : 23}
+        height={compact ? 23 : 28}
+        viewBox="7.2 5.4 17.6 21.2"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
         className="shrink-0"
       >
         <path
-          d="M10.5 6.5V25.5M10.5 6.5H17.2C20.2 6.5 22.3 8.1 22.3 10.6C22.3 12.9 20.4 14.7 17.5 15.1C14.8 15.4 12.6 15.3 10.5 15.3M16.6 15.2C20.5 15.4 23.2 17.4 23.2 20.5C23.2 23.5 20.7 25.5 17.2 25.5H10.5"
+          d="M18.15 15.6H12.2V6.5H18.15C20.66 6.5 22.7 8.54 22.7 11.05C22.7 13.56 20.66 15.6 18.15 15.6ZM12.2 15.6H18.15C21.22 15.6 23.7 17.82 23.7 20.55C23.7 23.28 21.22 25.5 18.15 25.5H12.2V15.6Z"
           stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
+          strokeWidth="1.9"
           strokeLinejoin="round"
         />
-        <circle cx="8.2" cy="25.5" r="1.25" fill="currentColor" />
+        <circle cx="8.65" cy="25.25" r="1.2" fill="currentColor" />
       </svg>
       <span
-        className="font-semibold tracking-[-0.025em] text-ink"
+        className="font-semibold tracking-[0.012em] text-ink"
         style={{
           fontFamily: "var(--font-display)",
           fontSize: compact ? "1.0625rem" : "1.1875rem",
-          lineHeight: 1.1,
+          lineHeight: 1.21,
         }}
       >
         Bylianiesa

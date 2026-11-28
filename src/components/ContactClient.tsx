@@ -208,7 +208,7 @@ export function ContactClient() {
       </section>
 
       {/* Split Editorial Studio Info + Form (#f5f5f7 Studio Mist) */}
-      <section className="bg-studio-mist pb-24 pt-10 sm:pt-14 lg:pb-24 lg:pt-16">
+      <section className="bg-studio-mist py-10 sm:py-14 lg:py-16">
         <div className="mx-auto grid max-w-[1160px] grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
           {/* Left: Studio Channels */}
           <aside className="space-y-4 lg:col-span-5">
@@ -271,7 +271,7 @@ export function ContactClient() {
 
             {formattedBrief ? (
               <div className="mt-6 space-y-5" aria-live="polite">
-                <div className="rounded-[20px] border border-hairline-silver bg-studio-mist p-5">
+                <div className="rounded-[10px] border border-hairline-silver bg-studio-mist p-5">
                   <p className="text-[16px] font-semibold text-ink">
                     {pickText(formCopy.successTitle, lang)}
                   </p>
@@ -280,7 +280,7 @@ export function ContactClient() {
                   </p>
                 </div>
 
-                <pre className="overflow-x-auto whitespace-pre-wrap rounded-[20px] border border-hairline-silver bg-paper-frost p-5 font-sans text-[14px] leading-relaxed text-ink">
+                <pre className="overflow-x-auto whitespace-pre-wrap rounded-[10px] border border-hairline-silver bg-paper-frost p-5 font-sans text-[14px] leading-relaxed text-ink">
                   {formattedBrief}
                 </pre>
 
@@ -331,7 +331,7 @@ export function ContactClient() {
                     ref={errorSummaryRef}
                     role="alert"
                     tabIndex={-1}
-                    className="rounded-[20px] border border-launch-orange bg-studio-mist p-4 text-[14px] text-ink"
+                    className="rounded-[10px] border border-launch-orange bg-studio-mist p-4 text-[14px] text-ink"
                   >
                     <p className="font-semibold text-launch-orange">
                       {pickText(formCopy.errors.summaryPrefix, lang)}
@@ -370,7 +370,7 @@ export function ContactClient() {
                         errors.name ? "contact-name-error" : undefined
                       }
                       placeholder={pickText(formCopy.namePlaceholder, lang)}
-                      className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                      className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
                     {errors.name && (
                       <p
@@ -409,7 +409,7 @@ export function ContactClient() {
                         errors.contact ? "contact-channel-error" : undefined
                       }
                       placeholder={pickText(formCopy.contactPlaceholder, lang)}
-                      className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                      className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
                     {errors.contact && (
                       <p
@@ -429,19 +429,37 @@ export function ContactClient() {
                   >
                     {pickText(formCopy.topicLabel, lang)}
                   </label>
-                  <select
-                    id="contact-topic"
-                    name="topic"
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value as TopicKey)}
-                    className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink"
-                  >
-                    {(Object.keys(formCopy.topics) as TopicKey[]).map((key) => (
-                      <option key={key} value={key}>
-                        {pickText(formCopy.topics[key], lang)}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      id="contact-topic"
+                      name="topic"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value as TopicKey)}
+                      className="min-h-[46px] w-full appearance-none rounded-[10px] border border-steel bg-gallery-white pl-4 pr-11 text-[15px] text-ink"
+                    >
+                      {(Object.keys(formCopy.topics) as TopicKey[]).map((key) => (
+                        <option key={key} value={key}>
+                          {pickText(formCopy.topics[key], lang)}
+                        </option>
+                      ))}
+                    </select>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate"
+                    >
+                      <path
+                        d="M4 6L8 10L12 6"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -459,7 +477,7 @@ export function ContactClient() {
                       value={product}
                       onChange={(e) => setProduct(e.target.value)}
                       placeholder={pickText(formCopy.productPlaceholder, lang)}
-                      className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                      className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
                   </div>
 
@@ -477,7 +495,7 @@ export function ContactClient() {
                       value={quantity}
                       onChange={(e) => setQuantity(e.target.value)}
                       placeholder={pickText(formCopy.quantityPlaceholder, lang)}
-                      className="min-h-[46px] w-full rounded-[12px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                      className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
                   </div>
                 </div>
@@ -506,7 +524,7 @@ export function ContactClient() {
                       errors.message ? "contact-message-error" : undefined
                     }
                     placeholder={pickText(formCopy.messagePlaceholder, lang)}
-                    className="w-full rounded-[12px] border border-steel bg-gallery-white p-4 text-[15px] text-ink placeholder:text-slate"
+                    className="w-full rounded-[10px] border border-steel bg-gallery-white p-4 text-[15px] text-ink placeholder:text-slate"
                   />
                   {errors.message && (
                     <p
