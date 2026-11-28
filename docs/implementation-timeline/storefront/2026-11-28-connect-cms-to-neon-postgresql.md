@@ -50,3 +50,9 @@ Add durable Neon PostgreSQL persistence for Bylianiesa CMS content and uploaded 
 ## Related documentation
 
 - [2026-11-28: Add protected Admin Panel and CMS persistence layer](2026-11-28-add-admin-panel-and-cms.md)
+
+## Live Provisioning & Verification (2026-11-28)
+
+- Provisioned Neon PostgreSQL Free (`free_v3`, region `sin1` / `ap-southeast-1`, `auth=false`, resource `bylianiesa-neon`) via Vercel Marketplace CLI and connected `DATABASE_URL` / `POSTGRES_URL` across `Production`, `Preview`, and `Development` for `aa-collection/bylianiesa`.
+- Pulled development env variables into `.env.development.local`, synced `DATABASE_URL` into gitignored `.env.local`, and initialized schema via `npm run db:init` (`Neon PostgreSQL schema ready. Verified tables: cms_documents, cms_media`).
+- Executed live end-to-end verification (`verify-neon-live.mjs`) against `next start` and the live Singapore Neon database: verified `storage.backend === "neon"`, `writable: true`, PNG upload/read in `cms_media` (`BYTEA`), CMS upsert + `MS -> EN` auto-translation in `cms_documents` (`JSONB`), `/products` and `/admin` SSR rendering (`Neon PostgreSQL (Awan)`), and clean reset (`FINAL_NEON_ROW_COUNTS: { docs: 0, media: 0 }`).
