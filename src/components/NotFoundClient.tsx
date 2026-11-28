@@ -17,8 +17,8 @@ export function NotFoundClient() {
       </h1>
       <p className="type-body mx-auto mt-4 max-w-[48ch] text-slate">
         {lang === "ms"
-          ? "Pautan mungkin sudah berubah. Terus masuk ke akaun TikTok Bylianiesa untuk follow bagi notifikasi Live, voucher Live, dan pembelian semasa Live, atau kembali ke halaman utama."
-          : "The link may have moved. Head straight to Bylianiesa on TikTok to follow for Live notifications, Live vouchers, and Live shopping, or return home."}
+          ? "Pautan mungkin sudah berubah. Terus masuk ke sesi TikTok Live Bylianiesa untuk membeli secara langsung, atau kembali ke halaman utama."
+          : "The link may have moved. Head straight to Bylianiesa TikTok Live to shop directly, or return home."}
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <a

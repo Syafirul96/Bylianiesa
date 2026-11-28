@@ -26,8 +26,8 @@ export default function GlobalRouteError({
       </h1>
       <p className="type-body mx-auto mt-4 max-w-[48ch] text-slate">
         {lang === "ms"
-          ? "Anda boleh cuba muat semula halaman ini atau terus masuk ke akaun TikTok Bylianiesa untuk follow, dapatkan notifikasi serta voucher Live, dan membeli semasa Live."
-          : "Try reloading this page, or head straight to Bylianiesa on TikTok to follow for Live alerts, Live vouchers, and Live shopping."}
+          ? "Anda boleh cuba muat semula halaman ini atau terus masuk ke sesi TikTok Live Bylianiesa untuk lihat stok dan membeli secara langsung."
+          : "Try reloading this page, or head straight to Bylianiesa TikTok Live to inspect stock and shop directly."}
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <a

@@ -44,7 +44,6 @@ export function MaterialFocusTabs() {
           </p>
         </div>
 
-        {/* Section Anchor / Tab Navigation (DESIGN.md horizontal quiet tabs) */}
         <div
           role="tablist"
           aria-label={pickText(SITE_COPY.materials.heading, lang)}
@@ -75,7 +74,6 @@ export function MaterialFocusTabs() {
           })}
         </div>
 
-        {/* Active Tab Panel */}
         <div
           key={activeTab.id}
           id={`material-panel-${activeTab.id}`}

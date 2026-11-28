@@ -46,13 +46,10 @@ export function HomeClient() {
 
   return (
     <div>
-      {/* 1. Full-Page Scroll Background Video Hero */}
       <HeroVideoSequence />
 
-      {/* 2. Highlights Stage (#f5f5f7) */}
       <HighlightsCarousel />
 
-      {/* 3. TikTok Studio & Live Editorial Showcase (#ffffff) */}
       <section
         ref={storySectionRef}
         aria-labelledby="story-heading"
@@ -109,10 +106,8 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* 4. Material & Craft Focus Tabs (#f5f5f7) */}
       <MaterialFocusTabs />
 
-      {/* 5. Deliberate Studio Closure Band (#ffffff) */}
       <section
         aria-labelledby="closing-heading"
         className="bg-gallery-white py-16 sm:py-20 lg:py-[90px]"

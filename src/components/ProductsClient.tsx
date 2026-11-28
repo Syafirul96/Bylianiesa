@@ -214,7 +214,6 @@ export function ProductsClient() {
       <Suspense fallback={null}>
         <ProductsCategoryUrlSync onUrlCategory={handleUrlCategory} />
       </Suspense>
-      {/* Page Header */}
       <section className="mx-auto max-w-[1160px] px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-12">
         <p className="type-kicker text-ink">{pickText(copy.kicker, lang)}</p>
         <h1 className="type-hero mt-3 max-w-[18ch] text-ink">
@@ -228,13 +227,11 @@ export function ProductsClient() {
         </p>
       </section>
 
-      {/* Catalog Controls + Gallery Stage (#f5f5f7 Studio Mist) */}
       <section
         aria-label={pickText(copy.kicker, lang)}
         className="bg-studio-mist py-10 sm:py-14 lg:py-16"
       >
         <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
-          {/* Filter + Search Bar */}
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div
               role="group"
@@ -304,7 +301,6 @@ export function ProductsClient() {
             </div>
           </div>
 
-          {/* Live Status Count */}
           <p
             aria-live="polite"
             className="mt-6 text-[13px] font-medium text-slate"
@@ -314,7 +310,6 @@ export function ProductsClient() {
               : `${filteredProducts.length} ${pickText(copy.resultsCount, lang)}`}
           </p>
 
-          {/* Error State (R-27) */}
           {catalogError ? (
             <div
               role="alert"
@@ -327,25 +322,24 @@ export function ProductsClient() {
                 {pickText(copy.states.errorBody, lang)}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="min-h-[44px] rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
-                >
-                  {pickText(copy.states.errorRetry, lang)}
-                </button>
                 <a
                   href={TIKTOK_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] items-center rounded-full border border-steel px-5 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                  className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
                 >
                   {pickText(SITE_COPY.nav.primaryCta, lang)}
                 </a>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="min-h-[44px] rounded-full bg-ink px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
+                >
+                  {pickText(copy.states.errorRetry, lang)}
+                </button>
               </div>
             </div>
           ) : isUpdating ? (
-            /* Loading State (R-27) */
             <div
               aria-busy="true"
               className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
@@ -363,7 +357,6 @@ export function ProductsClient() {
               ))}
             </div>
           ) : filteredProducts.length === 0 ? (
-            /* Empty State (R-27) */
             <div className="mt-6 rounded-[28px] bg-gallery-white p-8 text-center sm:p-12">
               <h2 className="text-[22px] font-semibold text-ink">
                 {pickText(copy.states.emptyTitle, lang)}
@@ -374,7 +367,7 @@ export function ProductsClient() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-6 min-h-[44px] rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                className="mt-6 min-h-[44px] rounded-full bg-ink px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
               >
                 {pickText(copy.states.emptyReset, lang)}
               </button>
@@ -445,9 +438,8 @@ export function ProductsClient() {
                 </article>
               )}
 
-              {/* Responsive 1 -> 2 -> 3 Column Gallery Grid (mobile, tablet, desktop) */}
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {gridProducts.map((product) => (
+                {gridProducts.map((product, idx) => (
                   <article
                     key={product.id}
                     className="flex flex-col justify-between overflow-hidden rounded-[28px] bg-gallery-white p-5 sm:p-6"
@@ -459,7 +451,10 @@ export function ProductsClient() {
                           alt={pickText(product.imageAlt, lang)}
                           width={product.imageWidth}
                           height={product.imageHeight}
-                          loading="lazy"
+                          loading={!spotlightProduct && idx < 2 ? "eager" : "lazy"}
+                          fetchPriority={
+                            !spotlightProduct && idx === 0 ? "high" : undefined
+                          }
                           className={`block aspect-[4/3] w-full object-cover ${
                             product.imagePosition ?? "object-center"
                           }`}

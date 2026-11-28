@@ -761,73 +761,25 @@ export function HeroVideoSequence() {
             : "sticky top-[57px] flex min-h-[calc(100dvh-57px)] w-full flex-col justify-between overflow-x-clip bg-[#121215]"
         }
       >
-        {/* Subtle brand-derived craft-studio ambient light washes (blush rose, champagne gold,
-            studio sky & soft mint from Bylianiesa charms/clasps) shifting gently with scroll stage */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-        >
-          {/* Stage 01 wash: warm blush rose upper-left, champagne gold upper-right, soft sky-mint below */}
-          <div
-            className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-              activeStage === 0 || reducedMotion ? "opacity-100" : "opacity-0"
-            }`}
-            style={{
-              backgroundImage: [
-                "radial-gradient(64% 48% at 14% 12%, rgba(236, 140, 172, 0.22) 0%, rgba(236, 140, 172, 0) 70%)",
-                "radial-gradient(60% 46% at 86% 16%, rgba(234, 178, 104, 0.19) 0%, rgba(234, 178, 104, 0) 68%)",
-                "radial-gradient(58% 44% at 22% 92%, rgba(88, 170, 232, 0.21) 0%, rgba(88, 170, 232, 0) 70%)",
-                "radial-gradient(54% 42% at 80% 88%, rgba(112, 206, 180, 0.17) 0%, rgba(112, 206, 180, 0) 68%)",
-              ].join(", "),
-            }}
-          />
 
-          {/* Stage 02 wash: cool studio sky upper-left, warm champagne right, blush rose lower-left */}
-          <div
-            className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-              activeStage === 1 && !reducedMotion ? "opacity-100" : "opacity-0"
-            }`}
-            style={{
-              backgroundImage: [
-                "radial-gradient(62% 48% at 18% 14%, rgba(88, 170, 232, 0.21) 0%, rgba(88, 170, 232, 0) 70%)",
-                "radial-gradient(60% 46% at 84% 20%, rgba(234, 178, 104, 0.20) 0%, rgba(234, 178, 104, 0) 68%)",
-                "radial-gradient(58% 44% at 22% 88%, rgba(236, 140, 172, 0.20) 0%, rgba(236, 140, 172, 0) 70%)",
-                "radial-gradient(54% 42% at 78% 86%, rgba(112, 206, 180, 0.18) 0%, rgba(112, 206, 180, 0) 68%)",
-              ].join(", "),
-            }}
-          />
-
-          {/* Stage 03 wash: balanced pastel mint, blush rose, and champagne craft palette */}
-          <div
-            className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-              activeStage === 2 && !reducedMotion ? "opacity-100" : "opacity-0"
-            }`}
-            style={{
-              backgroundImage: [
-                "radial-gradient(64% 48% at 16% 16%, rgba(112, 206, 180, 0.21) 0%, rgba(112, 206, 180, 0) 70%)",
-                "radial-gradient(60% 46% at 84% 14%, rgba(236, 140, 172, 0.21) 0%, rgba(236, 140, 172, 0) 68%)",
-                "radial-gradient(58% 44% at 28% 90%, rgba(234, 178, 104, 0.19) 0%, rgba(234, 178, 104, 0) 70%)",
-                "radial-gradient(56% 42% at 78% 90%, rgba(88, 170, 232, 0.20) 0%, rgba(88, 170, 232, 0) 68%)",
-              ].join(", "),
-            }}
-          />
-        </div>
-
-        {/* Full-stage MP4 background layer behind foreground copy across all viewports */}
+        {/* SSR hero poster (R-40 LCP) sits behind the scroll-scrubbed canvas/video and stays active on fallback */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[1] h-full w-full overflow-hidden"
         >
-          {renderMode === "error" ? (
-            <img
-              src="/images/products/craft-atelier.jpg"
-              alt=""
-              width={1376}
-              height={768}
-              fetchPriority="high"
-              className="hero-media-feather h-full w-full object-contain object-[50%_76%] opacity-75 lg:object-cover lg:object-center"
-            />
-          ) : renderMode === "video" ? (
+          <img
+            src="/images/hero-poster.jpg"
+            alt=""
+            width={1280}
+            height={720}
+            fetchPriority="high"
+            decoding="async"
+            className={`hero-media-feather absolute inset-0 h-full w-full object-contain object-[50%_58%] transition-opacity duration-300 lg:object-cover lg:object-center ${
+              videoReady && renderMode !== "error" ? "opacity-0" : "opacity-100"
+            }`}
+          />
+
+          {renderMode === "video" ? (
             <video
               ref={videoRef}
               src={HERO_VIDEO_URL}
@@ -839,35 +791,23 @@ export function HeroVideoSequence() {
               disablePictureInPicture
               disableRemotePlayback
               tabIndex={-1}
-              className="hero-media-feather h-full w-full object-contain object-[50%_76%] lg:object-cover lg:object-center"
+              className={`hero-media-feather relative h-full w-full object-contain object-[50%_58%] transition-opacity duration-300 lg:object-cover lg:object-center ${
+                videoReady ? "opacity-100" : "opacity-0"
+              }`}
             />
-          ) : (
+          ) : renderMode === "canvas" ? (
             <canvas
               ref={canvasRef}
               width={1280}
               height={720}
-              className={`block h-full w-full transition-opacity duration-300 ${
+              className={`relative block h-full w-full transition-opacity duration-300 ${
                 videoReady ? "opacity-100" : "opacity-0"
               }`}
             />
-          )}
+          ) : null}
         </div>
 
-        {/* Subtle peripheral color veil so wide viewports keep soft edge warmth without tinting center product */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[5] hidden lg:block"
-          style={{
-            backgroundImage: [
-              "radial-gradient(48% 36% at 10% 10%, rgba(236, 140, 172, 0.14) 0%, rgba(236, 140, 172, 0) 70%)",
-              "radial-gradient(48% 36% at 90% 12%, rgba(234, 178, 104, 0.13) 0%, rgba(234, 178, 104, 0) 70%)",
-              "radial-gradient(46% 34% at 16% 92%, rgba(88, 170, 232, 0.13) 0%, rgba(88, 170, 232, 0) 70%)",
-              "radial-gradient(46% 34% at 86% 90%, rgba(112, 206, 180, 0.11) 0%, rgba(112, 206, 180, 0) 70%)",
-            ].join(", "),
-          }}
-        />
-
-        {/* Top Editorial Copy & CTAs in front of the background video (>= 6.64:1 AA even over bright frames) */}
+        {/* Readability scrim keeps foreground copy >= 6.64:1 WCAG AA over bright frames */}
         <div className="relative z-10 w-full bg-[linear-gradient(180deg,rgba(18,18,21,0.88)_0%,rgba(18,18,21,0.74)_76%,rgba(18,18,21,0)_100%)] pb-4 pt-3 sm:pb-8 sm:pt-6 lg:pb-10 lg:pt-9">
           <div className="mx-auto max-w-[980px] px-4 text-center sm:px-6">
             <p className="type-kicker text-gallery-white">

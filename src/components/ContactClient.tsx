@@ -28,10 +28,12 @@ function ContactQuerySync({
   return null;
 }
 
+type FormErrorKey = "nameRequired" | "contactRequired" | "messageRequired";
+
 interface FormErrors {
-  name?: string;
-  contact?: string;
-  message?: string;
+  name?: FormErrorKey;
+  contact?: FormErrorKey;
+  message?: FormErrorKey;
 }
 
 export function ContactClient() {
@@ -78,16 +80,16 @@ export function ContactClient() {
   const validate = (): FormErrors => {
     const next: FormErrors = {};
     if (name.trim().length < 2) {
-      next.name = pickText(formCopy.errors.nameRequired, lang);
+      next.name = "nameRequired";
     }
     const trimmedContact = contact.trim();
     const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedContact);
     const looksLikePhone = /[0-9]{8,}/.test(trimmedContact.replace(/\D/g, ""));
     if (!looksLikeEmail && !looksLikePhone) {
-      next.contact = pickText(formCopy.errors.contactRequired, lang);
+      next.contact = "contactRequired";
     }
     if (message.trim().length < 10) {
-      next.message = pickText(formCopy.errors.messageRequired, lang);
+      next.message = "messageRequired";
     }
     return next;
   };
@@ -189,14 +191,22 @@ export function ContactClient() {
     setMessage("");
   };
 
-  const errorList = Object.values(errors).filter(Boolean);
+  const resolvedErrors = {
+    name: errors.name ? pickText(formCopy.errors[errors.name], lang) : undefined,
+    contact: errors.contact
+      ? pickText(formCopy.errors[errors.contact], lang)
+      : undefined,
+    message: errors.message
+      ? pickText(formCopy.errors[errors.message], lang)
+      : undefined,
+  };
+  const errorList = Object.values(resolvedErrors).filter(Boolean) as string[];
 
   return (
     <div className="bg-gallery-white">
       <Suspense fallback={null}>
         <ContactQuerySync onSync={handleQuerySync} />
       </Suspense>
-      {/* Page Header */}
       <section className="mx-auto max-w-[1160px] px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-12">
         <p className="type-kicker text-ink">{pickText(copy.kicker, lang)}</p>
         <h1 className="type-hero mt-3 max-w-[18ch] text-ink">
@@ -207,10 +217,8 @@ export function ContactClient() {
         </p>
       </section>
 
-      {/* Split Editorial Studio Info + Form (#f5f5f7 Studio Mist) */}
       <section className="bg-studio-mist py-10 sm:py-14 lg:py-16">
         <div className="mx-auto grid max-w-[1160px] grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
-          {/* Left: Studio Channels */}
           <aside className="space-y-4 lg:col-span-5">
             <h2 className="text-[22px] font-semibold tracking-[-0.015em] text-ink">
               {pickText(copy.channelsHeading, lang)}
@@ -263,7 +271,6 @@ export function ContactClient() {
             </div>
           </aside>
 
-          {/* Right: Accessible Inquiry Form */}
           <div className="rounded-[28px] bg-gallery-white p-6 sm:p-8 lg:col-span-7 lg:p-10">
             <h2 className="text-[24px] font-semibold tracking-[-0.015em] text-ink">
               {pickText(formCopy.heading, lang)}
@@ -289,14 +296,14 @@ export function ContactClient() {
                     href={`${WHATSAPP_URL}?text=${encodeURIComponent(formattedBrief)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
                   >
                     {pickText(formCopy.sendWhatsApp, lang)}
                   </a>
                   <button
                     type="button"
                     onClick={handleCopyBrief}
-                    className="min-h-[44px] rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
+                    className="min-h-[44px] rounded-full border border-steel px-5 py-2.5 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
                   >
                     {copied
                       ? pickText(formCopy.copiedBrief, lang)
@@ -372,12 +379,12 @@ export function ContactClient() {
                       placeholder={pickText(formCopy.namePlaceholder, lang)}
                       className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
-                    {errors.name && (
+                    {resolvedErrors.name && (
                       <p
                         id="contact-name-error"
                         className="mt-1.5 text-[13px] font-medium text-launch-orange"
                       >
-                        {errors.name}
+                        {resolvedErrors.name}
                       </p>
                     )}
                   </div>
@@ -411,12 +418,12 @@ export function ContactClient() {
                       placeholder={pickText(formCopy.contactPlaceholder, lang)}
                       className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
                     />
-                    {errors.contact && (
+                    {resolvedErrors.contact && (
                       <p
                         id="contact-channel-error"
                         className="mt-1.5 text-[13px] font-medium text-launch-orange"
                       >
-                        {errors.contact}
+                        {resolvedErrors.contact}
                       </p>
                     )}
                   </div>
@@ -526,12 +533,12 @@ export function ContactClient() {
                     placeholder={pickText(formCopy.messagePlaceholder, lang)}
                     className="w-full rounded-[10px] border border-steel bg-gallery-white p-4 text-[15px] text-ink placeholder:text-slate"
                   />
-                  {errors.message && (
+                  {resolvedErrors.message && (
                     <p
                       id="contact-message-error"
                       className="mt-1.5 text-[13px] font-medium text-launch-orange"
                     >
-                      {errors.message}
+                      {resolvedErrors.message}
                     </p>
                   )}
                 </div>
@@ -540,7 +547,7 @@ export function ContactClient() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="min-h-[48px] w-full rounded-full bg-pricing-blue px-6 py-3 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 disabled:bg-control-gray disabled:text-[#525256] sm:w-auto"
+                    className="min-h-[48px] w-full rounded-full bg-ink px-6 py-3 text-[15px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85 disabled:bg-control-gray disabled:text-[#525256] sm:w-auto"
                   >
                     {submitting
                       ? pickText(formCopy.submitBusy, lang)

@@ -135,7 +135,7 @@ export const PRODUCTS: ProductItem[] = [
     },
     specs: {
       material: {
-        ms: "Resin berkualiti dengan kemasan licin",
+        ms: "Resin acuan dengan kemasan licin",
         en: "Smooth-finish molded resin",
       },
       minimumOrder: {

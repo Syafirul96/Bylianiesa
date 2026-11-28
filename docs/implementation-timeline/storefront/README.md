@@ -1,10 +1,11 @@
 # Storefront Timeline
 
 > Scope: Public routes (`/`, `/products`, `/contact`), visual token system, bilingual BM/EN state, media assets, and GSAP/Lenis scroll behavior.
-> Last verified: 2026-11-27
+> Last verified: 2026-11-28
 
 ## Records (Newest First)
 
+- [2026-11-28: Replace brand logo and icons from Edit/Logo.png and apply antislop + DESIGN.md refinements](2026-11-28-replace-logo-from-edit-and-apply-antislop-design-refinements.md)
 - [2026-11-27: Fix UI geometry, monogram icon centering, SVG angles, carousel math, contrast, and icon/metadata wiring](2026-11-27-ui-geometry-icons-centering-contrast-and-metadata-fixes.md)
 - [2026-11-27: Refocus entire storefront on TikTok Live purchases, remove RM prices, and default to Bahasa Malaysia](2026-11-27-refocus-storefront-to-tiktok-live-and-remove-rm-prices.md)
 - [2026-11-27: Full-project audit, runtime and accessibility fixes, and unused file purge](2026-11-27-full-project-audit-fixes-and-cleanup.md)

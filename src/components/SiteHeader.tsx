@@ -120,14 +120,12 @@ export function SiteHeader() {
           <Link
             href="/"
             className="inline-flex min-h-[44px] items-center justify-self-start rounded-[10px] py-1 pr-2 transition-opacity hover:opacity-80 active:opacity-65"
-            aria-label="Bylianiesa"
           >
             <BylianiesaLogo compact />
           </Link>
 
-          {/* Desktop Navigation (strictly centered in 3-column grid) */}
           <nav
-            aria-label="Primary"
+            aria-label={lang === "ms" ? "Navigasi utama" : "Primary navigation"}
             className="hidden items-center gap-1 justify-self-center md:flex"
           >
             {navItems.map((item) => {
@@ -153,7 +151,6 @@ export function SiteHeader() {
             })}
           </nav>
 
-          {/* Desktop Right Control */}
           <div className="hidden items-center gap-3 justify-self-end md:flex">
             <a
               href={TIKTOK_URL}
@@ -165,7 +162,6 @@ export function SiteHeader() {
             </a>
           </div>
 
-          {/* Mobile Menu Trigger with morphing two-line affordance */}
           <div className="flex items-center md:hidden">
             <button
               ref={triggerRef}
@@ -203,7 +199,6 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {/* Smoothly expanding/collapsing Mobile Drawer (#fafafc Paper Frost per DESIGN.md) */}
         <div
           ref={mobilePanelRef}
           id="mobile-nav-panel"
@@ -217,7 +212,7 @@ export function SiteHeader() {
         >
           <div className="min-h-0 overflow-hidden">
             <nav
-              aria-label="Mobile navigation"
+              aria-label={lang === "ms" ? "Navigasi mudah alih" : "Mobile navigation"}
               className={`px-4 pb-6 pt-3 transition-transform duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 menuOpen ? "translate-y-0" : "-translate-y-2.5"
               }`}
