@@ -17,7 +17,7 @@ export function SectionCard({
   return (
     <section className="rounded-[28px] border border-hairline-silver bg-gallery-white p-5 sm:p-7">
       <div className="flex flex-col gap-3 border-b border-hairline-silver pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink sm:text-[22px]">
             {title}
           </h2>
@@ -87,8 +87,9 @@ export function SingleTextField({
 }
 
 /**
- * Single-language (Bahasa Malaysia) editor for bilingual CMS text objects.
- * Keeps the stored `en` string intact in draft until server save auto-translates changed fields.
+ * Single-input bilingual editor for the English Admin Panel.
+ * Displays English (`en`) as the active input; admins can type either English
+ * or Bahasa Malaysia, and server save auto-detects and syncs both `en` and `ms`.
  */
 export function BilingualTextField({
   label,
@@ -106,6 +107,9 @@ export function BilingualTextField({
   hint?: string;
 }) {
   const inputId = useId();
+  const displayValue = value.en;
+  const showPairedMalay =
+    Boolean(value.ms.trim()) && value.ms.trim() !== displayValue.trim();
 
   return (
     <div className="min-w-0">
@@ -119,18 +123,23 @@ export function BilingualTextField({
         <textarea
           id={inputId}
           rows={rows}
-          value={value.ms}
-          onChange={(e) => onChange({ ...value, ms: e.target.value })}
+          value={displayValue}
+          onChange={(e) => onChange({ ...value, en: e.target.value })}
           className="w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 py-2.5 text-[14px] leading-relaxed text-ink"
         />
       ) : (
         <input
           id={inputId}
           type="text"
-          value={value.ms}
-          onChange={(e) => onChange({ ...value, ms: e.target.value })}
+          value={displayValue}
+          onChange={(e) => onChange({ ...value, en: e.target.value })}
           className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[14px] text-ink"
         />
+      )}
+      {showPairedMalay && (
+        <p className="mt-1 break-words text-[12px] text-slate">
+          {`BM: ${value.ms}`}
+        </p>
       )}
       {hint && <p className="mt-1 text-[12px] text-slate">{hint}</p>}
     </div>
@@ -138,7 +147,8 @@ export function BilingualTextField({
 }
 
 /**
- * Single-language (Bahasa Malaysia) list editor for bilingual CMS string arrays.
+ * Single-input bilingual list editor for the English Admin Panel.
+ * Admins can type items in English or Bahasa Malaysia; save syncs both languages.
  */
 export function BilingualListField({
   label,
@@ -152,14 +162,14 @@ export function BilingualListField({
   itemLabel: string;
 }) {
   const listId = useId();
-  const count = Math.max(value.ms.length, 1);
+  const count = Math.max(value.en.length, value.ms.length, 1);
 
   const updateAt = (idx: number, text: string) => {
-    const nextMs = [...value.ms];
     const nextEn = [...value.en];
-    while (nextMs.length < count) nextMs.push("");
+    const nextMs = [...value.ms];
     while (nextEn.length < count) nextEn.push("");
-    nextMs[idx] = text;
+    while (nextMs.length < count) nextMs.push("");
+    nextEn[idx] = text;
     onChange({ ms: nextMs, en: nextEn });
   };
 
@@ -187,13 +197,18 @@ export function BilingualListField({
           onClick={addItem}
           className="inline-flex min-h-[44px] items-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
         >
-          {`+ Tambah ${itemLabel}`}
+          {`+ Add ${itemLabel}`}
         </button>
       </div>
 
       <div className="space-y-3">
         {Array.from({ length: count }).map((_, idx) => {
           const itemInputId = `${listId}-item-${idx}`;
+          const enText = value.en[idx] ?? "";
+          const msText = value.ms[idx] ?? "";
+          const showPairedMalay =
+            Boolean(msText.trim()) && msText.trim() !== enText.trim();
+
           return (
             <div
               key={idx}
@@ -212,17 +227,22 @@ export function BilingualListField({
                     onClick={() => removeAt(idx)}
                     className="inline-flex min-h-[44px] items-center rounded-full px-3 text-[12px] font-medium text-launch-orange transition-colors hover:bg-studio-mist active:bg-control-gray"
                   >
-                    Buang
+                    Remove
                   </button>
                 )}
               </div>
               <textarea
                 id={itemInputId}
                 rows={2}
-                value={value.ms[idx] ?? ""}
+                value={enText}
                 onChange={(e) => updateAt(idx, e.target.value)}
                 className="w-full rounded-[10px] border border-steel bg-gallery-white px-3 py-2 text-[14px] leading-relaxed text-ink"
               />
+              {showPairedMalay && (
+                <p className="mt-1.5 break-words text-[12px] text-slate">
+                  {`BM: ${msText}`}
+                </p>
+              )}
             </div>
           );
         })}
@@ -277,18 +297,18 @@ export function ImageUploadField({
       };
 
       if (response.status === 401) {
-        setUploadError("Sesi anda telah tamat. Sila muat semula halaman untuk log masuk semula.");
+        setUploadError("Your session expired. Reload the page to sign in again.");
         return;
       }
 
       if (!response.ok || !payload.url) {
-        setUploadError(payload.error || "Muat naik imej gagal.");
+        setUploadError(payload.error || "Image upload failed.");
         return;
       }
 
       onChange(payload.url);
     } catch {
-      setUploadError("Ralat rangkaian semasa memuat naik imej.");
+      setUploadError("Network error while uploading image.");
     } finally {
       setUploading(false);
     }
@@ -318,7 +338,7 @@ export function ImageUploadField({
               />
             ) : (
               <span className="px-3 text-center text-[12px] text-slate">
-                Tiada gambar dipilih
+                No image selected
               </span>
             )}
           </div>
@@ -351,7 +371,7 @@ export function ImageUploadField({
               onClick={() => fileInputRef.current?.click()}
               className="inline-flex min-h-[44px] items-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray disabled:bg-control-gray disabled:text-disabled-ink"
             >
-              {uploading ? "Memuat naik..." : "Muat Naik Gambar (JPG/PNG/WebP)"}
+              {uploading ? "Uploading..." : "Upload Image (JPG/PNG/WebP)"}
             </button>
 
             {allowClear && value && (
@@ -363,7 +383,7 @@ export function ImageUploadField({
                 }}
                 className="inline-flex min-h-[44px] items-center rounded-full border border-hairline-silver bg-gallery-white px-4 text-[13px] font-medium text-launch-orange transition-colors hover:bg-studio-mist"
               >
-                Kosongkan Gambar
+                Clear Image
               </button>
             )}
           </div>

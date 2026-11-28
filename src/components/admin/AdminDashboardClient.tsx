@@ -95,9 +95,8 @@ export function AdminDashboardClient({
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const firstMobileNavBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Admin panel operates strictly in Bahasa Malaysia regardless of storefront visitor preference.
   useEffect(() => {
-    document.documentElement.lang = "ms";
+    document.documentElement.lang = "en";
   }, []);
 
   const isDirty = useMemo(
@@ -188,14 +187,19 @@ export function AdminDashboardClient({
         ok?: boolean;
         content?: CmsContent;
         storage?: CmsStorageStatus;
-        translation?: { translatedCount: number; fallbackCount: number };
+        translation?: {
+          translatedCount: number;
+          toEnglishCount?: number;
+          toMalayCount?: number;
+          fallbackCount: number;
+        };
         error?: string;
       };
 
       if (response.status === 401) {
         setStatusNotice({
           type: "error",
-          message: "Sesi anda telah tamat. Sila log masuk semula.",
+          message: "Your session expired. Please sign in again.",
         });
         router.refresh();
         return;
@@ -204,7 +208,7 @@ export function AdminDashboardClient({
       if (!response.ok || !payload.content || !payload.storage) {
         setStatusNotice({
           type: "error",
-          message: payload.error || "Gagal menyimpan perubahan.",
+          message: payload.error || "Failed to save changes.",
         });
         return;
       }
@@ -215,28 +219,32 @@ export function AdminDashboardClient({
       syncGlobalCms(payload.content);
       router.refresh();
 
+      const storageNote = payload.storage.syncWarning
+        ? ` Saved to Neon PostgreSQL, but Upstash Redis sync warning: ${payload.storage.syncWarning}`
+        : payload.storage.backend === "neon+kv"
+          ? " Synced to Neon PostgreSQL and Upstash Redis."
+          : "";
+
       if (payload.translation && payload.translation.fallbackCount > 0) {
         setStatusNotice({
           type: "ok",
-          message:
-            "Perubahan disimpan ke laman web. Sebahagian terjemahan automatik ke Bahasa Inggeris menggunakan teks asal sebagai sandaran buat sementara.",
+          message: `Changes published.${storageNote} Some auto-translations used the original text as a temporary fallback.`,
         });
       } else if (payload.translation && payload.translation.translatedCount > 0) {
         setStatusNotice({
           type: "ok",
-          message:
-            "Perubahan disimpan dan versi Bahasa Inggeris untuk pelawat telah dikemas kini secara automatik.",
+          message: `Changes published and auto-synced ${payload.translation.translatedCount} field(s) between English and Bahasa Malaysia.${storageNote}`,
         });
       } else {
         setStatusNotice({
           type: "ok",
-          message: "Perubahan disimpan dan diterbitkan ke laman web.",
+          message: `Changes saved and published to the storefront.${storageNote}`,
         });
       }
     } catch {
       setStatusNotice({
         type: "error",
-        message: "Ralat rangkaian semasa menyimpan perubahan.",
+        message: "Network error while saving changes.",
       });
     } finally {
       setSaving(false);
@@ -260,7 +268,7 @@ export function AdminDashboardClient({
       if (response.status === 401) {
         setStatusNotice({
           type: "error",
-          message: "Sesi anda telah tamat. Sila log masuk semula.",
+          message: "Your session expired. Please sign in again.",
         });
         router.refresh();
         return;
@@ -269,7 +277,7 @@ export function AdminDashboardClient({
       if (!response.ok || !payload.content || !payload.storage) {
         setStatusNotice({
           type: "error",
-          message: payload.error || "Gagal memulihkan tetapan asal.",
+          message: payload.error || "Failed to restore default content.",
         });
         return;
       }
@@ -281,12 +289,14 @@ export function AdminDashboardClient({
       router.refresh();
       setStatusNotice({
         type: "ok",
-        message: "Kandungan telah dipulihkan kepada nilai asal.",
+        message: payload.storage.syncWarning
+          ? `Content restored to defaults in Neon PostgreSQL. Upstash Redis warning: ${payload.storage.syncWarning}`
+          : "Content has been restored to repository defaults.",
       });
     } catch {
       setStatusNotice({
         type: "error",
-        message: "Ralat rangkaian semasa memulihkan kandungan asal.",
+        message: "Network error while restoring default content.",
       });
     } finally {
       setResetting(false);
@@ -434,7 +444,7 @@ export function AdminDashboardClient({
           <button
             type="button"
             tabIndex={-1}
-            aria-label="Tutup menu admin"
+            aria-label="Close admin menu"
             onClick={() => {
               setMobileMenuOpen(false);
               mobileMenuTriggerRef.current?.focus();
@@ -446,7 +456,7 @@ export function AdminDashboardClient({
             id="admin-mobile-drawer"
             role="dialog"
             aria-modal="true"
-            aria-label="Navigasi Admin"
+            aria-label="Admin navigation"
             className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col justify-between overflow-y-auto bg-paper-frost p-4"
           >
             <div>
@@ -462,7 +472,7 @@ export function AdminDashboardClient({
                   }}
                   className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink"
                 >
-                  Tutup
+                  Close
                 </button>
               </div>
               {renderSidebarLinks(true)}
@@ -493,7 +503,7 @@ export function AdminDashboardClient({
       <div className="mx-auto flex max-w-[1400px] gap-6 px-4 py-6 sm:px-6 lg:px-8">
         {/* Desktop navigation rail */}
         <aside
-          aria-label="Menu admin"
+          aria-label="Admin menu"
           className={`hidden shrink-0 flex-col justify-between lg:flex ${
             sidebarCollapsed ? "w-16" : "w-64"
           }`}
@@ -509,12 +519,12 @@ export function AdminDashboardClient({
                 type="button"
                 aria-expanded={!sidebarCollapsed}
                 aria-label={
-                  sidebarCollapsed ? "Kembangkan bar sisi" : "Kecilkan bar sisi"
+                  sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
                 }
                 onClick={() => setSidebarCollapsed((prev) => !prev)}
                 className="min-h-[44px] rounded-[10px] border border-hairline-silver bg-gallery-white px-3 text-[12px] font-medium text-ink transition-colors hover:bg-paper-frost"
               >
-                {sidebarCollapsed ? ">>" : "Lipat"}
+                {sidebarCollapsed ? ">>" : "Collapse"}
               </button>
             </div>
 
@@ -548,13 +558,13 @@ export function AdminDashboardClient({
           </div>
 
           <p className="rounded-[20px] border border-hairline-silver bg-paper-frost px-4 py-3 text-[13px] leading-relaxed text-slate">
-            {ADMIN_LABELS.singleLangNotice}
+            {ADMIN_LABELS.autoSyncNotice}
           </p>
 
           {statusNotice && (
             <div
               role={statusNotice.type === "error" ? "alert" : "status"}
-              className={`rounded-[20px] border px-5 py-3.5 text-[14px] font-medium ${
+              className={`break-words rounded-[20px] border px-5 py-3.5 text-[14px] font-medium ${
                 statusNotice.type === "error"
                   ? "border-launch-orange bg-gallery-white text-launch-orange"
                   : "border-hairline-silver bg-gallery-white text-ink"
@@ -597,12 +607,13 @@ export function AdminDashboardClient({
             <AdminBackupSection
               draft={draft}
               storage={storage}
+              onStorageChange={setStorage}
               onImportDraft={(next) => {
                 setDraft(next);
                 setStatusNotice({
                   type: "ok",
                   message:
-                    "Sandaran JSON dimuatkan ke draf. Klik Simpan Perubahan untuk menyimpan.",
+                    "JSON backup loaded into draft. Click Save Changes to publish.",
                 });
               }}
               onResetToDefaults={handleResetToDefaults}
@@ -614,10 +625,10 @@ export function AdminDashboardClient({
 
       <ConfirmDialog
         open={discardConfirmOpen}
-        title="Batalkan semua perubahan draf?"
-        description="Semua suntingan yang belum disimpan akan dikembalikan kepada versi terakhir yang disimpan."
-        confirmLabel="Ya, Batalkan Draf"
-        cancelLabel="Terus Menyunting"
+        title="Discard all draft changes?"
+        description="All unsaved edits will revert to the last saved version."
+        confirmLabel="Yes, Discard Draft"
+        cancelLabel="Keep Editing"
         onConfirm={() => {
           setDraft(savedSnapshot);
           setDiscardConfirmOpen(false);

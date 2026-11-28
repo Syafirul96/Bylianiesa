@@ -78,7 +78,7 @@ function validateRequiredUrl(
   if (typeof val !== "string" || !isSafeLinkOrAssetUrl(val)) {
     return {
       ok: false,
-      error: `Pautan atau laluan aset "${fieldLabel}" tidak sah. Gunakan laluan /... atau URL https:// yang sah.`,
+      error: `Invalid link or asset path for "${fieldLabel}". Use a /... path or a valid https:// URL.`,
     };
   }
   return { ok: true, value: val.trim() };
@@ -98,7 +98,7 @@ function validateOptionalUrl(
   if (typeof val !== "string") {
     return {
       ok: false,
-      error: `Pautan "${fieldLabel}" tidak sah.`,
+      error: `Invalid link for "${fieldLabel}".`,
     };
   }
   const trimmed = val.trim();
@@ -108,7 +108,7 @@ function validateOptionalUrl(
   if (!isSafeLinkOrAssetUrl(trimmed)) {
     return {
       ok: false,
-      error: `Pautan atau laluan aset "${fieldLabel}" tidak sah. Gunakan laluan /... atau URL https:// yang sah.`,
+      error: `Invalid link or asset path for "${fieldLabel}". Use a /... path or a valid https:// URL.`,
     };
   }
   return { ok: true, value: trimmed };
@@ -128,28 +128,51 @@ function readBilingual(
   maxLen = 2000
 ): BilingualText {
   if (!isRecord(val)) return { ...fallback };
-  const ms = readSafeString(val.ms, fallback.ms, { maxLen });
-  const rawEn = typeof val.en === "string" ? val.en.trim() : "";
-  const enFallback = rawEn.length === 0 ? ms : fallback.en;
+  const rawMs =
+    typeof val.ms === "string" ? val.ms.replace(/\u0000/g, "").trim() : "";
+  const rawEn =
+    typeof val.en === "string" ? val.en.replace(/\u0000/g, "").trim() : "";
+
+  if (!rawMs && !rawEn) {
+    return { ...fallback };
+  }
   return {
-    ms,
-    en: readSafeString(val.en, enFallback, { maxLen }),
+    ms: (rawMs || rawEn).slice(0, maxLen),
+    en: (rawEn || rawMs).slice(0, maxLen),
   };
 }
 
-function readStringArray(
+function cleanStringArray(
   val: unknown,
-  fallback: string[],
   maxItems = 12,
   maxLen = 1000
 ): string[] {
-  if (!Array.isArray(val)) return [...fallback];
-  const cleaned = val
+  if (!Array.isArray(val)) return [];
+  return val
     .filter((item): item is string => typeof item === "string")
     .map((s) => s.replace(/\u0000/g, "").trim().slice(0, maxLen))
     .filter((s) => s.length > 0)
     .slice(0, maxItems);
-  return cleaned.length > 0 ? cleaned : [...fallback];
+}
+
+function readBilingualStringArray(
+  val: unknown,
+  fallback: { ms: string[]; en: string[] },
+  maxItems = 12,
+  maxLen = 1000
+): { ms: string[]; en: string[] } {
+  if (!isRecord(val)) {
+    return { ms: [...fallback.ms], en: [...fallback.en] };
+  }
+  const en = cleanStringArray(val.en, maxItems, maxLen);
+  const ms = cleanStringArray(val.ms, maxItems, maxLen);
+  if (en.length === 0 && ms.length === 0) {
+    return { ms: [...fallback.ms], en: [...fallback.en] };
+  }
+  return {
+    en: en.length > 0 ? en : [...ms],
+    ms: ms.length > 0 ? ms : [...en],
+  };
 }
 
 function sanitizeId(raw: unknown, fallback: string): string {
@@ -181,7 +204,7 @@ function sanitizeProduct(
   const imageCheck = validateRequiredUrl(
     raw.image,
     seed.image,
-    `Gambar produk #${fallbackIndex + 1}`
+    `Product image #${fallbackIndex + 1}`
   );
   if (!imageCheck.ok) return imageCheck;
   const image = imageCheck.value;
@@ -237,10 +260,7 @@ function sanitizeProduct(
       ...(imagePosition ? { imagePosition } : {}),
       imageAlt: readBilingual(raw.imageAlt, seed.imageAlt, 400),
       summary: readBilingual(raw.summary, seed.summary, 1200),
-      details: {
-        ms: readStringArray(rawDetails.ms, seed.details.ms, 10, 400),
-        en: readStringArray(rawDetails.en, seed.details.en, 10, 400),
-      },
+      details: readBilingualStringArray(rawDetails, seed.details, 10, 400),
       specs: {
         material: readBilingual(rawSpecs.material, seed.specs.material, 240),
         minimumOrder: readBilingual(
@@ -270,7 +290,7 @@ export function normalizeCmsContent(input: unknown): {
   error: string;
 } {
   if (!isRecord(input)) {
-    return { ok: false, error: "Payload kandungan mesti berbentuk objek JSON." };
+    return { ok: false, error: "Content payload must be a JSON object." };
   }
 
   const base = buildDefaultCmsContent();
@@ -300,7 +320,7 @@ export function normalizeCmsContent(input: unknown): {
       if (typeof candidate !== "string" || !isSafeLinkOrAssetUrl(candidate)) {
         return {
           ok: false,
-          error: `Pautan ${key} tidak sah. Gunakan URL https:// atau laluan / yang sah.`,
+          error: `Invalid ${key} link. Use a valid https:// URL or /... path.`,
         };
       }
       base.links[key] = candidate.trim();
@@ -313,7 +333,7 @@ export function normalizeCmsContent(input: unknown): {
   const ogImageCheck = validateRequiredUrl(
     rawSeo.ogImage,
     base.seo.ogImage,
-    "Gambar OpenGraph SEO"
+    "SEO OpenGraph image"
   );
   if (!ogImageCheck.ok) return ogImageCheck;
 
@@ -372,19 +392,19 @@ export function normalizeCmsContent(input: unknown): {
     const hrefCheck = validateRequiredUrl(
       item.href,
       seedCard.href,
-      `Pautan Kad Sorotan #${idx + 1}`
+      `Highlight card #${idx + 1} link`
     );
     if (!hrefCheck.ok) return hrefCheck;
     const videoCheck = validateRequiredUrl(
       item.video,
       seedCard.video,
-      `Video Kad Sorotan #${idx + 1}`
+      `Highlight card #${idx + 1} video`
     );
     if (!videoCheck.ok) return videoCheck;
     const posterCheck = validateRequiredUrl(
       item.poster,
       seedCard.poster,
-      `Poster Kad Sorotan #${idx + 1}`
+      `Highlight card #${idx + 1} poster`
     );
     if (!posterCheck.ok) return posterCheck;
 
@@ -426,17 +446,19 @@ export function normalizeCmsContent(input: unknown): {
   const storyImageCheck = validateRequiredUrl(
     rawStory.image,
     base.siteCopy.story.image,
-    "Gambar Meja Studio"
+    "Studio table image"
   );
   if (!storyImageCheck.ok) return storyImageCheck;
 
   base.siteCopy.story = {
     kicker: readBilingual(rawStory.kicker, base.siteCopy.story.kicker, 120),
     heading: readBilingual(rawStory.heading, base.siteCopy.story.heading, 240),
-    paragraphs: {
-      ms: readStringArray(rawStoryParagraphs.ms, base.siteCopy.story.paragraphs.ms, 6, 1000),
-      en: readStringArray(rawStoryParagraphs.en, base.siteCopy.story.paragraphs.en, 6, 1000),
-    },
+    paragraphs: readBilingualStringArray(
+      rawStoryParagraphs,
+      base.siteCopy.story.paragraphs,
+      6,
+      1000
+    ),
     image: storyImageCheck.value,
     imageAlt: readBilingual(rawStory.imageAlt, base.siteCopy.story.imageAlt, 400),
     cta: readBilingual(rawStory.cta, base.siteCopy.story.cta, 80),
@@ -459,19 +481,19 @@ export function normalizeCmsContent(input: unknown): {
       const tabImgCheck = validateRequiredUrl(
         item.image,
         seedTab.image,
-        `Gambar Tab Bahan #${idx + 1}`
+        `Material tab #${idx + 1} image`
       );
       if (!tabImgCheck.ok) return tabImgCheck;
       const tabHrefCheck = validateRequiredUrl(
         item.href,
         seedTab.href,
-        `URL Utama Tab Bahan #${idx + 1}`
+        `Material tab #${idx + 1} primary URL`
       );
       if (!tabHrefCheck.ok) return tabHrefCheck;
       const tabSecHrefCheck = validateRequiredUrl(
         item.secondaryHref,
         seedTab.secondaryHref,
-        `URL Sekunder Tab Bahan #${idx + 1}`
+        `Material tab #${idx + 1} secondary URL`
       );
       if (!tabSecHrefCheck.ok) return tabSecHrefCheck;
 
@@ -481,10 +503,7 @@ export function normalizeCmsContent(input: unknown): {
         label: readBilingual(item.label, seedTab.label, 80),
         headline: readBilingual(item.headline, seedTab.headline, 240),
         body: readBilingual(item.body, seedTab.body, 800),
-        points: {
-          ms: readStringArray(rawPts.ms, seedTab.points.ms, 8, 300),
-          en: readStringArray(rawPts.en, seedTab.points.en, 8, 300),
-        },
+        points: readBilingualStringArray(rawPts, seedTab.points, 8, 300),
         image: tabImgCheck.value,
         imageAlt: readBilingual(item.imageAlt, seedTab.imageAlt, 400),
         cta: readBilingual(item.cta, seedTab.cta, 80),
@@ -648,7 +667,7 @@ export function normalizeCmsContent(input: unknown): {
       const chHrefCheck = validateOptionalUrl(
         item.href,
         seedCh.href,
-        `Pautan Saluran Hubungi #${idx + 1}`
+        `Contact channel #${idx + 1} link`
       );
       if (!chHrefCheck.ok) return chHrefCheck;
       const href = chHrefCheck.value;
@@ -811,7 +830,7 @@ export function normalizeCmsContent(input: unknown): {
   // Products
   if (Array.isArray(input.products)) {
     if (input.products.length > 80) {
-      return { ok: false, error: "Maksimum 80 produk dibenarkan." };
+      return { ok: false, error: "Maximum 80 products are allowed." };
     }
     const sanitizedProducts: ProductItem[] = [];
     const seenIds = new Set<string>();
@@ -851,7 +870,7 @@ export function normalizeCmsContent(input: unknown): {
       const qrCheck = validateOptionalUrl(
         item.qrImage,
         seedSlot.qrImage,
-        `Gambar QR ${slotId.toUpperCase()}`
+        `${slotId.toUpperCase()} QR image`
       );
       if (!qrCheck.ok) return qrCheck;
       const qrImage = qrCheck.value;
@@ -1026,20 +1045,12 @@ export function normalizeCmsContent(input: unknown): {
         base.paymentCopy.receiptSection.intro,
         400
       ),
-      checklist: {
-        ms: readStringArray(
-          rawChecklist.ms,
-          base.paymentCopy.receiptSection.checklist.ms,
-          8,
-          240
-        ),
-        en: readStringArray(
-          rawChecklist.en,
-          base.paymentCopy.receiptSection.checklist.en,
-          8,
-          240
-        ),
-      },
+      checklist: readBilingualStringArray(
+        rawChecklist,
+        base.paymentCopy.receiptSection.checklist,
+        8,
+        240
+      ),
       contactCrossLink: readBilingual(
         rawReceipt.contactCrossLink,
         base.paymentCopy.receiptSection.contactCrossLink,

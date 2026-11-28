@@ -19,28 +19,28 @@ type LandingSubTab =
   | "closing-nav";
 
 const PRODUCT_IMAGE_PRESETS = [
-  { label: "Studio TikTok Live", url: "/images/products/tiktok-live-studio.jpg" },
-  { label: "Manik & DIY", url: "/images/products/diy-beads-kit.jpg" },
-  { label: "Charm Pek", url: "/images/products/charms-pack.jpg" },
-  { label: "Keychain Custom", url: "/images/products/custom-keychain.jpg" },
+  { label: "TikTok Live Studio", url: "/images/products/tiktok-live-studio.jpg" },
+  { label: "Beads & DIY", url: "/images/products/diy-beads-kit.jpg" },
+  { label: "Charm Pack", url: "/images/products/charms-pack.jpg" },
+  { label: "Custom Keychain", url: "/images/products/custom-keychain.jpg" },
   { label: "Lobster Clasps", url: "/images/products/lobster-clasps.jpg" },
-  { label: "Keychain Siap", url: "/images/products/craft-atelier.jpg" },
+  { label: "Ready Keychains", url: "/images/products/craft-atelier.jpg" },
 ];
 
 const POSTER_PRESETS = [
-  { label: "Poster Charm", url: "/images/highlights/highlight-charms-poster.jpg?v=2" },
-  { label: "Poster Clasps", url: "/images/highlights/highlight-clasps-poster.jpg" },
-  { label: "Poster Custom", url: "/images/highlights/highlight-custom-poster.jpg" },
-  { label: "Poster Hero", url: "/images/hero-poster.jpg" },
+  { label: "Charms Poster", url: "/images/highlights/highlight-charms-poster.jpg?v=2" },
+  { label: "Clasps Poster", url: "/images/highlights/highlight-clasps-poster.jpg" },
+  { label: "Custom Poster", url: "/images/highlights/highlight-custom-poster.jpg" },
+  { label: "Hero Poster", url: "/images/hero-poster.jpg" },
 ];
 
 const SUB_TABS: Array<{ id: LandingSubTab; label: string }> = [
-  { id: "links-seo", label: "Pautan & SEO" },
-  { id: "hero", label: "Hero & 3 Tahap" },
-  { id: "highlights", label: "Sorotan Live" },
-  { id: "story", label: "Cerita Studio" },
-  { id: "materials", label: "Tab Bahan DIY" },
-  { id: "closing-nav", label: "Penutup & Footer" },
+  { id: "links-seo", label: "Links & SEO" },
+  { id: "hero", label: "Hero & 3 Stages" },
+  { id: "highlights", label: "Live Highlights" },
+  { id: "story", label: "Studio Story" },
+  { id: "materials", label: "DIY Material Tabs" },
+  { id: "closing-nav", label: "Closing & Footer" },
 ];
 
 export function AdminLandingSection({
@@ -115,28 +115,28 @@ export function AdminLandingSection({
     });
 
     setSyncMessage(
-      "Pautan TikTok dan WhatsApp telah diselaraskan ke kad sorotan, tab bahan, dan saluran hubungi."
+      "TikTok and WhatsApp links synced across highlight cards, material tabs, and contact channels."
     );
   };
 
   const addMaterialTab = () => {
     const newTab: CmsMaterialTab = {
       id: `tab-${Date.now()}`,
-      label: { ms: "Kategori Baharu", en: "" },
-      headline: { ms: "Tajuk kategori baharu.", en: "" },
+      label: { en: "New Category", ms: "" },
+      headline: { en: "New category headline.", ms: "" },
       body: {
-        ms: "Penerangan kategori yang ditawarkan semasa TikTok Live Bylianiesa.",
-        en: "",
+        en: "Description of the category offered during Bylianiesa TikTok Live.",
+        ms: "",
       },
       points: {
-        ms: ["Kualiti diperiksa di depan kamera Live"],
-        en: ["Kualiti diperiksa di depan kamera Live"],
+        en: ["Quality checked live on camera"],
+        ms: [""],
       },
       image: "/images/products/charms-pack.jpg",
-      imageAlt: { ms: "Gambar produk Bylianiesa", en: "" },
-      cta: { ms: "Masuk TikTok Live", en: "" },
+      imageAlt: { en: "Bylianiesa product photo", ms: "" },
+      cta: { en: "Join TikTok Live", ms: "" },
       href: draft.links.tiktokUrl,
-      secondaryCta: { ms: "Lihat produk", en: "" },
+      secondaryCta: { en: "Browse products", ms: "" },
       secondaryHref: "/products",
     };
 
@@ -156,7 +156,7 @@ export function AdminLandingSection({
     <div className="space-y-6">
       <div
         role="tablist"
-        aria-label="Bahagian Halaman Utama"
+        aria-label="Home page sections"
         className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap"
       >
         {SUB_TABS.map((t, idx) => {
@@ -195,26 +195,29 @@ export function AdminLandingSection({
           className="space-y-6"
         >
           <SectionCard
-            title="Pautan Utama & Aset Hero"
-            description="Ubah URL TikTok Live dan WhatsApp utama yang digunakan pada butang CTA seluruh laman."
+            title="Primary Links & Hero Assets"
+            description="Update the main TikTok Live and WhatsApp URLs used by CTA buttons across the storefront."
             actions={
               <button
                 type="button"
                 onClick={syncGlobalUrlsEverywhere}
                 className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist"
               >
-                Selaraskan pautan ke semua CTA
+                Sync links to all CTAs
               </button>
             }
           >
             {syncMessage && (
-              <p role="status" className="rounded-[10px] border border-hairline-silver bg-studio-mist px-4 py-3 text-[13px] font-medium text-ink">
+              <p
+                role="status"
+                className="rounded-[10px] border border-hairline-silver bg-studio-mist px-4 py-3 text-[13px] font-medium text-ink"
+              >
                 {syncMessage}
               </p>
             )}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <SingleTextField
-                label="URL TikTok Live"
+                label="TikTok Live URL"
                 type="url"
                 value={draft.links.tiktokUrl}
                 onChange={(val) =>
@@ -222,7 +225,7 @@ export function AdminLandingSection({
                 }
               />
               <SingleTextField
-                label="URL WhatsApp"
+                label="WhatsApp URL"
                 type="url"
                 value={draft.links.whatsappUrl}
                 onChange={(val) =>
@@ -230,15 +233,15 @@ export function AdminLandingSection({
                 }
               />
               <SingleTextField
-                label="Fail Video Hero (MP4)"
+                label="Hero Video File (MP4)"
                 value={draft.links.heroVideoUrl}
                 onChange={(val) =>
                   onChange({ ...draft, links: { ...draft.links, heroVideoUrl: val } })
                 }
-                hint="Laluan video MP4 untuk animasi scroll Hero asal."
+                hint="MP4 video path used by the Hero scroll animation."
               />
               <SingleTextField
-                label="Poster Awal Hero"
+                label="Hero Initial Poster"
                 value={draft.links.heroPosterUrl}
                 onChange={(val) =>
                   onChange({ ...draft, links: { ...draft.links, heroPosterUrl: val } })
@@ -249,17 +252,17 @@ export function AdminLandingSection({
 
           <SectionCard
             title="Metadata & SEO"
-            description="Tajuk lalai tab pelayar dan penerangan carian Google / OpenGraph."
+            description="Default browser tab title and Google / OpenGraph search description."
           >
             <BilingualTextField
-              label="Tajuk Laman Utama (SEO)"
+              label="Site Title (SEO)"
               value={draft.seo.siteTitleDefault}
               onChange={(val) =>
                 onChange({ ...draft, seo: { ...draft.seo, siteTitleDefault: val } })
               }
             />
             <BilingualTextField
-              label="Penerangan Meta (SEO)"
+              label="Meta Description (SEO)"
               multiline
               rows={2}
               value={draft.seo.siteDescription}
@@ -268,7 +271,7 @@ export function AdminLandingSection({
               }
             />
             <ImageUploadField
-              label="Gambar Pratonton Kongsi (OpenGraph)"
+              label="Social Share Preview Image (OpenGraph)"
               value={draft.seo.ogImage}
               onChange={(url) =>
                 onChange({ ...draft, seo: { ...draft.seo, ogImage: url } })
@@ -278,7 +281,7 @@ export function AdminLandingSection({
               aspectClass="aspect-video"
             />
             <BilingualTextField
-              label="Teks Alt Gambar OpenGraph"
+              label="OpenGraph Image Alt Text"
               value={draft.seo.ogImageAlt}
               onChange={(val) =>
                 onChange({ ...draft, seo: { ...draft.seo, ogImageAlt: val } })
@@ -296,8 +299,8 @@ export function AdminLandingSection({
           className="space-y-6"
         >
           <SectionCard
-            title="Kandungan Utama Hero"
-            description="Animasi scroll video Hero dikekalkan sepenuhnya; teks di bahagian atas Hero boleh diubah di sini."
+            title="Hero Main Content"
+            description="Hero scroll video animation stays intact; edit the overlay copy displayed at the top of the Hero here."
           >
             <BilingualTextField
               label="Kicker"
@@ -313,7 +316,7 @@ export function AdminLandingSection({
               }
             />
             <BilingualTextField
-              label="Tajuk Utama (Headline)"
+              label="Headline"
               value={draft.siteCopy.hero.headline}
               onChange={(val) =>
                 onChange({
@@ -326,7 +329,7 @@ export function AdminLandingSection({
               }
             />
             <BilingualTextField
-              label="Subtajuk (Subheadline)"
+              label="Subheadline"
               multiline
               rows={2}
               value={draft.siteCopy.hero.subheadline}
@@ -342,7 +345,7 @@ export function AdminLandingSection({
             />
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <BilingualTextField
-                label="Butang Utama"
+                label="Primary Button"
                 value={draft.siteCopy.hero.primaryCta}
                 onChange={(val) =>
                   onChange({
@@ -355,7 +358,7 @@ export function AdminLandingSection({
                 }
               />
               <BilingualTextField
-                label="Butang Sekunder"
+                label="Secondary Button"
                 value={draft.siteCopy.hero.secondaryCta}
                 onChange={(val) =>
                   onChange({
@@ -369,7 +372,7 @@ export function AdminLandingSection({
               />
             </div>
             <BilingualTextField
-              label="Petunjuk Scroll"
+              label="Scroll Hint"
               value={draft.siteCopy.hero.scrollHint}
               onChange={(val) =>
                 onChange({
@@ -384,8 +387,8 @@ export function AdminLandingSection({
           </SectionCard>
 
           <SectionCard
-            title="3 Tahap Kapsyen Scroll Hero"
-            description="Kapsyen berubah secara automatik mengikut progres scroll video Hero."
+            title="3 Hero Scroll Captions"
+            description="Captions transition automatically as visitors scroll through the Hero video."
           >
             <div className="space-y-6">
               {draft.siteCopy.hero.stages.map((stage, idx) => (
@@ -394,10 +397,10 @@ export function AdminLandingSection({
                   className="space-y-4 rounded-[20px] border border-hairline-silver bg-studio-mist p-4 sm:p-5"
                 >
                   <p className="text-[13px] font-semibold text-launch-orange">
-                    {`Tahap 0${idx + 1}`}
+                    {`Stage 0${idx + 1}`}
                   </p>
                   <BilingualTextField
-                    label="Tag Tahap"
+                    label="Stage Tag"
                     value={stage.tag}
                     onChange={(val) => {
                       const nextStages = draft.siteCopy.hero.stages.map((s, i) =>
@@ -413,7 +416,7 @@ export function AdminLandingSection({
                     }}
                   />
                   <BilingualTextField
-                    label="Tajuk Tahap"
+                    label="Stage Title"
                     value={stage.title}
                     onChange={(val) => {
                       const nextStages = draft.siteCopy.hero.stages.map((s, i) =>
@@ -429,7 +432,7 @@ export function AdminLandingSection({
                     }}
                   />
                   <BilingualTextField
-                    label="Penerangan Tahap"
+                    label="Stage Description"
                     multiline
                     rows={2}
                     value={stage.body}
@@ -460,11 +463,11 @@ export function AdminLandingSection({
           aria-labelledby="landing-subtab-highlights"
         >
           <SectionCard
-            title="Karusel Sorotan TikTok Live (3 Kad)"
-            description="Tiga kad karusel animasi dikekalkan. Anda boleh sunting tajuk, pautan destinasi, poster, dan laluan video."
+            title="TikTok Live Highlights Carousel (3 Cards)"
+            description="All three animated carousel cards stay preserved. Edit each title, destination URL, poster image, and video path."
           >
             <BilingualTextField
-              label="Tajuk Seksyen Sorotan"
+              label="Highlights Section Heading"
               value={draft.siteCopy.highlights.heading}
               onChange={(val) =>
                 onChange({
@@ -477,7 +480,7 @@ export function AdminLandingSection({
               }
             />
             <BilingualTextField
-              label="Teks Pautan Kanan Atas"
+              label="Top-Right Link Label"
               value={draft.siteCopy.highlights.linkLabel}
               onChange={(val) =>
                 onChange({
@@ -497,10 +500,10 @@ export function AdminLandingSection({
                   className="space-y-4 rounded-[20px] border border-hairline-silver bg-studio-mist p-4 sm:p-5"
                 >
                   <p className="text-[13px] font-semibold text-launch-orange">
-                    {`Kad Sorotan #${idx + 1}`}
+                    {`Highlight Card #${idx + 1}`}
                   </p>
                   <BilingualTextField
-                    label="Tajuk Kad"
+                    label="Card Title"
                     value={card.title}
                     onChange={(val) => {
                       const nextCards = draft.siteCopy.highlights.cards.map((c, i) =>
@@ -517,7 +520,7 @@ export function AdminLandingSection({
                   />
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <SingleTextField
-                      label="Pautan Destinasi (href)"
+                      label="Destination URL (href)"
                       value={card.href}
                       onChange={(val) => {
                         const nextCards = draft.siteCopy.highlights.cards.map((c, i) =>
@@ -533,7 +536,7 @@ export function AdminLandingSection({
                       }}
                     />
                     <SingleTextField
-                      label="Laluan Video MP4"
+                      label="MP4 Video Path"
                       value={card.video}
                       onChange={(val) => {
                         const nextCards = draft.siteCopy.highlights.cards.map((c, i) =>
@@ -549,10 +552,10 @@ export function AdminLandingSection({
                       }}
                     />
                     <SingleTextField
-                      label="Tempoh Slaid (milisaat)"
+                      label="Slide Duration (ms)"
                       type="number"
                       value={String(card.durationMs)}
-                      hint="Nilai sah: 2000 hingga 30000 milisaat."
+                      hint="Valid range: 2000 to 30000 milliseconds."
                       onChange={(val) => {
                         const parsed = Number(val);
                         const nextCards = draft.siteCopy.highlights.cards.map((c, i) =>
@@ -574,7 +577,7 @@ export function AdminLandingSection({
                     />
                   </div>
                   <ImageUploadField
-                    label="Gambar Poster Kad"
+                    label="Card Poster Image"
                     value={card.poster}
                     onChange={(url) => {
                       const nextCards = draft.siteCopy.highlights.cards.map((c, i) =>
@@ -593,7 +596,7 @@ export function AdminLandingSection({
                     aspectClass="aspect-video"
                   />
                   <BilingualTextField
-                    label="Label Aksesibiliti (Alt)"
+                    label="Accessibility Label (Alt)"
                     value={card.mediaAlt}
                     onChange={(val) => {
                       const nextCards = draft.siteCopy.highlights.cards.map((c, i) =>
@@ -622,8 +625,8 @@ export function AdminLandingSection({
           aria-labelledby="landing-subtab-story"
         >
           <SectionCard
-            title="Seksyen Cerita Studio TikTok Live"
-            description="Sunting teks pengenalan studio, senarai perenggan, butang tindakan, dan foto studio."
+            title="TikTok Live Studio Story Section"
+            description="Edit the studio introduction, paragraphs, action buttons, and studio table photo."
           >
             <BilingualTextField
               label="Kicker"
@@ -639,7 +642,7 @@ export function AdminLandingSection({
               }
             />
             <BilingualTextField
-              label="Tajuk Seksyen"
+              label="Section Heading"
               value={draft.siteCopy.story.heading}
               onChange={(val) =>
                 onChange({
@@ -652,7 +655,7 @@ export function AdminLandingSection({
               }
             />
             <BilingualListField
-              label="Perenggan Cerita"
+              label="Story Paragraphs"
               value={draft.siteCopy.story.paragraphs}
               onChange={(val) =>
                 onChange({
@@ -663,11 +666,11 @@ export function AdminLandingSection({
                   },
                 })
               }
-              itemLabel="Perenggan"
+              itemLabel="Paragraph"
             />
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <BilingualTextField
-                label="Butang Utama"
+                label="Primary Button"
                 value={draft.siteCopy.story.cta}
                 onChange={(val) =>
                   onChange({
@@ -680,7 +683,7 @@ export function AdminLandingSection({
                 }
               />
               <BilingualTextField
-                label="Pautan Sekunder"
+                label="Secondary Link"
                 value={draft.siteCopy.story.secondaryCta}
                 onChange={(val) =>
                   onChange({
@@ -694,7 +697,7 @@ export function AdminLandingSection({
               />
             </div>
             <ImageUploadField
-              label="Gambar Meja Studio"
+              label="Studio Table Photo"
               value={draft.siteCopy.story.image}
               onChange={(url) =>
                 onChange({
@@ -710,7 +713,7 @@ export function AdminLandingSection({
               aspectClass="aspect-video"
             />
             <BilingualTextField
-              label="Teks Alt Gambar Studio"
+              label="Studio Photo Alt Text"
               value={draft.siteCopy.story.imageAlt}
               onChange={(val) =>
                 onChange({
@@ -733,8 +736,8 @@ export function AdminLandingSection({
           aria-labelledby="landing-subtab-materials"
         >
           <SectionCard
-            title="Seksyen Tab Fokus Bahan"
-            description="Urus tab kategori utama yang dipaparkan di halaman utama."
+            title="Material Focus Tabs Section"
+            description="Manage the main category tabs shown on the home page."
             actions={
               draft.siteCopy.materials.tabs.length < 6 ? (
                 <button
@@ -742,13 +745,13 @@ export function AdminLandingSection({
                   onClick={addMaterialTab}
                   className="min-h-[44px] rounded-full bg-ink px-4 text-[13px] font-medium text-gallery-white transition-colors hover:bg-ink/85"
                 >
-                  + Tambah Tab
+                  + Add Tab
                 </button>
               ) : null
             }
           >
             <BilingualTextField
-              label="Tajuk Seksyen"
+              label="Section Heading"
               value={draft.siteCopy.materials.heading}
               onChange={(val) =>
                 onChange({
@@ -761,7 +764,7 @@ export function AdminLandingSection({
               }
             />
             <BilingualTextField
-              label="Subtajuk Seksyen"
+              label="Section Subtitle"
               multiline
               rows={2}
               value={draft.siteCopy.materials.subtitle}
@@ -784,7 +787,7 @@ export function AdminLandingSection({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[14px] font-semibold text-ink">
-                      {`Tab #${idx + 1}: ${tab.label.ms}`}
+                      {`Tab #${idx + 1}: ${tab.label.en || tab.label.ms}`}
                     </p>
                     {draft.siteCopy.materials.tabs.length > 1 && (
                       <button
@@ -805,13 +808,13 @@ export function AdminLandingSection({
                         }
                         className="min-h-[44px] rounded-full px-3 text-[13px] font-medium text-launch-orange hover:bg-gallery-white"
                       >
-                        Padam Tab
+                        Delete Tab
                       </button>
                     )}
                   </div>
 
                   <BilingualTextField
-                    label="Label Tab"
+                    label="Tab Label"
                     value={tab.label}
                     onChange={(val) => {
                       const nextTabs = draft.siteCopy.materials.tabs.map((t, i) =>
@@ -827,7 +830,7 @@ export function AdminLandingSection({
                     }}
                   />
                   <BilingualTextField
-                    label="Tajuk Dalam Panel"
+                    label="Panel Headline"
                     value={tab.headline}
                     onChange={(val) => {
                       const nextTabs = draft.siteCopy.materials.tabs.map((t, i) =>
@@ -843,7 +846,7 @@ export function AdminLandingSection({
                     }}
                   />
                   <BilingualTextField
-                    label="Penerangan Panel"
+                    label="Panel Description"
                     multiline
                     rows={2}
                     value={tab.body}
@@ -861,7 +864,7 @@ export function AdminLandingSection({
                     }}
                   />
                   <BilingualListField
-                    label="Senarai Poin"
+                    label="Key Points"
                     value={tab.points}
                     onChange={(val) => {
                       const nextTabs = draft.siteCopy.materials.tabs.map((t, i) =>
@@ -875,11 +878,11 @@ export function AdminLandingSection({
                         },
                       });
                     }}
-                    itemLabel="Poin"
+                    itemLabel="Point"
                   />
                   <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                     <BilingualTextField
-                      label="Teks Butang Utama"
+                      label="Primary Button Label"
                       value={tab.cta}
                       onChange={(val) => {
                         const nextTabs = draft.siteCopy.materials.tabs.map((t, i) =>
@@ -895,7 +898,7 @@ export function AdminLandingSection({
                       }}
                     />
                     <BilingualTextField
-                      label="Teks Pautan Sekunder"
+                      label="Secondary Link Label"
                       value={tab.secondaryCta}
                       onChange={(val) => {
                         const nextTabs = draft.siteCopy.materials.tabs.map((t, i) =>
@@ -913,7 +916,7 @@ export function AdminLandingSection({
                   </div>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <SingleTextField
-                      label="URL Butang Utama"
+                      label="Primary Button URL"
                       value={tab.href}
                       onChange={(val) => {
                         const nextTabs = draft.siteCopy.materials.tabs.map((t, i) =>
@@ -929,7 +932,7 @@ export function AdminLandingSection({
                       }}
                     />
                     <SingleTextField
-                      label="URL Pautan Sekunder"
+                      label="Secondary Link URL"
                       value={tab.secondaryHref}
                       onChange={(val) => {
                         const nextTabs = draft.siteCopy.materials.tabs.map((t, i) =>
@@ -946,7 +949,7 @@ export function AdminLandingSection({
                     />
                   </div>
                   <ImageUploadField
-                    label="Gambar Tab Bahan"
+                    label="Material Tab Image"
                     value={tab.image}
                     onChange={(url) => {
                       const nextTabs = draft.siteCopy.materials.tabs.map((t, i) =>
@@ -977,7 +980,7 @@ export function AdminLandingSection({
           aria-labelledby="landing-subtab-closing-nav"
           className="space-y-6"
         >
-          <SectionCard title="Seksyen Penutup Halaman Utama">
+          <SectionCard title="Home Page Closing Section">
             <BilingualTextField
               label="Kicker"
               value={draft.siteCopy.closing.kicker}
@@ -992,7 +995,7 @@ export function AdminLandingSection({
               }
             />
             <BilingualTextField
-              label="Tajuk Penutup"
+              label="Closing Heading"
               value={draft.siteCopy.closing.heading}
               onChange={(val) =>
                 onChange({
@@ -1005,7 +1008,7 @@ export function AdminLandingSection({
               }
             />
             <BilingualTextField
-              label="Teks Penutup"
+              label="Closing Body"
               multiline
               rows={2}
               value={draft.siteCopy.closing.body}
@@ -1021,7 +1024,7 @@ export function AdminLandingSection({
             />
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <BilingualTextField
-                label="Butang Utama"
+                label="Primary Button"
                 value={draft.siteCopy.closing.primaryCta}
                 onChange={(val) =>
                   onChange({
@@ -1034,7 +1037,7 @@ export function AdminLandingSection({
                 }
               />
               <BilingualTextField
-                label="Butang Sekunder"
+                label="Secondary Button"
                 value={draft.siteCopy.closing.secondaryCta}
                 onChange={(val) =>
                   onChange({
@@ -1049,10 +1052,10 @@ export function AdminLandingSection({
             </div>
           </SectionCard>
 
-          <SectionCard title="Navigasi & Footer">
+          <SectionCard title="Navigation & Footer">
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <BilingualTextField
-                label="Label Menu Utama"
+                label="Home Menu Label"
                 value={draft.siteCopy.nav.home}
                 onChange={(val) =>
                   onChange({
@@ -1065,7 +1068,7 @@ export function AdminLandingSection({
                 }
               />
               <BilingualTextField
-                label="Label Menu Produk"
+                label="Products Menu Label"
                 value={draft.siteCopy.nav.products}
                 onChange={(val) =>
                   onChange({
@@ -1078,7 +1081,7 @@ export function AdminLandingSection({
                 }
               />
               <BilingualTextField
-                label="Label Menu Pembayaran"
+                label="Payment Menu Label"
                 value={draft.siteCopy.nav.payment}
                 onChange={(val) =>
                   onChange({
@@ -1091,7 +1094,7 @@ export function AdminLandingSection({
                 }
               />
               <BilingualTextField
-                label="Label Menu Hubungi"
+                label="Contact Menu Label"
                 value={draft.siteCopy.nav.contact}
                 onChange={(val) =>
                   onChange({
@@ -1105,7 +1108,7 @@ export function AdminLandingSection({
               />
             </div>
             <BilingualTextField
-              label="Butang CTA Header"
+              label="Header CTA Button"
               value={draft.siteCopy.nav.primaryCta}
               onChange={(val) =>
                 onChange({
@@ -1118,7 +1121,7 @@ export function AdminLandingSection({
               }
             />
             <BilingualTextField
-              label="Tagline Footer"
+              label="Footer Tagline"
               multiline
               rows={2}
               value={draft.siteCopy.footer.tagline}
@@ -1134,7 +1137,7 @@ export function AdminLandingSection({
             />
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <BilingualTextField
-                label="Nota Postage Footer"
+                label="Footer Postage Note"
                 value={draft.siteCopy.footer.postageNote}
                 onChange={(val) =>
                   onChange({
@@ -1147,7 +1150,7 @@ export function AdminLandingSection({
                 }
               />
               <BilingualTextField
-                label="Teks Hak Cipta"
+                label="Copyright Text"
                 value={draft.siteCopy.footer.copyright}
                 onChange={(val) =>
                   onChange({

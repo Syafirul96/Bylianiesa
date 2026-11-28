@@ -183,7 +183,7 @@ export async function requireAdminApiAuth(): Promise<
       response: noStoreJson(
         {
           error:
-            "Konfigurasi keselamatan admin belum ditetapkan (ADMIN_PASSWORD / ADMIN_SESSION_SECRET).",
+            "Admin security environment variables are not configured (ADMIN_PASSWORD / ADMIN_SESSION_SECRET).",
         },
         503
       ),
@@ -192,7 +192,7 @@ export async function requireAdminApiAuth(): Promise<
   if (!session.authenticated || !session.username) {
     return {
       ok: false,
-      response: noStoreJson({ error: "Sesi admin tidak sah atau tamat tempoh." }, 401),
+      response: noStoreJson({ error: "Admin session is invalid or expired." }, 401),
     };
   }
   return { ok: true, username: session.username };

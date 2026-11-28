@@ -15,14 +15,14 @@ import {
 
 export async function POST(req: Request) {
   if (!verifySameOrigin(req)) {
-    return noStoreJson({ error: "Asal permintaan tidak dibenarkan." }, 403);
+    return noStoreJson({ error: "Request origin is not allowed." }, 403);
   }
 
   if (!isAdminConfigured()) {
     return noStoreJson(
       {
         error:
-          "Pelayan admin belum dikonfigurasikan. Tetapkan ADMIN_PASSWORD dan ADMIN_SESSION_SECRET dalam pemboleh ubah persekitaran.",
+          "Admin authentication is not configured. Set ADMIN_PASSWORD and ADMIN_SESSION_SECRET in environment variables.",
       },
       503
     );
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   if (!rate.allowed) {
     return noStoreJson(
       {
-        error: `Terlalu banyak percubaan log masuk gagal. Sila cuba lagi dalam ${Math.ceil(rate.retryAfterSec / 60)} minit.`,
+        error: `Too many failed sign-in attempts. Try again in ${Math.ceil(rate.retryAfterSec / 60)} minutes.`,
       },
       429,
       { "Retry-After": String(rate.retryAfterSec) }
@@ -44,25 +44,25 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    return noStoreJson({ error: "Format permintaan JSON tidak sah." }, 400);
+    return noStoreJson({ error: "Invalid JSON request format." }, 400);
   }
 
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ error: "Format permintaan tidak sah." }, 400);
+    return noStoreJson({ error: "Invalid request payload." }, 400);
   }
 
   const username =
     typeof (body as Record<string, unknown>).username === "string"
-      ? (body as Record<string, unknown>).username as string
+      ? ((body as Record<string, unknown>).username as string)
       : "";
   const password =
     typeof (body as Record<string, unknown>).password === "string"
-      ? (body as Record<string, unknown>).password as string
+      ? ((body as Record<string, unknown>).password as string)
       : "";
 
   if (!username.trim() || !password) {
     return noStoreJson(
-      { error: "Sila masukkan nama pengguna dan kata laluan admin." },
+      { error: "Enter both admin username and password." },
       400
     );
   }
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
   if (!verifyAdminCredentials(username, password)) {
     recordLoginFailure(rateKey);
     return noStoreJson(
-      { error: "Nama pengguna atau kata laluan admin tidak tepat." },
+      { error: "Incorrect admin username or password." },
       401
     );
   }

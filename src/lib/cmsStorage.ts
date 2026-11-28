@@ -2,13 +2,20 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { buildDefaultCmsContent } from "@/data/defaultCms";
-import type { CmsContent, CmsStorageBackend, CmsStorageStatus } from "@/lib/cmsTypes";
+import type {
+  CmsContent,
+  CmsStorageBackend,
+  CmsStorageStatus,
+  StorageProviderHealth,
+} from "@/lib/cmsTypes";
 import { normalizeCmsContent } from "@/lib/cmsValidation";
 import {
   CMS_LIVE_DOC_KEY,
   ensureNeonSchema,
   formatSafeNeonError,
+  getNeonConnectionInfo,
   getNeonConnectionString,
+  getNeonHost,
   parseNeonBytea,
   parseNeonTimestamp,
 } from "@/lib/neonDb";
@@ -32,33 +39,34 @@ type KvSourceName =
 interface KvPair {
   source: KvSourceName;
   url: string;
+  host: string;
   token: string;
 }
 
 type KvConfigResult =
   | { ok: true; pairs: KvPair[] }
-  | { ok: false; error: string }
+  | { ok: false; error: string; source?: KvSourceName }
   | null;
 
 function formatSafeKvError(err: unknown): string {
   const message =
-    err instanceof Error ? err.message : "Sambungan Upstash Redis / KV gagal.";
+    err instanceof Error ? err.message : "Upstash Redis / KV connection failed.";
   const sourceMatch = message.match(
     /\[((?:UPSTASH_REDIS_REST_\*|BYLIANIESA_KV_REST_API_\*|KV_REST_API_\*)(?:,\s*(?:UPSTASH_REDIS_REST_\*|BYLIANIESA_KV_REST_API_\*|KV_REST_API_\*))*)\]/
   );
   const sourceSuffix = sourceMatch ? ` [${sourceMatch[1]}]` : "";
 
   if (/timeout|aborted/i.test(message)) {
-    return `Sambungan ke Upstash Redis / KV tamat masa (timeout)${sourceSuffix}.`;
+    return `Upstash Redis / KV connection timed out${sourceSuffix}.`;
   }
   if (/noperm|read-only|readonly/i.test(message)) {
-    return `Token Upstash Redis / KV ini adalah mod baca sahaja (read-only / NOPERM)${sourceSuffix}. Gunakan token baca-tulis penuh.`;
+    return `Upstash Redis / KV token is read-only (NOPERM)${sourceSuffix}. Use a full read-write token.`;
   }
   if (/401|403|unauthorized|wrongpass|invalid token/i.test(message)) {
-    return `Token akses Upstash Redis / KV tidak sah atau ditolak (401/403)${sourceSuffix}.`;
+    return `Upstash Redis / KV access token is invalid or rejected (401/403)${sourceSuffix}.`;
   }
   if (/enotfound|econnrefused|fetch failed|network/i.test(message)) {
-    return `Host Upstash Redis / KV tidak dapat dicapai melalui rangkaian${sourceSuffix}.`;
+    return `Upstash Redis / KV host could not be reached over the network${sourceSuffix}.`;
   }
   return message.replace(/https?:\/\/\S+/gi, "[url]").slice(0, 180);
 }
@@ -67,13 +75,11 @@ function cleanEnvValue(raw: string | undefined, keyName: string): string {
   let value = (raw || "").trim();
   if (!value) return "";
 
-  // Strip accidental "KEY=value" paste into Vercel Dashboard value fields.
   const keyPrefixRe = new RegExp(`^${keyName}\\s*=\\s*`, "i");
   if (keyPrefixRe.test(value)) {
     value = value.replace(keyPrefixRe, "").trim();
   }
 
-  // Strip wrapping single/double quotes and stray line breaks from copy-paste.
   value = value
     .replace(/^["']+|["']+$/g, "")
     .replace(/[\r\n]+/g, "")
@@ -87,7 +93,6 @@ function cleanKvUrl(raw: string | undefined, keyName: string): string {
 
 function cleanKvToken(raw: string | undefined, keyName: string): string {
   let token = cleanEnvValue(raw, keyName);
-  // Strip accidental "Bearer " header prefix and stray quotes/line-wrap whitespace.
   token = token
     .replace(/^Bearer\s+/i, "")
     .replace(/^["']+|["']+$/g, "")
@@ -101,14 +106,15 @@ function validateKvPair(
   urlKey: string,
   rawToken: string | undefined,
   tokenKey: string
-): { pair: KvPair } | { error: string } | null {
+): { pair: KvPair } | { error: string; source: KvSourceName } | null {
   const url = cleanKvUrl(rawUrl, urlKey);
   const token = cleanKvToken(rawToken, tokenKey);
 
   if (!url && !token) return null;
   if (!url || !token) {
     return {
-      error: `Kedua-dua URL dan TOKEN Upstash Redis / KV diperlukan [${source}].`,
+      source,
+      error: `Both Upstash Redis / KV URL and TOKEN are required [${source}].`,
     };
   }
 
@@ -119,16 +125,17 @@ function validateKvPair(
       (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost");
     if (parsed.protocol !== "https:" && !isLocalHttp) {
       return {
-        error: `URL REST Upstash Redis / KV mesti menggunakan HTTPS [${source}].`,
+        source,
+        error: `Upstash Redis / KV REST URL must use HTTPS [${source}].`,
       };
     }
+    return { pair: { source, url, host: parsed.hostname, token } };
   } catch {
     return {
-      error: `Format URL REST Upstash Redis / KV tidak sah [${source}].`,
+      source,
+      error: `Invalid Upstash Redis / KV REST URL format [${source}].`,
     };
   }
-
-  return { pair: { source, url, token } };
 }
 
 function resolveKvConfig(): KvConfigResult {
@@ -157,12 +164,12 @@ function resolveKvConfig(): KvConfigResult {
   ];
 
   const pairs: KvPair[] = [];
-  const errors: string[] = [];
+  const errors: Array<{ error: string; source: KvSourceName }> = [];
 
   for (const candidate of candidates) {
     if (!candidate) continue;
     if ("error" in candidate) {
-      errors.push(candidate.error);
+      errors.push({ error: candidate.error, source: candidate.source });
       continue;
     }
     const alreadyExists = pairs.some(
@@ -179,7 +186,7 @@ function resolveKvConfig(): KvConfigResult {
     return { ok: true, pairs };
   }
   if (errors.length > 0) {
-    return { ok: false, error: errors[0] };
+    return { ok: false, error: errors[0].error, source: errors[0].source };
   }
   return null;
 }
@@ -216,16 +223,17 @@ async function kvCommandSingle(pair: KvPair, command: string[]): Promise<unknown
   return payload.result ?? null;
 }
 
-async function kvCommand(
+async function kvCommandWithMeta(
   kv: { pairs: KvPair[] },
   command: string[]
-): Promise<unknown> {
+): Promise<{ result: unknown; source: KvSourceName; host: string }> {
   const failedSources: KvSourceName[] = [];
   let lastError: unknown = null;
 
   for (const pair of kv.pairs) {
     try {
-      return await kvCommandSingle(pair, command);
+      const result = await kvCommandSingle(pair, command);
+      return { result, source: pair.source, host: pair.host };
     } catch (err) {
       failedSources.push(pair.source);
       lastError = err;
@@ -243,6 +251,14 @@ async function kvCommand(
   throw new Error(`KV REST request failed [${failedSources.join(", ")}]`);
 }
 
+async function kvCommand(
+  kv: { pairs: KvPair[] },
+  command: string[]
+): Promise<unknown> {
+  const { result } = await kvCommandWithMeta(kv, command);
+  return result;
+}
+
 async function isLocalDirWritable(): Promise<boolean> {
   try {
     await fs.mkdir(DATA_DIR, { recursive: true });
@@ -255,70 +271,203 @@ async function isLocalDirWritable(): Promise<boolean> {
   }
 }
 
-export async function getStorageStatus(): Promise<CmsStorageStatus> {
-  const neonUrl = getNeonConnectionString();
-  if (neonUrl) {
-    try {
-      const sql = await ensureNeonSchema(neonUrl);
-      const rows = await sql`
-        SELECT updated_at
-        FROM cms_documents
-        WHERE doc_key = ${CMS_LIVE_DOC_KEY}
-        LIMIT 1
-      `;
-      const row = rows[0] as { updated_at?: unknown } | undefined;
-      return {
-        backend: "neon",
-        writable: true,
-        updatedAt: row ? parseNeonTimestamp(row.updated_at) : null,
-        hasCustomSavedData: Boolean(row),
-      };
-    } catch (err) {
-      return {
-        backend: "neon",
-        writable: false,
-        updatedAt: null,
-        hasCustomSavedData: false,
-        connectionError: formatSafeNeonError(err),
-      };
-    }
+function makeUnusedHealth(): StorageProviderHealth {
+  return {
+    configured: false,
+    connected: false,
+    writable: false,
+    role: "unused",
+    hasCustomData: false,
+    updatedAt: null,
+  };
+}
+
+async function probeNeonHealth(
+  role: "primary" | "unused"
+): Promise<StorageProviderHealth> {
+  const neonInfo = getNeonConnectionInfo();
+  if (!neonInfo) {
+    return makeUnusedHealth();
   }
 
+  const host = getNeonHost(neonInfo.url);
+  const start = Date.now();
+  try {
+    const sql = await ensureNeonSchema(neonInfo.url);
+    const rows = await sql`
+      SELECT updated_at
+      FROM cms_documents
+      WHERE doc_key = ${CMS_LIVE_DOC_KEY}
+      LIMIT 1
+    `;
+    const row = rows[0] as { updated_at?: unknown } | undefined;
+    return {
+      configured: true,
+      connected: true,
+      writable: true,
+      role,
+      source: neonInfo.source,
+      host,
+      latencyMs: Date.now() - start,
+      hasCustomData: Boolean(row),
+      updatedAt: row ? parseNeonTimestamp(row.updated_at) : null,
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      connected: false,
+      writable: false,
+      role,
+      source: neonInfo.source,
+      host,
+      latencyMs: Date.now() - start,
+      hasCustomData: false,
+      updatedAt: null,
+      error: formatSafeNeonError(err),
+    };
+  }
+}
+
+async function probeUpstashHealth(
+  role: "primary" | "cache" | "unused"
+): Promise<StorageProviderHealth> {
   const kv = resolveKvConfig();
-  if (kv) {
-    if (!kv.ok) {
-      return {
-        backend: "kv",
-        writable: false,
-        updatedAt: null,
-        hasCustomSavedData: false,
-        connectionError: kv.error,
-      };
-    }
-    try {
-      const raw = await kvCommand(kv, ["GET", KV_CONTENT_KEY]);
-      let updatedAt: string | null = null;
-      let hasCustom = false;
-      if (typeof raw === "string" && raw.trim()) {
-        hasCustom = true;
+  if (!kv) {
+    return makeUnusedHealth();
+  }
+
+  if (!kv.ok) {
+    return {
+      configured: true,
+      connected: false,
+      writable: false,
+      role,
+      source: kv.source,
+      hasCustomData: false,
+      updatedAt: null,
+      error: kv.error,
+    };
+  }
+
+  const start = Date.now();
+  try {
+    const { result: raw, source, host } = await kvCommandWithMeta(kv, [
+      "GET",
+      KV_CONTENT_KEY,
+    ]);
+    let updatedAt: string | null = null;
+    let hasCustomData = false;
+    if (typeof raw === "string" && raw.trim()) {
+      hasCustomData = true;
+      try {
         const parsed = JSON.parse(raw) as { updatedAt?: unknown };
         updatedAt = typeof parsed.updatedAt === "string" ? parsed.updatedAt : null;
+      } catch {
+        // Malformed cached JSON still counts as present until synced.
       }
-      return {
-        backend: "kv",
-        writable: true,
-        updatedAt,
-        hasCustomSavedData: hasCustom,
-      };
-    } catch (err) {
-      return {
-        backend: "kv",
-        writable: false,
-        updatedAt: null,
-        hasCustomSavedData: false,
-        connectionError: formatSafeKvError(err),
-      };
     }
+    return {
+      configured: true,
+      connected: true,
+      writable: true,
+      role,
+      source,
+      host,
+      latencyMs: Date.now() - start,
+      hasCustomData,
+      updatedAt,
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      connected: false,
+      writable: false,
+      role,
+      source: kv.pairs[0]?.source,
+      host: kv.pairs[0]?.host,
+      latencyMs: Date.now() - start,
+      hasCustomData: false,
+      updatedAt: null,
+      error: formatSafeKvError(err),
+    };
+  }
+}
+
+function buildCombinedStatus(
+  neon: StorageProviderHealth,
+  upstash: StorageProviderHealth
+): CmsStorageStatus | null {
+  if (neon.configured && upstash.configured) {
+    const inSync =
+      neon.connected &&
+      upstash.connected &&
+      neon.hasCustomData === upstash.hasCustomData &&
+      neon.updatedAt === upstash.updatedAt;
+
+    let connectionError: string | undefined;
+    let syncWarning: string | undefined;
+
+    if (!neon.connected && !upstash.connected) {
+      connectionError = `Neon: ${neon.error ?? "Disconnected"} | Upstash: ${upstash.error ?? "Disconnected"}`;
+    } else if (!neon.connected) {
+      connectionError = neon.error;
+    } else if (!upstash.connected) {
+      syncWarning = upstash.error;
+    }
+
+    return {
+      backend: "neon+kv",
+      writable: neon.connected,
+      updatedAt: neon.connected ? neon.updatedAt : upstash.updatedAt,
+      hasCustomSavedData: neon.connected
+        ? neon.hasCustomData
+        : upstash.hasCustomData,
+      ...(connectionError ? { connectionError } : {}),
+      ...(syncWarning ? { syncWarning } : {}),
+      inSync,
+      neon,
+      upstash,
+    };
+  }
+
+  if (neon.configured) {
+    return {
+      backend: "neon",
+      writable: neon.connected,
+      updatedAt: neon.updatedAt,
+      hasCustomSavedData: neon.hasCustomData,
+      ...(neon.error ? { connectionError: neon.error } : {}),
+      neon,
+      upstash,
+    };
+  }
+
+  if (upstash.configured) {
+    return {
+      backend: "kv",
+      writable: upstash.connected,
+      updatedAt: upstash.updatedAt,
+      hasCustomSavedData: upstash.hasCustomData,
+      ...(upstash.error ? { connectionError: upstash.error } : {}),
+      neon,
+      upstash,
+    };
+  }
+
+  return null;
+}
+
+export async function getStorageStatus(): Promise<CmsStorageStatus> {
+  const hasNeon = Boolean(getNeonConnectionInfo());
+  const hasKv = Boolean(resolveKvConfig());
+
+  if (hasNeon || hasKv) {
+    const [neon, upstash] = await Promise.all([
+      probeNeonHealth(hasNeon ? "primary" : "unused"),
+      probeUpstashHealth(hasKv ? (hasNeon ? "cache" : "primary") : "unused"),
+    ]);
+    const combined = buildCombinedStatus(neon, upstash);
+    if (combined) return combined;
   }
 
   let updatedAt: string | null = null;
@@ -339,56 +488,107 @@ export async function getStorageStatus(): Promise<CmsStorageStatus> {
     writable,
     updatedAt,
     hasCustomSavedData: hasCustom,
+    neon: makeUnusedHealth(),
+    upstash: makeUnusedHealth(),
   };
 }
 
-export async function getCmsContent(): Promise<CmsContent> {
+async function readCmsFromNeon(
+  neonUrl: string
+): Promise<{ found: true; content: CmsContent } | { found: false }> {
+  const sql = await ensureNeonSchema(neonUrl);
+  const rows = await sql`
+    SELECT content, updated_at
+    FROM cms_documents
+    WHERE doc_key = ${CMS_LIVE_DOC_KEY}
+    LIMIT 1
+  `;
+  const row = rows[0] as { content?: unknown; updated_at?: unknown } | undefined;
+  if (!row) {
+    return { found: false };
+  }
+  const parsed =
+    typeof row.content === "string"
+      ? (JSON.parse(row.content) as unknown)
+      : row.content;
+  const normalized = normalizeCmsContent(parsed);
+  if (normalized.ok) {
+    return {
+      found: true,
+      content: {
+        ...normalized.data,
+        updatedAt: normalized.data.updatedAt ?? parseNeonTimestamp(row.updated_at),
+      },
+    };
+  }
+  return { found: false };
+}
+
+async function readCmsFromKv(
+  kv: { pairs: KvPair[] }
+): Promise<{ found: true; content: CmsContent } | { found: false }> {
+  const raw = await kvCommand(kv, ["GET", KV_CONTENT_KEY]);
+  if (typeof raw === "string" && raw.trim()) {
+    const parsed = JSON.parse(raw) as unknown;
+    const normalized = normalizeCmsContent(parsed);
+    if (normalized.ok) {
+      return { found: true, content: normalized.data };
+    }
+  }
+  return { found: false };
+}
+
+export async function getCmsContent(options?: {
+  preferPrimary?: boolean;
+}): Promise<CmsContent> {
   const neonUrl = getNeonConnectionString();
+  const kv = resolveKvConfig();
+  const kvReady = kv && kv.ok ? kv : null;
+
+  // Dual cloud mode (Neon primary + Upstash fast cache):
+  // Storefront reads check Upstash first for speed, falling back to Neon + backfilling cache on miss.
+  // Admin reads (preferPrimary) read directly from Neon first so edits always start from authoritative DB state.
+  if (neonUrl && kvReady && !options?.preferPrimary) {
+    try {
+      const cached = await readCmsFromKv(kvReady);
+      if (cached.found) {
+        return cached.content;
+      }
+    } catch (err) {
+      console.error("Upstash cache read fallback to Neon:", formatSafeKvError(err));
+    }
+  }
+
   if (neonUrl) {
     try {
-      const sql = await ensureNeonSchema(neonUrl);
-      const rows = await sql`
-        SELECT content, updated_at
-        FROM cms_documents
-        WHERE doc_key = ${CMS_LIVE_DOC_KEY}
-        LIMIT 1
-      `;
-      const row = rows[0] as { content?: unknown; updated_at?: unknown } | undefined;
-      if (!row) {
-        return buildDefaultCmsContent();
-      }
-      const parsed =
-        typeof row.content === "string"
-          ? (JSON.parse(row.content) as unknown)
-          : row.content;
-      const normalized = normalizeCmsContent(parsed);
-      if (normalized.ok) {
-        return {
-          ...normalized.data,
-          updatedAt: normalized.data.updatedAt ?? parseNeonTimestamp(row.updated_at),
-        };
+      const neonRes = await readCmsFromNeon(neonUrl);
+      if (neonRes.found) {
+        if (kvReady && !options?.preferPrimary) {
+          await kvCommand(kvReady, [
+            "SET",
+            KV_CONTENT_KEY,
+            JSON.stringify(neonRes.content),
+          ]).catch((err) => {
+            console.error("Upstash cache backfill skipped:", formatSafeKvError(err));
+          });
+        }
+        return neonRes.content;
       }
       return buildDefaultCmsContent();
     } catch (err) {
       console.error("Neon CMS read fallback:", formatSafeNeonError(err));
-      // Fall back to local file or source defaults if Neon is temporarily unreachable.
+      // Fall back to Upstash cache or local file if Neon is temporarily unreachable.
     }
   }
 
-  const kv = resolveKvConfig();
-  if (kv && kv.ok) {
+  if (kvReady) {
     try {
-      const raw = await kvCommand(kv, ["GET", KV_CONTENT_KEY]);
-      if (typeof raw === "string" && raw.trim()) {
-        const parsed = JSON.parse(raw) as unknown;
-        const normalized = normalizeCmsContent(parsed);
-        if (normalized.ok) {
-          return normalized.data;
-        }
+      const kvRes = await readCmsFromKv(kvReady);
+      if (kvRes.found) {
+        return kvRes.content;
       }
     } catch (err) {
       console.error("KV/Upstash CMS read fallback:", formatSafeKvError(err));
-      // Fall back to local file or source defaults if KV is temporarily unreachable.
     }
   }
 
@@ -408,15 +608,18 @@ export async function getCmsContent(): Promise<CmsContent> {
 
 export async function saveCmsContent(
   input: unknown
-): Promise<{
-  ok: true;
-  content: CmsContent;
-  storage: CmsStorageStatus;
-} | {
-  ok: false;
-  status: number;
-  error: string;
-}> {
+): Promise<
+  | {
+      ok: true;
+      content: CmsContent;
+      storage: CmsStorageStatus;
+    }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+    }
+> {
   const normalized = normalizeCmsContent(input);
   if (!normalized.ok) {
     return { ok: false, status: 400, error: normalized.error };
@@ -427,11 +630,15 @@ export async function saveCmsContent(
     updatedAt: new Date().toISOString(),
   };
 
-  const neonUrl = getNeonConnectionString();
-  if (neonUrl) {
+  const neonInfo = getNeonConnectionInfo();
+  const kv = resolveKvConfig();
+
+  if (neonInfo) {
+    const neonStart = Date.now();
+    const payloadJson = JSON.stringify(contentToSave);
+
     try {
-      const sql = await ensureNeonSchema(neonUrl);
-      const payloadJson = JSON.stringify(contentToSave);
+      const sql = await ensureNeonSchema(neonInfo.url);
       await sql`
         INSERT INTO cms_documents (doc_key, schema_version, content, updated_at)
         VALUES (${CMS_LIVE_DOC_KEY}, ${contentToSave.version}, ${payloadJson}::jsonb, ${contentToSave.updatedAt}::timestamptz)
@@ -440,47 +647,128 @@ export async function saveCmsContent(
           content = EXCLUDED.content,
           updated_at = EXCLUDED.updated_at
       `;
-      return {
-        ok: true,
-        content: contentToSave,
-        storage: {
-          backend: "neon",
-          writable: true,
-          updatedAt: contentToSave.updatedAt,
-          hasCustomSavedData: true,
-        },
-      };
     } catch (err) {
       return {
         ok: false,
         status: 500,
-        error: `Gagal menyimpan ke Neon PostgreSQL: ${formatSafeNeonError(err)}`,
+        error: `Failed to save to Neon PostgreSQL: ${formatSafeNeonError(err)}`,
+      };
+    }
+
+    const neonHealth: StorageProviderHealth = {
+      configured: true,
+      connected: true,
+      writable: true,
+      role: "primary",
+      source: neonInfo.source,
+      host: getNeonHost(neonInfo.url),
+      latencyMs: Date.now() - neonStart,
+      hasCustomData: true,
+      updatedAt: contentToSave.updatedAt,
+    };
+
+    if (!kv) {
+      return {
+        ok: true,
+        content: contentToSave,
+        storage: buildCombinedStatus(neonHealth, makeUnusedHealth())!,
+      };
+    }
+
+    if (!kv.ok) {
+      const upstashHealth: StorageProviderHealth = {
+        configured: true,
+        connected: false,
+        writable: false,
+        role: "cache",
+        source: kv.source,
+        hasCustomData: false,
+        updatedAt: null,
+        error: kv.error,
+      };
+      return {
+        ok: true,
+        content: contentToSave,
+        storage: buildCombinedStatus(neonHealth, upstashHealth)!,
+      };
+    }
+
+    const kvStart = Date.now();
+    try {
+      const { source, host } = await kvCommandWithMeta(kv, [
+        "SET",
+        KV_CONTENT_KEY,
+        payloadJson,
+      ]);
+      const upstashHealth: StorageProviderHealth = {
+        configured: true,
+        connected: true,
+        writable: true,
+        role: "cache",
+        source,
+        host,
+        latencyMs: Date.now() - kvStart,
+        hasCustomData: true,
+        updatedAt: contentToSave.updatedAt,
+      };
+      return {
+        ok: true,
+        content: contentToSave,
+        storage: buildCombinedStatus(neonHealth, upstashHealth)!,
+      };
+    } catch (err) {
+      const upstashHealth: StorageProviderHealth = {
+        configured: true,
+        connected: false,
+        writable: false,
+        role: "cache",
+        source: kv.pairs[0]?.source,
+        host: kv.pairs[0]?.host,
+        latencyMs: Date.now() - kvStart,
+        hasCustomData: false,
+        updatedAt: null,
+        error: formatSafeKvError(err),
+      };
+      return {
+        ok: true,
+        content: contentToSave,
+        storage: buildCombinedStatus(neonHealth, upstashHealth)!,
       };
     }
   }
 
-  const kv = resolveKvConfig();
   if (kv) {
     if (!kv.ok) {
       return { ok: false, status: 500, error: kv.error };
     }
+    const kvStart = Date.now();
     try {
-      await kvCommand(kv, ["SET", KV_CONTENT_KEY, JSON.stringify(contentToSave)]);
+      const { source, host } = await kvCommandWithMeta(kv, [
+        "SET",
+        KV_CONTENT_KEY,
+        JSON.stringify(contentToSave),
+      ]);
+      const upstashHealth: StorageProviderHealth = {
+        configured: true,
+        connected: true,
+        writable: true,
+        role: "primary",
+        source,
+        host,
+        latencyMs: Date.now() - kvStart,
+        hasCustomData: true,
+        updatedAt: contentToSave.updatedAt,
+      };
       return {
         ok: true,
         content: contentToSave,
-        storage: {
-          backend: "kv",
-          writable: true,
-          updatedAt: contentToSave.updatedAt,
-          hasCustomSavedData: true,
-        },
+        storage: buildCombinedStatus(makeUnusedHealth(), upstashHealth)!,
       };
     } catch (err) {
       return {
         ok: false,
         status: 500,
-        error: `Gagal menyimpan ke storan Upstash Redis / KV: ${formatSafeKvError(err)}`,
+        error: `Failed to save to Upstash Redis / KV: ${formatSafeKvError(err)}`,
       };
     }
   }
@@ -498,6 +786,8 @@ export async function saveCmsContent(
         writable: true,
         updatedAt: contentToSave.updatedAt,
         hasCustomSavedData: true,
+        neon: makeUnusedHealth(),
+        upstash: makeUnusedHealth(),
       },
     };
   } catch (err) {
@@ -507,76 +797,155 @@ export async function saveCmsContent(
         ok: false,
         status: 503,
         error:
-          "Sistem fail pelayan ini adalah read-only (serverless). Konfigurasikan DATABASE_URL (Neon PostgreSQL) atau KV_REST_API_URL & KV_REST_API_TOKEN, atau muat turun JSON untuk commit ke repositori.",
+          "Server filesystem is read-only. Configure DATABASE_URL (Neon PostgreSQL) and/or UPSTASH_REDIS_REST_* credentials, or export JSON to commit to the repository.",
       };
     }
     return {
       ok: false,
       status: 500,
-      error: "Gagal menulis data CMS ke fail tempatan.",
+      error: "Failed to write CMS data to local file.",
     };
   }
 }
 
-export async function resetCmsContent(): Promise<{
-  ok: true;
-  content: CmsContent;
-  storage: CmsStorageStatus;
-} | {
-  ok: false;
-  status: number;
-  error: string;
-}> {
+export async function resetCmsContent(): Promise<
+  | {
+      ok: true;
+      content: CmsContent;
+      storage: CmsStorageStatus;
+    }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+    }
+> {
   const defaults = buildDefaultCmsContent();
-  const neonUrl = getNeonConnectionString();
-  if (neonUrl) {
+  const neonInfo = getNeonConnectionInfo();
+  const kv = resolveKvConfig();
+
+  if (neonInfo) {
+    const neonStart = Date.now();
     try {
-      const sql = await ensureNeonSchema(neonUrl);
+      const sql = await ensureNeonSchema(neonInfo.url);
       await sql`
         DELETE FROM cms_documents
         WHERE doc_key = ${CMS_LIVE_DOC_KEY}
       `;
-      return {
-        ok: true,
-        content: defaults,
-        storage: {
-          backend: "neon",
-          writable: true,
-          updatedAt: null,
-          hasCustomSavedData: false,
-        },
-      };
     } catch (err) {
       return {
         ok: false,
         status: 500,
-        error: `Gagal memadam data tersuai daripada Neon PostgreSQL: ${formatSafeNeonError(err)}`,
+        error: `Failed to reset custom data in Neon PostgreSQL: ${formatSafeNeonError(err)}`,
+      };
+    }
+
+    const neonHealth: StorageProviderHealth = {
+      configured: true,
+      connected: true,
+      writable: true,
+      role: "primary",
+      source: neonInfo.source,
+      host: getNeonHost(neonInfo.url),
+      latencyMs: Date.now() - neonStart,
+      hasCustomData: false,
+      updatedAt: null,
+    };
+
+    if (!kv) {
+      return {
+        ok: true,
+        content: defaults,
+        storage: buildCombinedStatus(neonHealth, makeUnusedHealth())!,
+      };
+    }
+
+    if (!kv.ok) {
+      const upstashHealth: StorageProviderHealth = {
+        configured: true,
+        connected: false,
+        writable: false,
+        role: "cache",
+        source: kv.source,
+        hasCustomData: false,
+        updatedAt: null,
+        error: kv.error,
+      };
+      return {
+        ok: true,
+        content: defaults,
+        storage: buildCombinedStatus(neonHealth, upstashHealth)!,
+      };
+    }
+
+    const kvStart = Date.now();
+    try {
+      const { source, host } = await kvCommandWithMeta(kv, ["DEL", KV_CONTENT_KEY]);
+      const upstashHealth: StorageProviderHealth = {
+        configured: true,
+        connected: true,
+        writable: true,
+        role: "cache",
+        source,
+        host,
+        latencyMs: Date.now() - kvStart,
+        hasCustomData: false,
+        updatedAt: null,
+      };
+      return {
+        ok: true,
+        content: defaults,
+        storage: buildCombinedStatus(neonHealth, upstashHealth)!,
+      };
+    } catch (err) {
+      const upstashHealth: StorageProviderHealth = {
+        configured: true,
+        connected: false,
+        writable: false,
+        role: "cache",
+        source: kv.pairs[0]?.source,
+        host: kv.pairs[0]?.host,
+        latencyMs: Date.now() - kvStart,
+        hasCustomData: false,
+        updatedAt: null,
+        error: formatSafeKvError(err),
+      };
+      return {
+        ok: true,
+        content: defaults,
+        storage: buildCombinedStatus(neonHealth, upstashHealth)!,
       };
     }
   }
 
-  const kv = resolveKvConfig();
   if (kv) {
     if (!kv.ok) {
       return { ok: false, status: 500, error: kv.error };
     }
+    const kvStart = Date.now();
     try {
-      await kvCommand(kv, ["DEL", KV_CONTENT_KEY]);
+      const { source, host } = await kvCommandWithMeta(kv, ["DEL", KV_CONTENT_KEY]);
+      const upstashHealth: StorageProviderHealth = {
+        configured: true,
+        connected: true,
+        writable: true,
+        role: "primary",
+        source,
+        host,
+        latencyMs: Date.now() - kvStart,
+        hasCustomData: false,
+        updatedAt: null,
+      };
       return {
         ok: true,
         content: defaults,
-        storage: {
-          backend: "kv",
-          writable: true,
-          updatedAt: null,
-          hasCustomSavedData: false,
-        },
+        storage: buildCombinedStatus(makeUnusedHealth(), upstashHealth)!,
       };
     } catch (err) {
       return {
         ok: false,
         status: 500,
-        error: `Gagal memadam data tersuai daripada Upstash Redis / KV: ${formatSafeKvError(err)}`,
+        error: `Failed to reset custom data in Upstash Redis / KV: ${formatSafeKvError(err)}`,
       };
     }
   }
@@ -590,13 +959,13 @@ export async function resetCmsContent(): Promise<{
         return {
           ok: false,
           status: 503,
-          error: "Sistem fail pelayan ini adalah read-only.",
+          error: "Server filesystem is read-only.",
         };
       }
       return {
         ok: false,
         status: 500,
-        error: "Gagal memadam fail konfigurasi CMS tempatan.",
+        error: "Failed to remove local CMS configuration file.",
       };
     }
   }
@@ -610,8 +979,136 @@ export async function resetCmsContent(): Promise<{
       writable,
       updatedAt: null,
       hasCustomSavedData: false,
+      neon: makeUnusedHealth(),
+      upstash: makeUnusedHealth(),
     },
   };
+}
+
+export async function syncNeonToUpstash(): Promise<
+  | { ok: true; message: string; storage: CmsStorageStatus }
+  | { ok: false; status: number; error: string; storage: CmsStorageStatus }
+> {
+  const neonUrl = getNeonConnectionString();
+  const kv = resolveKvConfig();
+
+  if (!neonUrl) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Neon PostgreSQL is not configured (DATABASE_URL missing).",
+      storage: await getStorageStatus(),
+    };
+  }
+  if (!kv || !kv.ok) {
+    return {
+      ok: false,
+      status: 400,
+      error: kv && !kv.ok ? kv.error : "Upstash Redis is not configured.",
+      storage: await getStorageStatus(),
+    };
+  }
+
+  try {
+    const neonRes = await readCmsFromNeon(neonUrl);
+    if (neonRes.found) {
+      await kvCommand(kv, ["SET", KV_CONTENT_KEY, JSON.stringify(neonRes.content)]);
+      const storage = await getStorageStatus();
+      return {
+        ok: true,
+        message: "Synced live CMS document from Neon PostgreSQL to Upstash Redis.",
+        storage,
+      };
+    }
+
+    await kvCommand(kv, ["DEL", KV_CONTENT_KEY]);
+    const storage = await getStorageStatus();
+    return {
+      ok: true,
+      message:
+        "Neon PostgreSQL is using default storefront content. Cleared stale Upstash Redis key to match.",
+      storage,
+    };
+  } catch (err) {
+    const storage = await getStorageStatus();
+    return {
+      ok: false,
+      status: 500,
+      error: `Neon-to-Upstash sync failed: ${
+        err instanceof Error
+          ? err.message.replace(/postgres(?:ql)?:\/\/[^\s)"']+/gi, "postgresql://[redacted]").replace(/https?:\/\/\S+/gi, "[url]")
+          : "Unknown error"
+      }`,
+      storage,
+    };
+  }
+}
+
+export async function purgeUpstashCache(): Promise<
+  | { ok: true; message: string; storage: CmsStorageStatus }
+  | { ok: false; status: number; error: string; storage: CmsStorageStatus }
+> {
+  const kv = resolveKvConfig();
+  if (!kv || !kv.ok) {
+    return {
+      ok: false,
+      status: 400,
+      error: kv && !kv.ok ? kv.error : "Upstash Redis is not configured.",
+      storage: await getStorageStatus(),
+    };
+  }
+
+  try {
+    await kvCommand(kv, ["DEL", KV_CONTENT_KEY]);
+    const storage = await getStorageStatus();
+    return {
+      ok: true,
+      message:
+        "Cleared Upstash Redis content cache. The next storefront visit will reload from Neon PostgreSQL.",
+      storage,
+    };
+  } catch (err) {
+    const storage = await getStorageStatus();
+    return {
+      ok: false,
+      status: 500,
+      error: `Failed to clear Upstash Redis cache: ${formatSafeKvError(err)}`,
+      storage,
+    };
+  }
+}
+
+export async function initNeonTablesAction(): Promise<
+  | { ok: true; message: string; storage: CmsStorageStatus }
+  | { ok: false; status: number; error: string; storage: CmsStorageStatus }
+> {
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Neon PostgreSQL is not configured (DATABASE_URL missing).",
+      storage: await getStorageStatus(),
+    };
+  }
+
+  try {
+    await ensureNeonSchema(neonUrl);
+    const storage = await getStorageStatus();
+    return {
+      ok: true,
+      message: "Verified Neon PostgreSQL tables (cms_documents, cms_media).",
+      storage,
+    };
+  } catch (err) {
+    const storage = await getStorageStatus();
+    return {
+      ok: false,
+      status: 500,
+      error: `Neon schema verification failed: ${formatSafeNeonError(err)}`,
+      storage,
+    };
+  }
 }
 
 export function detectImageTypeFromBytes(
@@ -666,7 +1163,7 @@ export async function saveUploadedMedia(
     return {
       ok: false,
       status: 400,
-      error: "Saiz imej mestilah antara 1 byte hingga 2.5 MB.",
+      error: "Image size must be between 1 byte and 2.5 MB.",
     };
   }
 
@@ -675,7 +1172,7 @@ export async function saveUploadedMedia(
     return {
       ok: false,
       status: 400,
-      error: "Format imej tidak disokong. Sila muat naik fail JPG, PNG, atau WebP sahaja.",
+      error: "Unsupported image format. Upload JPG, PNG, or WebP only.",
     };
   }
 
@@ -689,6 +1186,8 @@ export async function saveUploadedMedia(
   const filename = `${safePrefix}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${detected.ext}`;
 
   const neonUrl = getNeonConnectionString();
+  const kv = resolveKvConfig();
+
   if (neonUrl) {
     try {
       const sql = await ensureNeonSchema(neonUrl);
@@ -697,6 +1196,22 @@ export async function saveUploadedMedia(
         INSERT INTO cms_media (filename, mime, size_bytes, data)
         VALUES (${filename}, ${detected.mime}, ${buffer.byteLength}, ${buffer})
       `;
+
+      // Mirror uploaded media into Upstash Redis cache when both backends are configured.
+      if (kv && kv.ok) {
+        const cachePayload = JSON.stringify({
+          mime: detected.mime,
+          b64: buffer.toString("base64"),
+        });
+        await kvCommand(kv, [
+          "SET",
+          `${KV_MEDIA_PREFIX}${filename}`,
+          cachePayload,
+        ]).catch((err) => {
+          console.error("Upstash media mirror skipped:", formatSafeKvError(err));
+        });
+      }
+
       return {
         ok: true,
         filename,
@@ -708,12 +1223,11 @@ export async function saveUploadedMedia(
       return {
         ok: false,
         status: 500,
-        error: `Gagal menyimpan imej ke Neon PostgreSQL: ${formatSafeNeonError(err)}`,
+        error: `Failed to store image in Neon PostgreSQL: ${formatSafeNeonError(err)}`,
       };
     }
   }
 
-  const kv = resolveKvConfig();
   if (kv) {
     if (!kv.ok) {
       return { ok: false, status: 500, error: kv.error };
@@ -735,7 +1249,7 @@ export async function saveUploadedMedia(
       return {
         ok: false,
         status: 500,
-        error: `Gagal menyimpan imej ke storan Upstash Redis / KV: ${formatSafeKvError(err)}`,
+        error: `Failed to store image in Upstash Redis / KV: ${formatSafeKvError(err)}`,
       };
     }
   }
@@ -760,13 +1274,13 @@ export async function saveUploadedMedia(
         ok: false,
         status: 503,
         error:
-          "Muat naik fail tidak tersedia pada pelayan read-only tanpa storan awan. Tetapkan DATABASE_URL (Neon PostgreSQL) atau aktifkan KV/Upstash.",
+          "File uploads are unavailable on a read-only server without cloud storage. Configure DATABASE_URL (Neon PostgreSQL) or Upstash Redis.",
       };
     }
     return {
       ok: false,
       status: 500,
-      error: "Gagal menyimpan imej yang dimuat naik.",
+      error: "Failed to store uploaded image.",
     };
   }
 }
@@ -777,6 +1291,31 @@ export async function readUploadedMedia(
   if (!SAFE_MEDIA_NAME_RE.test(filename)) return null;
 
   const neonUrl = getNeonConnectionString();
+  const kv = resolveKvConfig();
+  const kvReady = kv && kv.ok ? kv : null;
+
+  // Fast path: check Upstash Redis cache first when configured.
+  if (kvReady) {
+    try {
+      const raw = await kvCommand(kvReady, [
+        "GET",
+        `${KV_MEDIA_PREFIX}${filename}`,
+      ]);
+      if (typeof raw === "string" && raw) {
+        const parsed = JSON.parse(raw) as { mime?: string; b64?: string };
+        if (typeof parsed.b64 === "string") {
+          const bytes = Buffer.from(parsed.b64, "base64");
+          const detected = detectImageTypeFromBytes(bytes);
+          if (detected) {
+            return { bytes, mime: detected.mime };
+          }
+        }
+      }
+    } catch (err) {
+      console.error("KV/Upstash media cache fallback:", formatSafeKvError(err));
+    }
+  }
+
   if (neonUrl) {
     try {
       const sql = await ensureNeonSchema(neonUrl);
@@ -792,33 +1331,25 @@ export async function readUploadedMedia(
         if (bytes) {
           const detected = detectImageTypeFromBytes(bytes);
           if (detected) {
+            if (kvReady) {
+              const cachePayload = JSON.stringify({
+                mime: detected.mime,
+                b64: bytes.toString("base64"),
+              });
+              await kvCommand(kvReady, [
+                "SET",
+                `${KV_MEDIA_PREFIX}${filename}`,
+                cachePayload,
+              ]).catch(() => {
+                // Non-fatal cache backfill error.
+              });
+            }
             return { bytes, mime: detected.mime };
           }
         }
       }
     } catch (err) {
       console.error("Neon media read fallback:", formatSafeNeonError(err));
-      // Fall through to local file check.
-    }
-  }
-
-  const kv = resolveKvConfig();
-  if (kv && kv.ok) {
-    try {
-      const raw = await kvCommand(kv, ["GET", `${KV_MEDIA_PREFIX}${filename}`]);
-      if (typeof raw === "string" && raw) {
-        const parsed = JSON.parse(raw) as { mime?: string; b64?: string };
-        if (typeof parsed.b64 === "string") {
-          const bytes = Buffer.from(parsed.b64, "base64");
-          const detected = detectImageTypeFromBytes(bytes);
-          if (detected) {
-            return { bytes, mime: detected.mime };
-          }
-        }
-      }
-    } catch (err) {
-      console.error("KV/Upstash media read fallback:", formatSafeKvError(err));
-      // Fall through to local file check.
     }
   }
 

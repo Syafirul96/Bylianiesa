@@ -27,39 +27,46 @@ export function AdminOverviewSection({
   }
 
   const formattedUpdatedAt = storage.updatedAt
-    ? new Date(storage.updatedAt).toLocaleString("ms-MY", {
+    ? new Date(storage.updatedAt).toLocaleString("en-MY", {
         dateStyle: "medium",
         timeStyle: "short",
       })
-    : "Menggunakan data asal kod sumber";
+    : "Using default source content";
+
+  const cloudHealthSummary =
+    storage.backend === "neon+kv"
+      ? `Neon: ${storage.neon.connected ? "Connected" : "Error"} · Upstash: ${
+          storage.upstash.connected ? "Connected" : "Error"
+        } · ${storage.inSync ? "In sync" : "Needs sync"}`
+      : null;
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6">
           <p className="text-[12px] font-semibold text-launch-orange">
-            Katalog Produk
+            Product Catalog
           </p>
           <p className="mt-2 text-[32px] font-semibold leading-none tracking-[-0.02em] text-ink tabular-nums">
             {draft.products.length}
           </p>
           <p className="mt-2 text-[13px] text-slate">
             {featuredProduct
-              ? `Pilihan utama: ${featuredProduct.name.ms}`
-              : "Tiada produk pilihan ditetapkan"}
+              ? `Spotlight: ${featuredProduct.name.en || featuredProduct.name.ms}`
+              : "No spotlight product selected"}
           </p>
           <button
             type="button"
             onClick={() => onNavigate("products")}
             className="mt-4 inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
           >
-            Urus produk
+            Manage products
           </button>
         </div>
 
         <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6">
           <p className="text-[12px] font-semibold text-launch-orange">
-            Saluran QR Pembayaran
+            Payment QR Channels
           </p>
           <p className="mt-2 text-[32px] font-semibold leading-none tracking-[-0.02em] text-ink tabular-nums">
             {activeQrCount} / {draft.paymentQrSlots.length}
@@ -68,7 +75,9 @@ export function AdminOverviewSection({
             {draft.paymentQrSlots
               .map(
                 (slot) =>
-                  `${slot.name.ms}: ${slot.qrImage ? "Aktif" : "WhatsApp sahaja"}`
+                  `${slot.name.en || slot.name.ms}: ${
+                    slot.qrImage ? "Active" : "WhatsApp only"
+                  }`
               )
               .join(" · ")}
           </p>
@@ -77,30 +86,37 @@ export function AdminOverviewSection({
             onClick={() => onNavigate("payment")}
             className="mt-4 inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
           >
-            Urus pembayaran QR
+            Manage payment QR
           </button>
         </div>
 
         <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6">
           <p className="text-[12px] font-semibold text-launch-orange">
-            Status Simpanan
+            Cloud Storage
           </p>
           <p className="mt-2 text-[17px] font-semibold text-ink">
             {ADMIN_LABELS.storageLabel[storage.backend]}
           </p>
+          {cloudHealthSummary && (
+            <p className="mt-1.5 text-[12px] font-medium text-ink">
+              {cloudHealthSummary}
+            </p>
+          )}
           <p
-            className={`mt-2 text-[13px] ${
-              storage.connectionError ? "font-medium text-launch-orange" : "text-slate"
+            className={`mt-1.5 break-words text-[13px] ${
+              storage.connectionError || storage.syncWarning
+                ? "font-medium text-launch-orange"
+                : "text-slate"
             }`}
           >
-            {storage.connectionError ?? formattedUpdatedAt}
+            {storage.connectionError ?? storage.syncWarning ?? formattedUpdatedAt}
           </p>
           <button
             type="button"
             onClick={() => onNavigate("backup")}
             className="mt-4 inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
           >
-            Sandaran &amp; eksport JSON
+            Storage settings &amp; backup
           </button>
         </div>
       </div>
@@ -108,7 +124,7 @@ export function AdminOverviewSection({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6 lg:col-span-7">
           <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink">
-            Pecahan Kategori Produk
+            Product Category Breakdown
           </h2>
           <dl className="mt-4 divide-y divide-hairline-silver">
             {(Object.keys(categoryBreakdown) as ProductCategory[]).map((cat) => (
@@ -117,7 +133,8 @@ export function AdminOverviewSection({
                 className="flex items-center justify-between py-3 text-[14px]"
               >
                 <dt className="text-ink">
-                  {draft.siteCopy.productsPage.categories[cat].ms}
+                  {draft.siteCopy.productsPage.categories[cat].en ||
+                    draft.siteCopy.productsPage.categories[cat].ms}
                 </dt>
                 <dd className="font-semibold text-ink tabular-nums">
                   {categoryBreakdown[cat]}
@@ -129,17 +146,32 @@ export function AdminOverviewSection({
 
         <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6 lg:col-span-5">
           <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink">
-            Pratonton Halaman Awam
+            Public Page Previews
           </h2>
           <p className="mt-1.5 text-[14px] text-slate">
-            Buka halaman awam dalam tab baharu selepas menyimpan perubahan.
+            Open public storefront pages in a new tab after saving changes.
           </p>
           <ul className="mt-4 space-y-1">
             {[
-              { href: "/", label: draft.siteCopy.nav.home.ms },
-              { href: "/products", label: draft.siteCopy.nav.products.ms },
-              { href: "/payment", label: draft.siteCopy.nav.payment.ms },
-              { href: "/contact", label: draft.siteCopy.nav.contact.ms },
+              {
+                href: "/",
+                label: draft.siteCopy.nav.home.en || draft.siteCopy.nav.home.ms,
+              },
+              {
+                href: "/products",
+                label:
+                  draft.siteCopy.nav.products.en || draft.siteCopy.nav.products.ms,
+              },
+              {
+                href: "/payment",
+                label:
+                  draft.siteCopy.nav.payment.en || draft.siteCopy.nav.payment.ms,
+              },
+              {
+                href: "/contact",
+                label:
+                  draft.siteCopy.nav.contact.en || draft.siteCopy.nav.contact.ms,
+              },
             ].map((route) => (
               <li key={route.href}>
                 <Link

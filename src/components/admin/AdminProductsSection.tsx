@@ -19,20 +19,20 @@ const CATEGORY_OPTIONS: ProductCategory[] = [
 ];
 
 const PRODUCT_IMAGE_PRESETS = [
-  { label: "Keychain Custom", url: "/images/products/custom-keychain.jpg" },
-  { label: "Charm Kartun", url: "/images/products/charms-pack.jpg" },
+  { label: "Custom Keychain", url: "/images/products/custom-keychain.jpg" },
+  { label: "Cartoon Charms", url: "/images/products/charms-pack.jpg" },
   { label: "Lobster Clasp", url: "/images/products/lobster-clasps.jpg" },
-  { label: "Manik & DIY", url: "/images/products/diy-beads-kit.jpg" },
-  { label: "Keychain Siap", url: "/images/products/craft-atelier.jpg" },
-  { label: "Studio Live", url: "/images/products/tiktok-live-studio.jpg" },
+  { label: "Beads & DIY", url: "/images/products/diy-beads-kit.jpg" },
+  { label: "Ready Keychains", url: "/images/products/craft-atelier.jpg" },
+  { label: "Live Studio", url: "/images/products/tiktok-live-studio.jpg" },
 ];
 
 const IMAGE_POSITIONS = [
-  { value: "object-center", label: "Tengah (Default)" },
-  { value: "object-right", label: "Kanan" },
-  { value: "object-left", label: "Kiri" },
-  { value: "object-top", label: "Atas" },
-  { value: "object-bottom", label: "Bawah" },
+  { value: "object-center", label: "Center (Default)" },
+  { value: "object-right", label: "Right" },
+  { value: "object-left", label: "Left" },
+  { value: "object-top", label: "Top" },
+  { value: "object-bottom", label: "Bottom" },
 ];
 
 export function AdminProductsSection({
@@ -56,8 +56,8 @@ export function AdminProductsSection({
       if (filterCat !== "all" && item.category !== filterCat) return false;
       if (!q) return true;
       return (
-        item.name.ms.toLowerCase().includes(q) ||
         item.name.en.toLowerCase().includes(q) ||
+        item.name.ms.toLowerCase().includes(q) ||
         item.id.toLowerCase().includes(q)
       );
     });
@@ -74,40 +74,40 @@ export function AdminProductsSection({
   };
 
   const addProduct = () => {
-    const newId = `produk-${Date.now()}`;
+    const newId = `product-${Date.now()}`;
     const newItem: ProductItem = {
       id: newId,
       category: "charms",
       featured: draft.products.length === 0,
-      launchTag: { ms: "Stok Baharu", en: "" },
-      name: { ms: "Produk Baharu", en: "" },
-      price: { ms: "Harga di TikTok Live", en: "" },
+      launchTag: { en: "New Stock", ms: "" },
+      name: { en: "New Product", ms: "" },
+      price: { en: "Live pricing on TikTok Live", ms: "" },
       unit: {
-        ms: "Pilih corak semasa TikTok Live",
-        en: "",
+        en: "Choose designs during TikTok Live",
+        ms: "",
       },
       image: "/images/products/charms-pack.jpg",
       imageWidth: 1200,
       imageHeight: 896,
       imagePosition: "object-center",
       imageAlt: {
-        ms: "Gambar produk Bylianiesa",
-        en: "",
+        en: "Bylianiesa product photo",
+        ms: "",
       },
       summary: {
-        ms: "Penerangan ringkas produk yang tersedia dalam sesi TikTok Live Bylianiesa.",
-        en: "",
+        en: "Short description of this item featured during Bylianiesa TikTok Live.",
+        ms: "",
       },
       details: {
-        ms: ["Boleh dilihat secara langsung di depan kamera TikTok Live"],
-        en: ["Boleh dilihat secara langsung di depan kamera TikTok Live"],
+        en: ["Shown up close on camera during TikTok Live"],
+        ms: [""],
       },
       specs: {
-        material: { ms: "Resin / Aloi pilihan", en: "" },
-        minimumOrder: { ms: "1 unit / pek di Live", en: "" },
+        material: { en: "Selected resin / alloy", ms: "" },
+        minimumOrder: { en: "1 unit / pack on Live", ms: "" },
         suitableFor: {
-          ms: "Projek DIY, keychain, dan hadiah",
-          en: "",
+          en: "DIY crafts, keychains, and gifts",
+          ms: "",
         },
       },
     };
@@ -172,7 +172,7 @@ export function AdminProductsSection({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Paparan Produk" className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label="Products views" className="flex flex-wrap gap-2">
           <button
             id="products-tab-catalog"
             type="button"
@@ -188,7 +188,7 @@ export function AdminProductsSection({
                 : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
             }`}
           >
-            {`Senarai Produk (${draft.products.length})`}
+            {`Product List (${draft.products.length})`}
           </button>
           <button
             id="products-tab-page-copy"
@@ -205,7 +205,7 @@ export function AdminProductsSection({
                 : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
             }`}
           >
-            Teks Halaman Produk
+            Products Page Copy
           </button>
         </div>
 
@@ -214,7 +214,7 @@ export function AdminProductsSection({
           onClick={addProduct}
           className="min-h-[44px] rounded-full bg-pricing-blue px-5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue"
         >
-          + Tambah Produk
+          + Add Product
         </button>
       </div>
 
@@ -225,8 +225,8 @@ export function AdminProductsSection({
           aria-labelledby="products-tab-page-copy"
         >
           <SectionCard
-            title="Teks Halaman /products"
-            description="Sunting tajuk utama, pengenalan, nota postage, dan nama kategori."
+            title="/products Page Copy"
+            description="Edit the page heading, intro, postage note, and category labels."
           >
             <BilingualTextField
               label="Kicker"
@@ -242,7 +242,7 @@ export function AdminProductsSection({
               }
             />
             <BilingualTextField
-              label="Tajuk Utama"
+              label="Main Heading"
               value={draft.siteCopy.productsPage.heading}
               onChange={(val) =>
                 onChange({
@@ -255,7 +255,7 @@ export function AdminProductsSection({
               }
             />
             <BilingualTextField
-              label="Pengenalan"
+              label="Intro"
               multiline
               rows={2}
               value={draft.siteCopy.productsPage.intro}
@@ -270,7 +270,7 @@ export function AdminProductsSection({
               }
             />
             <BilingualTextField
-              label="Nota Postage"
+              label="Postage Note"
               value={draft.siteCopy.productsPage.postageNote}
               onChange={(val) =>
                 onChange({
@@ -286,7 +286,7 @@ export function AdminProductsSection({
               {(["all", ...CATEGORY_OPTIONS] as const).map((catKey) => (
                 <BilingualTextField
                   key={catKey}
-                  label={`Kategori (${catKey})`}
+                  label={`Category (${catKey})`}
                   value={draft.siteCopy.productsPage.categories[catKey]}
                   onChange={(val) =>
                     onChange({
@@ -321,14 +321,14 @@ export function AdminProductsSection({
                 htmlFor="admin-product-search"
                 className="mb-1.5 block text-[13px] font-medium text-ink"
               >
-                Cari produk
+                Search products
               </label>
               <input
                 id="admin-product-search"
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Taip nama produk..."
+                placeholder="Type a product name..."
                 className="min-h-[44px] w-full rounded-[980px] border border-steel bg-gallery-white px-4 text-[14px] text-ink placeholder:text-slate"
               />
 
@@ -345,7 +345,8 @@ export function AdminProductsSection({
                         : "border border-hairline-silver bg-studio-mist text-ink hover:bg-control-gray"
                     }`}
                   >
-                    {draft.siteCopy.productsPage.categories[cat].ms}
+                    {draft.siteCopy.productsPage.categories[cat].en ||
+                      draft.siteCopy.productsPage.categories[cat].ms}
                   </button>
                 ))}
               </div>
@@ -354,19 +355,19 @@ export function AdminProductsSection({
                 {draft.products.length === 0 ? (
                   <div className="rounded-[20px] border border-hairline-silver bg-studio-mist p-6 text-center">
                     <p className="text-[14px] font-medium text-ink">
-                      Belum ada produk dalam katalog.
+                      No products in the catalog yet.
                     </p>
                     <button
                       type="button"
                       onClick={addProduct}
                       className="mt-3 min-h-[44px] rounded-full bg-ink px-4 text-[13px] font-medium text-gallery-white"
                     >
-                      Tambah produk pertama
+                      Add first product
                     </button>
                   </div>
                 ) : filteredProducts.length === 0 ? (
                   <p className="rounded-[20px] bg-studio-mist p-4 text-center text-[13px] text-slate">
-                    Tiada produk sepadan dengan penapis ini.
+                    No products match this filter.
                   </p>
                 ) : (
                   filteredProducts.map((item) => {
@@ -374,6 +375,7 @@ export function AdminProductsSection({
                       (p) => p.id === item.id
                     );
                     const isSelected = editingId === item.id;
+                    const displayName = item.name.en || item.name.ms;
                     return (
                       <div
                         key={item.id}
@@ -386,7 +388,7 @@ export function AdminProductsSection({
                         <div className="flex items-start gap-3">
                           <img
                             src={item.image}
-                            alt={item.imageAlt.ms}
+                            alt={item.imageAlt.en || item.imageAlt.ms}
                             width={80}
                             height={60}
                             className="h-[54px] w-[72px] shrink-0 rounded-[10px] bg-studio-mist object-cover"
@@ -394,7 +396,8 @@ export function AdminProductsSection({
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-[11px] font-semibold text-slate">
-                                {draft.siteCopy.productsPage.categories[item.category].ms}
+                                {draft.siteCopy.productsPage.categories[item.category].en ||
+                                  draft.siteCopy.productsPage.categories[item.category].ms}
                               </span>
                               {item.featured && (
                                 <span className="text-[11px] font-semibold text-launch-orange">
@@ -407,7 +410,7 @@ export function AdminProductsSection({
                               onClick={() => setEditingId(item.id)}
                               className="flex min-h-[44px] w-full items-center py-1 text-left text-[14px] font-semibold text-ink hover:text-apple-blue"
                             >
-                              {item.name.ms}
+                              {displayName}
                             </button>
                           </div>
                         </div>
@@ -418,19 +421,19 @@ export function AdminProductsSection({
                               type="button"
                               disabled={globalIndex <= 0}
                               onClick={() => moveProduct(globalIndex, -1)}
-                              aria-label={`Naikkan urutan ${item.name.ms}`}
+                              aria-label={`Move ${displayName} up`}
                               className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist disabled:bg-control-gray disabled:text-disabled-ink"
                             >
-                              Naik
+                              Up
                             </button>
                             <button
                               type="button"
                               disabled={globalIndex >= draft.products.length - 1}
                               onClick={() => moveProduct(globalIndex, 1)}
-                              aria-label={`Turunkan urutan ${item.name.ms}`}
+                              aria-label={`Move ${displayName} down`}
                               className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist disabled:bg-control-gray disabled:text-disabled-ink"
                             >
-                              Turun
+                              Down
                             </button>
                           </div>
 
@@ -440,14 +443,14 @@ export function AdminProductsSection({
                               onClick={() => setEditingId(item.id)}
                               className="min-h-[44px] rounded-full border border-steel px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist"
                             >
-                              Sunting
+                              Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => setPendingDelete(item)}
                               className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-launch-orange hover:bg-studio-mist"
                             >
-                              Padam
+                              Delete
                             </button>
                           </div>
                         </div>
@@ -462,8 +465,8 @@ export function AdminProductsSection({
           <div className="xl:col-span-7">
             {activeProduct ? (
               <SectionCard
-                title={activeProduct.name.ms}
-                description={`ID Produk: ${activeProduct.id}`}
+                title={activeProduct.name.en || activeProduct.name.ms}
+                description={`Product ID: ${activeProduct.id}`}
                 actions={
                   <button
                     type="button"
@@ -475,7 +478,7 @@ export function AdminProductsSection({
                         : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
                     }`}
                   >
-                    {activeProduct.featured ? "Spotlight Aktif" : "Jadikan Spotlight"}
+                    {activeProduct.featured ? "Spotlight Active" : "Set as Spotlight"}
                   </button>
                 }
               >
@@ -485,7 +488,7 @@ export function AdminProductsSection({
                       htmlFor="edit-prod-category"
                       className="mb-1.5 block text-[13px] font-medium text-ink"
                     >
-                      Kategori
+                      Category
                     </label>
                     <select
                       id="edit-prod-category"
@@ -500,7 +503,8 @@ export function AdminProductsSection({
                     >
                       {CATEGORY_OPTIONS.map((cat) => (
                         <option key={cat} value={cat}>
-                          {draft.siteCopy.productsPage.categories[cat].ms}
+                          {draft.siteCopy.productsPage.categories[cat].en ||
+                            draft.siteCopy.productsPage.categories[cat].ms}
                         </option>
                       ))}
                     </select>
@@ -511,7 +515,7 @@ export function AdminProductsSection({
                       htmlFor="edit-prod-pos"
                       className="mb-1.5 block text-[13px] font-medium text-ink"
                     >
-                      Posisi Fokus Gambar
+                      Image Focus Position
                     </label>
                     <select
                       id="edit-prod-pos"
@@ -534,7 +538,7 @@ export function AdminProductsSection({
                 </div>
 
                 <ImageUploadField
-                  label="Gambar Produk"
+                  label="Product Image"
                   value={activeProduct.image}
                   onChange={(url) =>
                     updateProduct({ ...activeProduct, image: url })
@@ -544,7 +548,7 @@ export function AdminProductsSection({
                 />
 
                 <BilingualTextField
-                  label="Nama Produk"
+                  label="Product Name"
                   value={activeProduct.name}
                   onChange={(val) =>
                     updateProduct({ ...activeProduct, name: val })
@@ -552,26 +556,26 @@ export function AdminProductsSection({
                 />
 
                 <BilingualTextField
-                  label="Label Status Kecil (Pilihan, kosongkan jika tiada)"
+                  label="Status Label (optional, leave empty for none)"
                   value={activeProduct.launchTag ?? { ms: "", en: "" }}
                   onChange={(val) =>
                     updateProduct({
                       ...activeProduct,
-                      launchTag: val.ms.trim() || val.en.trim() ? val : undefined,
+                      launchTag: val.en.trim() ? val : undefined,
                     })
                   }
                 />
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <BilingualTextField
-                    label="Paparan Harga / Live"
+                    label="Price / Live Display"
                     value={activeProduct.price}
                     onChange={(val) =>
                       updateProduct({ ...activeProduct, price: val })
                     }
                   />
                   <BilingualTextField
-                    label="Unit / Nota Pek"
+                    label="Unit / Pack Note"
                     value={activeProduct.unit}
                     onChange={(val) =>
                       updateProduct({ ...activeProduct, unit: val })
@@ -580,7 +584,7 @@ export function AdminProductsSection({
                 </div>
 
                 <BilingualTextField
-                  label="Ringkasan Produk"
+                  label="Product Summary"
                   multiline
                   rows={3}
                   value={activeProduct.summary}
@@ -590,17 +594,20 @@ export function AdminProductsSection({
                 />
 
                 <BilingualListField
-                  label="Butiran Produk (Modal)"
+                  label="Product Details (Modal)"
                   value={activeProduct.details}
                   onChange={(val) =>
                     updateProduct({ ...activeProduct, details: val })
                   }
-                  itemLabel="Butiran"
+                  itemLabel="Detail"
                 />
 
                 <div className="space-y-4">
                   <BilingualTextField
-                    label={draft.siteCopy.productsPage.specsLabels.material.ms}
+                    label={
+                      draft.siteCopy.productsPage.specsLabels.material.en ||
+                      "Material"
+                    }
                     value={activeProduct.specs.material}
                     onChange={(val) =>
                       updateProduct({
@@ -610,7 +617,10 @@ export function AdminProductsSection({
                     }
                   />
                   <BilingualTextField
-                    label={draft.siteCopy.productsPage.specsLabels.minimumOrder.ms}
+                    label={
+                      draft.siteCopy.productsPage.specsLabels.minimumOrder.en ||
+                      "Minimum Order"
+                    }
                     value={activeProduct.specs.minimumOrder}
                     onChange={(val) =>
                       updateProduct({
@@ -620,7 +630,10 @@ export function AdminProductsSection({
                     }
                   />
                   <BilingualTextField
-                    label={draft.siteCopy.productsPage.specsLabels.suitableFor.ms}
+                    label={
+                      draft.siteCopy.productsPage.specsLabels.suitableFor.en ||
+                      "Suitable For"
+                    }
                     value={activeProduct.specs.suitableFor}
                     onChange={(val) =>
                       updateProduct({
@@ -632,7 +645,7 @@ export function AdminProductsSection({
                 </div>
 
                 <BilingualTextField
-                  label="Teks Alt Gambar"
+                  label="Image Alt Text"
                   value={activeProduct.imageAlt}
                   onChange={(val) =>
                     updateProduct({ ...activeProduct, imageAlt: val })
@@ -642,7 +655,7 @@ export function AdminProductsSection({
             ) : (
               <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-10 text-center">
                 <p className="text-[15px] font-medium text-slate">
-                  Pilih produk di sebelah kiri untuk disunting atau tambah produk baharu.
+                  Select a product on the left to edit, or add a new product.
                 </p>
               </div>
             )}
@@ -652,14 +665,14 @@ export function AdminProductsSection({
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}
-        title="Padam produk ini?"
+        title="Delete this product?"
         description={
           pendingDelete
-            ? `Produk "${pendingDelete.name.ms}" akan dikeluarkan daripada senarai draf. Simpan perubahan untuk mengemas kini laman web.`
+            ? `"${pendingDelete.name.en || pendingDelete.name.ms}" will be removed from your draft. Save changes to update the live storefront.`
             : ""
         }
-        confirmLabel="Ya, Padam"
-        cancelLabel="Batal"
+        confirmLabel="Yes, Delete"
+        cancelLabel="Cancel"
         onConfirm={confirmDeleteProduct}
         onCancel={() => setPendingDelete(null)}
       />

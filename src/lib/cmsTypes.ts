@@ -247,7 +247,25 @@ export interface CmsContent {
   paymentCopy: CmsPaymentCopy;
 }
 
-export type CmsStorageBackend = "neon" | "kv" | "local-file" | "read-only";
+export type CmsStorageBackend =
+  | "neon+kv"
+  | "neon"
+  | "kv"
+  | "local-file"
+  | "read-only";
+
+export interface StorageProviderHealth {
+  configured: boolean;
+  connected: boolean;
+  writable: boolean;
+  role: "primary" | "cache" | "unused";
+  source?: string;
+  host?: string;
+  latencyMs?: number;
+  hasCustomData: boolean;
+  updatedAt: string | null;
+  error?: string;
+}
 
 export interface CmsStorageStatus {
   backend: CmsStorageBackend;
@@ -255,4 +273,8 @@ export interface CmsStorageStatus {
   updatedAt: string | null;
   hasCustomSavedData: boolean;
   connectionError?: string;
+  syncWarning?: string;
+  inSync?: boolean;
+  neon: StorageProviderHealth;
+  upstash: StorageProviderHealth;
 }

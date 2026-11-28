@@ -7,73 +7,75 @@ export type AdminSectionId =
   | "backup";
 
 export const ADMIN_LABELS = {
-  brandTitle: "Panel Admin",
-  skipToContent: "Langkau ke ruang kerja admin",
-  singleLangNotice:
-    "Panel Admin beroperasi dalam Bahasa Malaysia sahaja. Teks yang diubah akan ditukar ke Bahasa Inggeris secara automatik apabila disimpan untuk pelawat yang memilih Bahasa Inggeris.",
-  viewStorefront: "Lihat Laman",
-  logout: "Log Keluar",
-  saveChanges: "Simpan Perubahan",
-  saveShort: "Simpan",
-  saving: "Menyimpan...",
-  discardChanges: "Batal Draf",
-  unsavedBadge: "Perubahan belum disimpan",
-  savedBadge: "Semua perubahan disimpan",
+  brandTitle: "Admin Panel",
+  skipToContent: "Skip to admin workspace",
+  autoSyncNotice:
+    "Admin Panel runs in English. You can type storefront copy in either English or Bahasa Malaysia. When you save, changed fields are auto-detected and synced into both English and Bahasa Malaysia for visitors.",
+  viewStorefront: "View Site",
+  logout: "Sign Out",
+  saveChanges: "Save Changes",
+  saveShort: "Save",
+  saving: "Saving...",
+  discardChanges: "Discard Draft",
+  unsavedBadge: "Unsaved changes",
+  savedBadge: "All changes saved",
   navGroups: {
-    storefront: "Pengurusan Kandungan",
-    system: "Sistem & Sandaran",
+    storefront: "Content Management",
+    system: "Storage & Backup",
   },
   sections: {
     overview: {
-      label: "Ringkasan",
-      description: "Status semasa laman web, inventori produk, dan pautan pantas.",
+      label: "Overview",
+      description:
+        "Live storefront status, product inventory, cloud storage health, and quick links.",
     },
     landing: {
-      label: "Halaman Utama & SEO",
+      label: "Home & SEO",
       description:
-        "Sunting Hero, Sorotan TikTok Live, Cerita Studio, Tab Bahan, Pautan Global, dan SEO.",
+        "Edit Hero, TikTok Live Highlights, Studio Story, Material Tabs, Global Links, and SEO.",
     },
     products: {
-      label: "Produk & Galeri",
+      label: "Products & Gallery",
       description:
-        "Tambah, sunting, susun semula, atau padam produk dalam katalog TikTok Live.",
+        "Add, edit, reorder, or remove products in the TikTok Live catalog.",
     },
     payment: {
-      label: "Pembayaran QR",
+      label: "QR Payment",
       description:
-        "Urus kod QR Maybank & Touch 'n Go eWallet, nombor akaun, dan panduan resit.",
+        "Manage Maybank and Touch 'n Go eWallet QR codes, account numbers, and receipt guidance.",
     },
     contact: {
-      label: "Hubungi & Saluran",
+      label: "Contact & Channels",
       description:
-        "Sunting kad saluran TikTok Live, WhatsApp, postage, dan label borang pertanyaan.",
+        "Edit TikTok Live, WhatsApp, postage channel cards, and inquiry form labels.",
     },
     backup: {
-      label: "Sandaran & Pulih",
+      label: "Storage & Backup",
       description:
-        "Eksport atau import konfigurasi JSON dan pulihkan kandungan asal.",
+        "Monitor Neon PostgreSQL and Upstash Redis sync, export or import JSON, and restore defaults.",
     },
   },
   login: {
-    kicker: "Akses Pentadbir",
-    heading: "Log masuk ke Panel Admin Bylianiesa.",
+    kicker: "Administrator Access",
+    heading: "Sign in to Bylianiesa Admin.",
     subtitle:
-      "Urus produk, gambar QR pembayaran, pautan TikTok Live, dan teks laman web tanpa menyentuh kod sumber.",
-    notConfiguredTitle: "Konfigurasi persekitaran admin diperlukan",
+      "Manage products, payment QR codes, TikTok Live links, and storefront copy without editing source code.",
+    notConfiguredTitle: "Admin environment setup required",
     notConfiguredBody:
-      "Tetapkan pemboleh ubah persekitaran ADMIN_PASSWORD (atau ADMIN_PASSWORD_HASH) dan ADMIN_SESSION_SECRET dalam .env.local atau Tetapan Vercel sebelum log masuk.",
-    usernameLabel: "Nama pengguna",
-    passwordLabel: "Kata laluan",
-    showPassword: "Tunjuk",
-    hidePassword: "Sembunyi",
-    submitIdle: "Log Masuk",
-    submitBusy: "Mengesahkan...",
-    backToSite: "Kembali ke laman utama",
+      "Set ADMIN_PASSWORD (or ADMIN_PASSWORD_HASH) and ADMIN_SESSION_SECRET in .env.local or Vercel Project Settings before signing in.",
+    usernameLabel: "Username",
+    passwordLabel: "Password",
+    showPassword: "Show",
+    hidePassword: "Hide",
+    submitIdle: "Sign In",
+    submitBusy: "Verifying...",
+    backToSite: "Back to storefront",
   },
   storageLabel: {
-    neon: "Neon PostgreSQL (Awan)",
-    kv: "KV / Upstash Redis (Awan)",
-    "local-file": "Fail JSON Tempatan (data/cms-content.json)",
-    "read-only": "Sistem Fail Read-Only (Guna Neon/KV atau Eksport JSON)",
+    "neon+kv": "Neon PostgreSQL + Upstash Redis (Cloud Sync)",
+    neon: "Neon PostgreSQL (Cloud)",
+    kv: "Upstash Redis / KV (Cloud)",
+    "local-file": "Local JSON File (data/cms-content.json)",
+    "read-only": "Read-Only Filesystem (Configure Neon / Upstash or Export JSON)",
   },
 } as const;

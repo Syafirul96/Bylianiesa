@@ -24,7 +24,7 @@ export async function GET() {
   if (!auth.ok) return auth.response;
 
   const [content, storage] = await Promise.all([
-    getCmsContent(),
+    getCmsContent({ preferPrimary: true }),
     getStorageStatus(),
   ]);
 
@@ -40,7 +40,7 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   if (!verifySameOrigin(req)) {
-    return noStoreJson({ error: "Asal permintaan tidak dibenarkan." }, 403);
+    return noStoreJson({ error: "Request origin is not allowed." }, 403);
   }
 
   const auth = await requireAdminApiAuth();
@@ -48,25 +48,25 @@ export async function PUT(req: Request) {
 
   const contentLength = Number(req.headers.get("content-length") || "0");
   if (Number.isFinite(contentLength) && contentLength > MAX_CONTENT_BODY_BYTES) {
-    return noStoreJson({ error: "Saiz payload terlalu besar (had 1 MB)." }, 413);
+    return noStoreJson({ error: "Payload size exceeds the 1 MB limit." }, 413);
   }
 
   let rawText: string;
   try {
     rawText = await req.text();
   } catch {
-    return noStoreJson({ error: "Payload tidak dapat dibaca." }, 400);
+    return noStoreJson({ error: "Unable to read request payload." }, 400);
   }
 
   if (Buffer.byteLength(rawText, "utf8") > MAX_CONTENT_BODY_BYTES) {
-    return noStoreJson({ error: "Saiz payload terlalu besar (had 1 MB)." }, 413);
+    return noStoreJson({ error: "Payload size exceeds the 1 MB limit." }, 413);
   }
 
   let body: unknown;
   try {
     body = JSON.parse(rawText);
   } catch {
-    return noStoreJson({ error: "Payload JSON tidak sah." }, 400);
+    return noStoreJson({ error: "Invalid JSON payload." }, 400);
   }
 
   const normalized = normalizeCmsContent(body);
@@ -74,7 +74,7 @@ export async function PUT(req: Request) {
     return noStoreJson({ error: normalized.error }, 400);
   }
 
-  const previousContent = await getCmsContent();
+  const previousContent = await getCmsContent({ preferPrimary: true });
   const synced = await syncAndTranslateCmsBilingual(normalized.data, previousContent);
 
   const result = await saveCmsContent(synced.content);
@@ -91,6 +91,8 @@ export async function PUT(req: Request) {
       storage: result.storage,
       translation: {
         translatedCount: synced.translatedCount,
+        toEnglishCount: synced.toEnglishCount,
+        toMalayCount: synced.toMalayCount,
         fallbackCount: synced.fallbackCount,
       },
     },

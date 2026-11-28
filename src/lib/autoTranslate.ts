@@ -8,8 +8,23 @@ const MAX_TRANSLATE_ITEMS = 40;
 const TRANSLATE_CONCURRENCY = 4;
 
 interface TranslationTarget {
-  msText: string;
-  apply: (translatedEn: string) => void;
+  sourceText: string;
+  apply: (resolved: { en: string; ms: string }) => void;
+}
+
+interface BilingualResolution {
+  en: string;
+  ms: string;
+  detected: "ms" | "en" | "other";
+  fallback: boolean;
+}
+
+function arraysEqual(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if ((a[i] ?? "").trim() !== (b[i] ?? "").trim()) return false;
+  }
+  return true;
 }
 
 function collectTextPair(
@@ -17,31 +32,54 @@ function collectTextPair(
   prev: BilingualText | undefined,
   targets: TranslationTarget[]
 ): void {
-  const nextMs = next.ms.trim();
-  const prevMs = prev?.ms.trim();
-  const prevEn = prev?.en.trim();
   const nextEn = next.en.trim();
+  const nextMs = next.ms.trim();
+  const prevEn = prev?.en.trim() ?? "";
+  const prevMs = prev?.ms.trim() ?? "";
 
-  if (!nextMs) return;
+  if (!nextEn && !nextMs) return;
 
-  // Preserve existing curated English if Malay text did not change and English exists.
-  if (prev && nextMs === prevMs && nextEn) {
+  if (prev) {
+    const enChanged = nextEn !== prevEn;
+    const msChanged = nextMs !== prevMs;
+
+    // Neither side changed: preserve existing curated EN + BM pair.
+    if (!enChanged && !msChanged) {
+      return;
+    }
+
+    // Both sides changed independently with distinct strings (e.g. bilingual JSON import): preserve both.
+    if (enChanged && msChanged && nextEn && nextMs && nextEn !== nextMs) {
+      return;
+    }
+
+    // Primary English Admin UI edit (admin may type English OR Bahasa Malaysia into the single field).
+    const editedText = enChanged ? nextEn : nextMs;
+    if (!editedText) return;
+
+    targets.push({
+      sourceText: editedText,
+      apply: ({ en, ms }) => {
+        next.en = en;
+        next.ms = ms;
+      },
+    });
     return;
   }
 
-  // Preserve custom English supplied via bilingual JSON import if both MS and EN changed independently.
-  if (prev && nextEn && nextEn !== prevEn && nextEn !== nextMs) {
+  // Newly created item with distinct pre-translated EN & BM (e.g. JSON import): preserve both.
+  if (nextEn && nextMs && nextEn !== nextMs) {
     return;
   }
 
-  if (!prev && nextEn && nextEn !== nextMs) {
-    return;
-  }
+  const starterText = nextEn || nextMs;
+  if (!starterText) return;
 
   targets.push({
-    msText: nextMs,
-    apply: (translatedEn) => {
-      next.en = translatedEn;
+    sourceText: starterText,
+    apply: ({ en, ms }) => {
+      next.en = en;
+      next.ms = ms;
     },
   });
 }
@@ -51,57 +89,108 @@ function collectStringList(
   prev: { ms: string[]; en: string[] } | undefined,
   targets: TranslationTarget[]
 ): void {
-  const prevMsList = prev?.ms ?? [];
   const prevEnList = prev?.en ?? [];
-  const alignedEn = new Array<string>(next.ms.length);
+  const prevMsList = prev?.ms ?? [];
+  const nextEnClean = next.en.map((s) => (s ?? "").trim()).filter(Boolean);
+  const nextMsClean = next.ms.map((s) => (s ?? "").trim()).filter(Boolean);
 
-  for (let i = 0; i < next.ms.length; i += 1) {
-    const msItem = (next.ms[i] ?? "").trim();
-    const matchedPrevIdx = prevMsList.findIndex(
-      (candidate) => candidate.trim() === msItem
-    );
-    const prevMsItem =
-      matchedPrevIdx >= 0
-        ? prevMsList[matchedPrevIdx].trim()
-        : (prevMsList[i] ?? "").trim();
-    const prevEnItem =
-      matchedPrevIdx >= 0
-        ? (prevEnList[matchedPrevIdx] ?? "").trim()
-        : (prevEnList[i] ?? "").trim();
-    const nextEnItem = (next.en[i] ?? "").trim();
+  if (prev) {
+    const enUnchanged = arraysEqual(nextEnClean, prevEnList);
+    const msUnchanged = arraysEqual(nextMsClean, prevMsList);
+    if (enUnchanged && msUnchanged) {
+      return;
+    }
 
-    if (prev && msItem === prevMsItem && prevEnItem) {
-      alignedEn[i] = prevEnItem;
+    // Legacy / API caller edited only `ms` list.
+    if (enUnchanged && !msUnchanged) {
+      const alignedMs = new Array<string>(nextMsClean.length);
+      const alignedEn = new Array<string>(nextMsClean.length);
+      for (let i = 0; i < nextMsClean.length; i += 1) {
+        const msItem = nextMsClean[i];
+        const matchedPrevIdx = prevMsList.findIndex(
+          (candidate) => candidate.trim() === msItem
+        );
+        if (matchedPrevIdx >= 0 && prevEnList[matchedPrevIdx]?.trim()) {
+          alignedMs[i] = msItem;
+          alignedEn[i] = prevEnList[matchedPrevIdx].trim();
+          continue;
+        }
+        alignedMs[i] = msItem;
+        alignedEn[i] = msItem;
+        const idx = i;
+        targets.push({
+          sourceText: msItem,
+          apply: ({ en, ms }) => {
+            alignedEn[idx] = en;
+            alignedMs[idx] = ms;
+          },
+        });
+      }
+      next.en = alignedEn;
+      next.ms = alignedMs;
+      return;
+    }
+  }
+
+  // Standard path: English Admin UI edits `en` list (admin may type English OR Bahasa Malaysia).
+  const sourceList = nextEnClean.length > 0 ? nextEnClean : nextMsClean;
+  const alignedEn = new Array<string>(sourceList.length);
+  const alignedMs = new Array<string>(sourceList.length);
+
+  for (let i = 0; i < sourceList.length; i += 1) {
+    const item = sourceList[i];
+    const matchedPrevIdx = prev
+      ? prevEnList.findIndex((candidate) => candidate.trim() === item)
+      : -1;
+
+    if (matchedPrevIdx >= 0 && prevMsList[matchedPrevIdx]?.trim()) {
+      alignedEn[i] = item;
+      alignedMs[i] = prevMsList[matchedPrevIdx].trim();
       continue;
     }
 
-    if (nextEnItem && nextEnItem !== prevEnItem && nextEnItem !== msItem) {
-      alignedEn[i] = nextEnItem;
+    // Preserve explicit bilingual import pairs when both arrays changed independently.
+    const pairedMs = nextMsClean[i] ?? "";
+    const prevMsAtIdx = prevMsList[i]?.trim() ?? "";
+    if (
+      pairedMs &&
+      pairedMs !== item &&
+      (!prev || pairedMs !== prevMsAtIdx)
+    ) {
+      alignedEn[i] = item;
+      alignedMs[i] = pairedMs;
       continue;
     }
 
-    alignedEn[i] = msItem;
-    const targetIdx = i;
+    alignedEn[i] = item;
+    alignedMs[i] = item;
+    const idx = i;
     targets.push({
-      msText: msItem,
-      apply: (translatedEn) => {
-        alignedEn[targetIdx] = translatedEn;
+      sourceText: item,
+      apply: ({ en, ms }) => {
+        alignedEn[idx] = en;
+        alignedMs[idx] = ms;
       },
     });
   }
 
   next.en = alignedEn;
+  next.ms = alignedMs;
 }
 
-async function fetchMalayToEnglish(text: string): Promise<string | null> {
+async function fetchTranslation(
+  text: string,
+  sourceLang: "auto" | "en" | "ms",
+  targetLang: "en" | "ms"
+): Promise<{ translated: string; detectedLang: string | null } | null> {
   const trimmed = text.trim();
-  if (!trimmed) return text;
+  if (!trimmed) return { translated: text, detectedLang: null };
 
   try {
     const url = new URL(TRANSLATE_ENDPOINT);
     url.searchParams.set("client", "gtx");
-    url.searchParams.set("sl", "ms");
-    url.searchParams.set("tl", "en");
+    url.searchParams.set("sl", sourceLang);
+    url.searchParams.set("tl", targetLang);
     url.searchParams.set("dt", "t");
     url.searchParams.set("q", trimmed);
 
@@ -118,25 +207,89 @@ async function fetchMalayToEnglish(text: string): Promise<string | null> {
     }
 
     const translated = (payload[0] as unknown[])
-      .map((chunk) => (Array.isArray(chunk) && typeof chunk[0] === "string" ? chunk[0] : ""))
+      .map((chunk) =>
+        Array.isArray(chunk) && typeof chunk[0] === "string" ? chunk[0] : ""
+      )
       .join("")
       .trim();
 
-    return translated || null;
+    const detectedLang =
+      typeof payload[2] === "string" ? payload[2].trim().toLowerCase() : null;
+
+    if (!translated) return null;
+    return { translated, detectedLang };
   } catch {
     return null;
   }
 }
 
 /**
- * Keeps English storefront copy synchronized whenever an admin edits or adds
- * Bahasa Malaysia content in the single-language Admin Panel.
- * Unchanged fields preserve their curated English baseline.
+ * Auto-detects whether an admin typed Bahasa Malaysia or English and produces
+ * both `en` and `ms` variants cleanly:
+ * - Malay (`ms` or closely related `id` detection) -> keeps exact Malay text in `ms`, translates to `en`.
+ * - English (`en`) -> keeps exact English text in `en`, translates to `ms`.
+ * - Other/ambiguous -> resolves both `en` and `ms` with graceful original fallback.
+ */
+async function resolveAutoBilingual(text: string): Promise<BilingualResolution> {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return { en: text, ms: text, detected: "other", fallback: false };
+  }
+
+  const toEn = await fetchTranslation(trimmed, "auto", "en");
+  if (!toEn) {
+    return { en: trimmed, ms: trimmed, detected: "other", fallback: true };
+  }
+
+  const detected = toEn.detectedLang ?? "";
+
+  // Google GTX frequently tags Malay retail phrases as `ms` or `id`.
+  if (detected === "ms" || detected === "id") {
+    return {
+      en: toEn.translated || trimmed,
+      ms: trimmed,
+      detected: "ms",
+      fallback: false,
+    };
+  }
+
+  if (detected === "en") {
+    const toMs = await fetchTranslation(trimmed, "en", "ms");
+    if (!toMs) {
+      return { en: trimmed, ms: trimmed, detected: "en", fallback: true };
+    }
+    return {
+      en: trimmed,
+      ms: toMs.translated || trimmed,
+      detected: "en",
+      fallback: false,
+    };
+  }
+
+  const toMs = await fetchTranslation(trimmed, "auto", "ms");
+  return {
+    en: toEn.translated || trimmed,
+    ms: toMs?.translated || trimmed,
+    detected: "other",
+    fallback: !toMs,
+  };
+}
+
+/**
+ * Keeps English and Bahasa Malaysia storefront copy synchronized whenever an admin
+ * edits or adds content in either language inside the Admin Panel.
+ * Unchanged fields preserve their existing curated bilingual text.
  */
 export async function syncAndTranslateCmsBilingual(
   nextInput: CmsContent,
   prev: CmsContent
-): Promise<{ content: CmsContent; translatedCount: number; fallbackCount: number }> {
+): Promise<{
+  content: CmsContent;
+  translatedCount: number;
+  toEnglishCount: number;
+  toMalayCount: number;
+  fallbackCount: number;
+}> {
   const next = structuredClone(nextInput);
   const targets: TranslationTarget[] = [];
 
@@ -330,15 +483,20 @@ export async function syncAndTranslateCmsBilingual(
   collectStringList(pay.receiptSection.checklist, prevPay.receiptSection.checklist, targets);
 
   if (targets.length === 0) {
-    return { content: next, translatedCount: 0, fallbackCount: 0 };
+    return {
+      content: next,
+      translatedCount: 0,
+      toEnglishCount: 0,
+      toMalayCount: 0,
+      fallbackCount: 0,
+    };
   }
 
-  // Deduplicate identical changed Malay strings before calling translator.
-  const uniqueTexts = Array.from(new Set(targets.map((t) => t.msText))).slice(
+  const uniqueTexts = Array.from(new Set(targets.map((t) => t.sourceText))).slice(
     0,
     MAX_TRANSLATE_ITEMS
   );
-  const translatedMap = new Map<string, string | null>();
+  const resolvedMap = new Map<string, BilingualResolution>();
 
   let cursor = 0;
   const workers = Array.from(
@@ -348,24 +506,38 @@ export async function syncAndTranslateCmsBilingual(
         const index = cursor;
         cursor += 1;
         const source = uniqueTexts[index];
-        translatedMap.set(source, await fetchMalayToEnglish(source));
+        resolvedMap.set(source, await resolveAutoBilingual(source));
       }
     }
   );
   await Promise.all(workers);
 
   let translatedCount = 0;
+  let toEnglishCount = 0;
+  let toMalayCount = 0;
   let fallbackCount = 0;
+
   for (const target of targets) {
-    const result = translatedMap.get(target.msText);
-    if (typeof result === "string" && result.trim()) {
-      target.apply(result.trim());
+    const result = resolvedMap.get(target.sourceText);
+    if (result && !result.fallback) {
+      target.apply({ en: result.en, ms: result.ms });
       translatedCount += 1;
+      if (result.detected === "ms") toEnglishCount += 1;
+      else if (result.detected === "en") toMalayCount += 1;
+    } else if (result) {
+      target.apply({ en: result.en, ms: result.ms });
+      fallbackCount += 1;
     } else {
-      target.apply(target.msText);
+      target.apply({ en: target.sourceText, ms: target.sourceText });
       fallbackCount += 1;
     }
   }
 
-  return { content: next, translatedCount, fallbackCount };
+  return {
+    content: next,
+    translatedCount,
+    toEnglishCount,
+    toMalayCount,
+    fallbackCount,
+  };
 }

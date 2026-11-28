@@ -38,7 +38,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = pathname?.startsWith("/admin")
-      ? "ms"
+      ? "en"
       : lang;
   }, [lang, pathname]);
 

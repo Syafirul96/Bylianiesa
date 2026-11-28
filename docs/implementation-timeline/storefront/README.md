@@ -5,6 +5,7 @@
 
 ## Records (Newest First)
 
+- [2026-11-28: English Admin Panel, bidirectional BM/EN auto-translation, and combined Neon + Upstash cloud storage](2026-11-28-english-admin-bidirectional-translate-and-dual-neon-upstash.md)
 - [2026-11-28: Connect Upstash Redis REST persistence and harden KV error handling](2026-11-28-connect-upstash-redis-and-harden-kv-storage.md)
 - [2026-11-28: Audit storefront and admin, single-language BM admin UI, and auto-translation sync](2026-11-28-audit-fixes-and-single-language-admin-autotranslate.md)
 - [2026-11-28: Connect CMS and media storage to Neon PostgreSQL](2026-11-28-connect-cms-to-neon-postgresql.md)

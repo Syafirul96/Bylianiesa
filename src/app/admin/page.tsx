@@ -7,8 +7,8 @@ import { getCmsContent, getStorageStatus } from "@/lib/cmsStorage";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Panel Admin",
-  description: "Panel pengurusan kandungan laman web Bylianiesa.",
+  title: "Admin Panel",
+  description: "Content management workspace for the Bylianiesa storefront.",
   robots: {
     index: false,
     follow: false,
@@ -23,7 +23,7 @@ export default async function AdminPage() {
   }
 
   const [content, storage] = await Promise.all([
-    getCmsContent(),
+    getCmsContent({ preferPrimary: true }),
     getStorageStatus(),
   ]);
 

@@ -5,7 +5,7 @@ const MAX_UPLOAD_BYTES = 2_500_000; // 2.5 MB
 
 export async function POST(req: Request) {
   if (!verifySameOrigin(req)) {
-    return noStoreJson({ error: "Asal permintaan tidak dibenarkan." }, 403);
+    return noStoreJson({ error: "Request origin is not allowed." }, 403);
   }
 
   const auth = await requireAdminApiAuth();
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   try {
     formData = await req.formData();
   } catch {
-    return noStoreJson({ error: "Format muat naik multipart tidak sah." }, 400);
+    return noStoreJson({ error: "Invalid multipart upload format." }, 400);
   }
 
   const file = formData.get("file");
@@ -23,12 +23,12 @@ export async function POST(req: Request) {
   const prefix = typeof prefixRaw === "string" ? prefixRaw : "asset";
 
   if (!(file instanceof File)) {
-    return noStoreJson({ error: "Tiada fail imej dipilih." }, 400);
+    return noStoreJson({ error: "No image file selected." }, 400);
   }
 
   if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
     return noStoreJson(
-      { error: "Saiz imej mestilah antara 1 byte hingga 2.5 MB." },
+      { error: "Image size must be between 1 byte and 2.5 MB." },
       400
     );
   }

@@ -17,7 +17,7 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.documentElement.lang = "ms";
+    document.documentElement.lang = "en";
   }, []);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -25,7 +25,7 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
     setError(null);
 
     if (!username.trim() || !password) {
-      setError("Masukkan nama pengguna dan kata laluan.");
+      setError("Enter both username and password.");
       return;
     }
 
@@ -43,13 +43,13 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
       };
 
       if (!response.ok || !payload.ok) {
-        setError(payload.error || "Log masuk tidak berjaya.");
+        setError(payload.error || "Sign in failed.");
         return;
       }
 
       router.refresh();
     } catch {
-      setError("Tidak dapat menghubungi pelayan pengesahan.");
+      setError("Could not reach the authentication server.");
     } finally {
       setSubmitting(false);
     }

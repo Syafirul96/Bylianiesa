@@ -4,7 +4,7 @@ import { resetCmsContent } from "@/lib/cmsStorage";
 
 export async function POST(req: Request) {
   if (!verifySameOrigin(req)) {
-    return noStoreJson({ error: "Asal permintaan tidak dibenarkan." }, 403);
+    return noStoreJson({ error: "Request origin is not allowed." }, 403);
   }
 
   const auth = await requireAdminApiAuth();

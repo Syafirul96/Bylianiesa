@@ -7,14 +7,42 @@ type NeonSqlClient = NeonQueryFunction<false, false>;
 const clientCache = new Map<string, NeonSqlClient>();
 const schemaInitPromises = new Map<string, Promise<void>>();
 
+export type NeonEnvSource =
+  | "DATABASE_URL"
+  | "NEON_DATABASE_URL"
+  | "POSTGRES_URL";
+
+export function getNeonConnectionInfo(): {
+  url: string;
+  source: NeonEnvSource;
+} | null {
+  const candidates: Array<{ source: NeonEnvSource; raw: string | undefined }> = [
+    { source: "DATABASE_URL", raw: process.env.DATABASE_URL },
+    { source: "NEON_DATABASE_URL", raw: process.env.NEON_DATABASE_URL },
+    { source: "POSTGRES_URL", raw: process.env.POSTGRES_URL },
+  ];
+  for (const item of candidates) {
+    const trimmed = (item.raw || "").trim();
+    if (trimmed) {
+      return { url: trimmed, source: item.source };
+    }
+  }
+  return null;
+}
+
 export function getNeonConnectionString(): string | null {
-  const raw =
-    process.env.DATABASE_URL ||
-    process.env.NEON_DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    "";
-  const trimmed = raw.trim();
-  return trimmed ? trimmed : null;
+  return getNeonConnectionInfo()?.url ?? null;
+}
+
+export function getNeonHost(raw: string): string | undefined {
+  try {
+    const protocolMatch = raw.match(/^(postgres|postgresql):\/\//i);
+    if (!protocolMatch) return undefined;
+    const normalized = new URL(`http://${raw.slice(protocolMatch[0].length)}`);
+    return normalized.hostname || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function validatePostgresConnectionString(raw: string): boolean {
@@ -35,7 +63,7 @@ export function validatePostgresConnectionString(raw: string): boolean {
 }
 
 export function formatSafeNeonError(err: unknown): string {
-  const fallback = "Tidak dapat menyambung ke pangkalan data Neon PostgreSQL.";
+  const fallback = "Unable to connect to Neon PostgreSQL database.";
   if (!(err instanceof Error)) return fallback;
   const sanitized = err.message
     .replace(/postgres(?:ql)?:\/\/[^\s)"']+/gi, "postgresql://[redacted]")
@@ -46,7 +74,7 @@ export function formatSafeNeonError(err: unknown): string {
 export function getNeonClient(connectionString: string): NeonSqlClient {
   if (!validatePostgresConnectionString(connectionString)) {
     throw new Error(
-      "Format sambungan Neon DATABASE_URL tidak sah. Pastikan ia menggunakan format postgresql://user:pass@host/db."
+      "Invalid Neon DATABASE_URL format. Use postgresql://user:pass@host/db."
     );
   }
 
