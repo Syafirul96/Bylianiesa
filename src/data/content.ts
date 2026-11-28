@@ -11,6 +11,7 @@ export const SITE_COPY = {
     },
     home: { ms: "Utama", en: "Home" },
     products: { ms: "Produk", en: "Products" },
+    payment: { ms: "Pembayaran", en: "Payment" },
     contact: { ms: "Hubungi", en: "Contact" },
     primaryCta: { ms: "Masuk TikTok Live", en: "Join TikTok Live" },
     menuOpen: { ms: "Menu", en: "Menu" },

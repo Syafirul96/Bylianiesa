@@ -44,6 +44,14 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link
+                  href="/payment"
+                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
+                >
+                  {pickText(SITE_COPY.nav.payment, lang)}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/contact"
                   className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
                 >

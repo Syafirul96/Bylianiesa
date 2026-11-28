@@ -9,6 +9,7 @@
 
 ## Recent Records
 
+- `2026-11-28` | [Add Payment menu and /payment page with Maybank and Touch 'n Go eWallet QR slots](storefront/2026-11-28-add-payment-menu-and-maybank-tng-qr-slots.md)
 - `2026-11-28` | [Rebuild Bylianiesa logo and icon suite as true vector SVGs and 4x HD supersampled icons](storefront/2026-11-28-vectorize-hd-logo-and-icons.md)
 - `2026-11-28` | [Replace brand logo and icons from Edit/Logo.png and apply antislop + DESIGN.md refinements](storefront/2026-11-28-replace-logo-from-edit-and-apply-antislop-design-refinements.md)
 - `2026-11-27` | [Fix UI geometry, monogram icon centering, SVG angles, carousel math, contrast, and icon/metadata wiring](storefront/2026-11-27-ui-geometry-icons-centering-contrast-and-metadata-fixes.md)

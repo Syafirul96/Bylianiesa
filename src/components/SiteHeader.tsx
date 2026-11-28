@@ -18,6 +18,7 @@ export function SiteHeader() {
   const navItems = [
     { href: "/", label: pickText(SITE_COPY.nav.home, lang) },
     { href: "/products", label: pickText(SITE_COPY.nav.products, lang) },
+    { href: "/payment", label: pickText(SITE_COPY.nav.payment, lang) },
     { href: "/contact", label: pickText(SITE_COPY.nav.contact, lang) },
   ];
 
@@ -139,7 +140,7 @@ export function SiteHeader() {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-[44px] items-center rounded-[10px] px-4 text-[14px] tracking-[-0.01em] transition-colors ${
+                  className={`inline-flex min-h-[44px] items-center rounded-[10px] px-3 text-[14px] tracking-[-0.01em] transition-colors lg:px-4 ${
                     isActive
                       ? "font-semibold text-ink underline decoration-ink/60 decoration-[1.5px] underline-offset-8"
                       : "font-normal text-ink/80 hover:text-apple-blue active:text-ink"
