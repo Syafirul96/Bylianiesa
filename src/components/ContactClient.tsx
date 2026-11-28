@@ -54,6 +54,7 @@ export function ContactClient() {
 
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const submitTimerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
   const copy = SITE_COPY.contactPage;
   const formCopy = copy.form;
 
@@ -73,6 +74,9 @@ export function ContactClient() {
     return () => {
       if (submitTimerRef.current !== null) {
         window.clearTimeout(submitTimerRef.current);
+      }
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
       }
     };
   }, []);
@@ -153,9 +157,20 @@ export function ContactClient() {
   const handleCopyBrief = async () => {
     if (!formattedBrief) return;
     setCopyFailed(false);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+    const scheduleCopiedReset = () => {
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimerRef.current = null;
+      }, 3500);
+    };
     try {
       await navigator.clipboard.writeText(formattedBrief);
       setCopied(true);
+      scheduleCopiedReset();
     } catch {
       try {
         const helper = document.createElement("textarea");
@@ -169,6 +184,7 @@ export function ContactClient() {
         document.body.removeChild(helper);
         if (ok) {
           setCopied(true);
+          scheduleCopiedReset();
           return;
         }
       } catch {
@@ -180,6 +196,10 @@ export function ContactClient() {
   };
 
   const handleReset = () => {
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
     setFormattedBrief(null);
     setCopied(false);
     setCopyFailed(false);
@@ -259,14 +279,22 @@ export function ContactClient() {
               ))}
             </div>
 
-            <div className="pt-2">
+            <div className="flex flex-col items-start gap-1 pt-2">
               <Link
                 href="/products"
                 className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
                 {lang === "ms"
-                  ? "Lihat galeri koleksi produk"
+                  ? "Lihat galeri produk"
                   : "Browse product gallery"}
+              </Link>
+              <Link
+                href="/payment"
+                className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+              >
+                {lang === "ms"
+                  ? "Halaman pembayaran deposit / barang Live"
+                  : "Deposit & Live payment page"}
               </Link>
             </div>
           </aside>
@@ -317,6 +345,10 @@ export function ContactClient() {
                     {pickText(formCopy.sendAnother, lang)}
                   </button>
                 </div>
+
+                <p aria-live="polite" className="sr-only">
+                  {copied ? pickText(formCopy.copiedBrief, lang) : ""}
+                </p>
 
                 {copyFailed && (
                   <p
@@ -547,7 +579,7 @@ export function ContactClient() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="min-h-[48px] w-full rounded-full bg-ink px-6 py-3 text-[15px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85 disabled:bg-control-gray disabled:text-[#525256] sm:w-auto"
+                    className="min-h-[48px] w-full rounded-full bg-ink px-6 py-3 text-[15px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85 disabled:bg-control-gray disabled:text-disabled-ink sm:w-auto"
                   >
                     {submitting
                       ? pickText(formCopy.submitBusy, lang)

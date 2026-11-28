@@ -27,7 +27,7 @@ export function SiteHeader() {
   }, [pathname]);
 
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 768px)");
+    const mq = window.matchMedia("(min-width: 1024px)");
     const onDesktop = (event: MediaQueryListEvent) => {
       if (event.matches) {
         setMenuOpen(false);
@@ -109,7 +109,7 @@ export function SiteHeader() {
           setMenuOpen(false);
           triggerRef.current?.focus();
         }}
-        className={`fixed inset-x-0 bottom-0 top-[57px] z-30 border-0 bg-ink/25 p-0 transition-opacity duration-300 ease-out md:hidden ${
+        className={`fixed inset-x-0 bottom-0 top-[57px] z-30 border-0 bg-ink/25 p-0 transition-opacity duration-300 ease-out lg:hidden ${
           menuOpen
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0"
@@ -117,17 +117,17 @@ export function SiteHeader() {
       />
 
       <header className="sticky top-0 z-40 border-b border-control-gray bg-gallery-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-4 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-8">
+        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8">
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center justify-self-start rounded-[10px] py-1 pr-2 transition-opacity hover:opacity-80 active:opacity-65"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-self-start rounded-[10px] py-1 pr-2 transition-opacity hover:opacity-80 active:opacity-65"
           >
             <BylianiesaLogo compact />
           </Link>
 
           <nav
             aria-label={lang === "ms" ? "Navigasi utama" : "Primary navigation"}
-            className="hidden items-center gap-1 justify-self-center md:flex"
+            className="hidden items-center gap-1 justify-self-center lg:flex"
           >
             {navItems.map((item) => {
               const isActive =
@@ -140,7 +140,7 @@ export function SiteHeader() {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-[44px] items-center rounded-[10px] px-3 text-[14px] tracking-[-0.01em] transition-colors lg:px-4 ${
+                  className={`inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center rounded-[10px] px-4 text-[14px] tracking-[-0.01em] transition-colors ${
                     isActive
                       ? "font-semibold text-ink underline decoration-ink/60 decoration-[1.5px] underline-offset-8"
                       : "font-normal text-ink/80 hover:text-apple-blue active:text-ink"
@@ -152,18 +152,18 @@ export function SiteHeader() {
             })}
           </nav>
 
-          <div className="hidden items-center gap-3 justify-self-end md:flex">
+          <div className="hidden items-center gap-3 justify-self-end lg:flex">
             <a
               href={TIKTOK_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+              className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
             >
               {pickText(SITE_COPY.nav.primaryCta, lang)}
             </a>
           </div>
 
-          <div className="flex items-center md:hidden">
+          <div className="flex items-center lg:hidden">
             <button
               ref={triggerRef}
               type="button"
@@ -205,7 +205,7 @@ export function SiteHeader() {
           id="mobile-nav-panel"
           aria-hidden={!menuOpen}
           inert={!menuOpen}
-          className={`grid overflow-hidden border-control-gray bg-paper-frost transition-[grid-template-rows,opacity,visibility,border-color] ease-[cubic-bezier(0.22,1,0.36,1)] md:hidden ${
+          className={`grid overflow-hidden border-control-gray bg-paper-frost transition-[grid-template-rows,opacity,visibility,border-color] ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden ${
             menuOpen
               ? "visible grid-rows-[1fr] border-t opacity-100 duration-[360ms]"
               : "invisible pointer-events-none grid-rows-[0fr] border-t-0 opacity-0 duration-[260ms]"

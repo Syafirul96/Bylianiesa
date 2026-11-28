@@ -16,6 +16,7 @@ export interface PaymentQrSlot {
   qrAlt: BilingualText;
   accountHolder: string | null;
   accountNumber: string | null;
+  channelDetail: BilingualText | null;
   unavailableTitle: BilingualText;
   unavailableBody: BilingualText;
   requestQrLabel: BilingualText;
@@ -41,6 +42,7 @@ export const PAYMENT_QR_SLOTS: PaymentQrSlot[] = [
     },
     accountHolder: "Nur Al'ya Anisa",
     accountNumber: "162553125376",
+    channelDetail: null,
     unavailableTitle: {
       ms: "QR Maybank",
       en: "Maybank QR",
@@ -76,6 +78,10 @@ export const PAYMENT_QR_SLOTS: PaymentQrSlot[] = [
     },
     accountHolder: "SYAFIRUL AZWAN BIN HAIRUL",
     accountNumber: null,
+    channelDetail: {
+      ms: "DuitNow QR (eWallet)",
+      en: "DuitNow QR (eWallet)",
+    },
     unavailableTitle: {
       ms: "QR Touch 'n Go eWallet",
       en: "Touch 'n Go eWallet QR",
@@ -147,14 +153,27 @@ export const PAYMENT_COPY = {
     ms: "Dua saluran QR disediakan iaitu Maybank dan Touch 'n Go eWallet. Pastikan jumlah dan nama penerima disemak sebelum membuat pindahan.",
     en: "Two QR channels are provided: Maybank and Touch 'n Go eWallet. Verify the amount and recipient name before completing any transfer.",
   },
+  mobileScanTip: {
+    ms: "Guna telefon? Tekan Muat Turun QR, buka MAE atau Touch 'n Go eWallet, kemudian pilih Scan dan muat naik daripada Galeri.",
+    en: "On a phone? Tap Download QR, open MAE or Touch 'n Go eWallet, then choose Scan and pick the image from your Gallery.",
+  },
   accountHolderLabel: { ms: "Nama penerima", en: "Recipient name" },
   accountNumberLabel: { ms: "No. akaun", en: "Account number" },
+  channelDetailLabel: { ms: "Saluran", en: "Channel" },
   copyAccountButton: { ms: "Salin", en: "Copy" },
   copiedAccountButton: { ms: "Disalin", en: "Copied" },
+  accountCopiedAnnouncement: {
+    ms: "Nombor akaun disalin",
+    en: "Account number copied",
+  },
+  accountCopyFailed: {
+    ms: "Gagal menyalin nombor akaun. Sila salin secara manual:",
+    en: "Could not copy account number. Please copy manually:",
+  },
   zoomQrButton: { ms: "Besarkan QR", en: "Enlarge QR" },
   downloadQrButton: { ms: "Muat Turun QR", en: "Download QR" },
   closeModal: { ms: "Tutup pratonton QR", en: "Close QR preview" },
-  sendReceiptShort: { ms: "Hantar Resit di WhatsApp", en: "Send Receipt on WhatsApp" },
+  sendReceiptShort: { ms: "Hantar Resit ke WhatsApp", en: "Send Receipt on WhatsApp" },
   receiptSection: {
     kicker: { ms: "Pengesahan Resit", en: "Receipt Confirmation" },
     heading: {
@@ -177,6 +196,10 @@ export const PAYMENT_COPY = {
         "Select the payment purpose (deposit, pay tepi, or Live item) before sending.",
       ],
     },
+    contactCrossLink: {
+      ms: "Ada soalan sebelum membayar? Hubungi kami",
+      en: "Questions before paying? Contact us",
+    },
     helperHeading: {
       ms: "Sediakan nota resit WhatsApp",
       en: "Prepare WhatsApp receipt note",
@@ -191,9 +214,17 @@ export const PAYMENT_COPY = {
       ms: "Nama anda atau @username TikTok",
       en: "Your name or TikTok @username",
     },
+    amountLabel: {
+      ms: "Jumlah dibayar RM (pilihan)",
+      en: "Amount paid in RM (optional)",
+    },
+    amountPlaceholder: {
+      ms: "Contoh: 25.00",
+      en: "e.g., 25.00",
+    },
     sendWhatsAppCta: {
       ms: "Hantar Resit ke WhatsApp",
-      en: "Send Receipt to WhatsApp",
+      en: "Send Receipt on WhatsApp",
     },
     copyNoteCta: { ms: "Salin nota pengesahan", en: "Copy confirmation note" },
     copiedNoteCta: { ms: "Nota disalin", en: "Note copied" },

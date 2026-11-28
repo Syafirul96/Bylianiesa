@@ -71,6 +71,31 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const onAnchorClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      const target = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
+      if (!target) return;
+      const hash = target.getAttribute("href");
+      if (!hash || hash === "#" || hash === "#main-content") return;
+      const dest = document.getElementById(hash.slice(1));
+      if (!dest) return;
+
+      event.preventDefault();
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (lenisRef.current && !reduced) {
+        lenisRef.current.scrollTo(dest, { offset: -72 });
+      } else {
+        dest.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+      }
+    };
+
+    document.addEventListener("click", onAnchorClick);
+    return () => document.removeEventListener("click", onAnchorClick);
+  }, []);
+
+  useEffect(() => {
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true, force: true });
     }

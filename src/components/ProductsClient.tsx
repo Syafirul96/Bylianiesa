@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { SITE_COPY, TIKTOK_URL, pickText } from "@/data/content";
@@ -236,7 +237,7 @@ export function ProductsClient() {
             <div
               role="group"
               aria-label={lang === "ms" ? "Kategori produk" : "Product categories"}
-              className="flex flex-wrap gap-2"
+              className="no-scrollbar -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 py-1 snap-x sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0"
             >
               {CATEGORY_ORDER.map((categoryKey) => {
                 const isSelected = selectedCategory === categoryKey;
@@ -246,7 +247,7 @@ export function ProductsClient() {
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => handleCategoryChange(categoryKey)}
-                    className={`min-h-[44px] rounded-full px-4 py-2 text-[14px] font-medium transition-colors ${
+                    className={`min-h-[44px] shrink-0 snap-start whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-medium transition-colors ${
                       isSelected
                         ? "bg-ink text-gallery-white active:opacity-85"
                         : "border border-steel bg-gallery-white text-ink hover:bg-control-gray/70 active:bg-control-gray"
@@ -631,22 +632,43 @@ export function ProductsClient() {
               </div>
             </dl>
 
-            <div className="mt-6 flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-hairline-silver pt-5">
+              <Link
+                href={`/contact?product=${encodeURIComponent(
+                  pickText(activeProduct.name, lang)
+                )}&topic=${
+                  activeProduct.category === "custom"
+                    ? "custom"
+                    : activeProduct.category === "charms"
+                      ? "bulk"
+                      : activeProduct.category === "diy-hardware"
+                        ? "diy"
+                        : "other"
+                }`}
                 onClick={() => setActiveProduct(null)}
-                className="min-h-[44px] rounded-full border border-steel px-5 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
-                {pickText(copy.closeModal, lang)}
-              </button>
-              <a
-                href={TIKTOK_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
-              >
-                {pickText(copy.buyLiveButton, lang)}
-              </a>
+                {lang === "ms"
+                  ? "Tanya tentang produk ini"
+                  : "Ask about this item"}
+              </Link>
+              <div className="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveProduct(null)}
+                  className="min-h-[44px] rounded-full border border-steel px-5 py-2 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                >
+                  {pickText(copy.closeModal, lang)}
+                </button>
+                <a
+                  href={TIKTOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                >
+                  {pickText(copy.buyLiveButton, lang)}
+                </a>
+              </div>
             </div>
           </div>
         </div>

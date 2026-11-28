@@ -35,8 +35,8 @@ export const SITE_COPY = {
       en: "Join TikTok Live",
     },
     secondaryCta: {
-      ms: "Lihat Koleksi Produk",
-      en: "Browse Product Catalog",
+      ms: "Lihat Galeri Produk",
+      en: "Browse Product Gallery",
     },
     scrollHint: {
       ms: "Tatal ke bawah untuk lihat setiap bahagian.",
@@ -69,7 +69,7 @@ export const SITE_COPY = {
       },
       {
         id: "knolling",
-        tag: { ms: "03 / Pilih Dalam TikTok Live", en: "03 / Pick in TikTok Live" },
+        tag: { ms: "03 / Pilih dalam TikTok Live", en: "03 / Pick in TikTok Live" },
         title: {
           ms: "Padankan charm, manik huruf, dan cangkuk terus di Live.",
           en: "Match charms, letter beads, and clasps live on camera.",
@@ -108,14 +108,14 @@ export const SITE_COPY = {
           en: "Charm Comel",
         },
         title: {
-          ms: "Charms resin comel dalam pek runcit dan borong di Live.",
+          ms: "Charm resin comel dalam pek runcit dan borong di Live.",
           en: "Cute resin charms in starter and bulk packs on Live.",
         },
         video: "/video/highlight-charms.mp4?v=2",
         poster: "/images/highlights/highlight-charms-poster.jpg?v=2",
         durationMs: 7833,
         mediaAlt: {
-          ms: "Video charms resin comel warna pastel termasuk arnab, strawberi, makaron, beruang, dan manik huruf",
+          ms: "Video charm resin comel warna pastel termasuk arnab, strawberi, makaron, beruang, dan manik huruf",
           en: "Video showcasing assorted pastel resin charms including bunny, strawberry, macarons, bear, and letter beads",
         },
       },
@@ -233,24 +233,24 @@ export const SITE_COPY = {
       },
       {
         id: "bulk",
-        label: { ms: "Borong Charms", en: "Bulk Charms" },
+        label: { ms: "Borong Charm", en: "Bulk Charms" },
         headline: {
           ms: "Pek borong untuk stok jualan dan bengkel kraf.",
           en: "Bulk packs for makers and craft workshops.",
         },
         body: {
-          ms: "Dapatkan pek borong 50pcs, 100pcs, atau 200pcs serta pek pilihan kartun terus semasa sesi TikTok Live untuk harga Live semasa.",
-          en: "Stock up with 50pcs, 100pcs, or 200pcs bulk charm packs and curated cartoon sets directly during TikTok Live for current Live pricing.",
+          ms: "Dapatkan pek borong 50 pcs, 100 pcs, atau 200 pcs serta pek pilihan kartun terus semasa sesi TikTok Live untuk harga Live semasa.",
+          en: "Stock up with 50 pcs, 100 pcs, or 200 pcs bulk charm packs and curated cartoon sets directly during TikTok Live for current Live pricing.",
         },
         points: {
           ms: [
-            "Pilihan pek borong 50pcs, 100pcs, dan 200pcs campuran rawak",
-            "Pek kecil resin reben dan beruang turut tersedia (min. 10pcs)",
+            "Pilihan pek borong 50 pcs, 100 pcs, dan 200 pcs campuran rawak",
+            "Pek kecil resin reben dan beruang turut tersedia (min. 10 pcs)",
             "Harga borong dan tawaran semasa dikongsi terus dalam TikTok Live",
           ],
           en: [
-            "Assorted random mixes in 50pcs, 100pcs, and 200pcs packs",
-            "Mini bow and bear resin packs also available (min. 10pcs)",
+            "Assorted random mixes in 50 pcs, 100 pcs, and 200 pcs packs",
+            "Mini bow and bear resin packs also available (min. 10 pcs)",
             "Current bulk prices and live offers shared directly in TikTok Live",
           ],
         },
@@ -261,7 +261,7 @@ export const SITE_COPY = {
         },
         cta: { ms: "Beli Pek Borong di TikTok Live", en: "Shop Bulk Packs on TikTok Live" },
         href: TIKTOK_URL,
-        secondaryCta: { ms: "Lihat contoh charms", en: "Preview charms" },
+        secondaryCta: { ms: "Lihat contoh charm", en: "Preview charms" },
         secondaryHref: "/products?category=charms",
       },
       {
@@ -284,7 +284,7 @@ export const SITE_COPY = {
           en: [
             "Order a single personal gift or matched event favors",
             "Charm and clasp pairing confirmed on camera during Live",
-            "Easy to pair with 50-sheet memo pads or sticker sheets during Live",
+            "Easy to pair with memo pads or sticker sheets during Live",
           ],
         },
         image: "/images/products/custom-keychain.jpg",
@@ -334,7 +334,7 @@ export const SITE_COPY = {
     clearSearch: { ms: "Kosongkan carian", en: "Clear search" },
     categories: {
       all: { ms: "Semua", en: "All" },
-      charms: { ms: "Charms & Borong", en: "Charms & Bulk" },
+      charms: { ms: "Charm & Borong", en: "Charms & Bulk" },
       keychain: { ms: "Keychain", en: "Keychains" },
       "diy-hardware": { ms: "Manik & DIY", en: "Beads & DIY" },
       custom: { ms: "Custom Nama", en: "Custom Name" },
@@ -400,7 +400,7 @@ export const SITE_COPY = {
         label: { ms: "Saluran Pembelian Utama", en: "Primary Shopping Channel" },
         value: { ms: "TikTok Live Bylianiesa", en: "Bylianiesa TikTok Live" },
         note: {
-          ms: "Semua pembelian charms, lobster clasp, manik DIY, pek borong, dan keychain dibuat terus semasa sesi TikTok Live.",
+          ms: "Semua pembelian charm, lobster clasp, manik DIY, pek borong, dan keychain dibuat terus semasa sesi TikTok Live.",
           en: "All purchases of charms, lobster clasps, DIY beads, bulk packs, and keychains take place directly in TikTok Live.",
         },
         href: TIKTOK_URL as string | null,
@@ -456,8 +456,8 @@ export const SITE_COPY = {
           en: "Questions about custom keychains in TikTok Live",
         },
         bulk: {
-          ms: "Pertanyaan pek borong charms (50/100/200pcs)",
-          en: "Questions about bulk charm packs (50/100/200pcs)",
+          ms: "Pertanyaan pek borong charm (50 / 100 / 200 pcs)",
+          en: "Questions about bulk charm packs (50 / 100 / 200 pcs)",
         },
         diy: {
           ms: "Pertanyaan stok manik & perkakasan DIY",
@@ -470,8 +470,8 @@ export const SITE_COPY = {
       },
       productLabel: { ms: "Produk ditanya (pilihan)", en: "Item you are asking about (optional)" },
       productPlaceholder: {
-        ms: "Contoh: Lobster Clasp Hook, 50pcs Charms",
-        en: "e.g., Lobster Clasp Hook, 50pcs Charms",
+        ms: "Contoh: Lobster Clasp Hook, 50 pcs Charm",
+        en: "e.g., Lobster Clasp Hook, 50 pcs Charms",
       },
       quantityLabel: { ms: "Anggaran kuantiti (pilihan)", en: "Estimated quantity (optional)" },
       quantityPlaceholder: { ms: "Contoh: 1 unit / 50 pcs", en: "e.g., 1 piece / 50 pcs" },

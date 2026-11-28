@@ -124,6 +124,7 @@ export function HighlightsCarousel() {
   const [pauseMode, setPauseMode] = useState<PauseMode>("playing");
   const [isKeyboardFocused, setIsKeyboardFocused] = useState(false);
   const [isInView, setIsInView] = useState(false);
+  const [isNearViewport, setIsNearViewport] = useState(false);
   const [entryPhase, setEntryPhase] = useState<EntryPhase>("ready");
   const [isTabHidden, setIsTabHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -589,7 +590,22 @@ export function HighlightsCarousel() {
       { threshold: [0, 0.14, 0.25] }
     );
     observer.observe(el);
-    return () => observer.disconnect();
+
+    const preloadObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setIsNearViewport(true);
+          preloadObserver.disconnect();
+        }
+      },
+      { rootMargin: "320px 0px" }
+    );
+    preloadObserver.observe(el);
+
+    return () => {
+      observer.disconnect();
+      preloadObserver.disconnect();
+    };
   }, [setFillProgress]);
 
   // Pause animated fill and video when browser tab is backgrounded
@@ -1037,7 +1053,7 @@ export function HighlightsCarousel() {
         data-instant={ghost.instant ? "true" : "false"}
         data-hidden={ghost.hidden ? "true" : "false"}
         style={ghostStyle}
-        className="highlights-slide rounded-[28px] bg-studio-mist ring-1 ring-black/[0.08]"
+        className="highlights-slide rounded-[28px] bg-studio-mist ring-1 ring-hairline-silver"
       >
         <div className="highlights-media-frame relative h-full w-full overflow-hidden rounded-[28px] bg-studio-mist">
           <img
@@ -1154,7 +1170,7 @@ export function HighlightsCarousel() {
                       height={720}
                       muted
                       playsInline
-                      preload="auto"
+                      preload={isNearViewport ? (isActive ? "auto" : "metadata") : "none"}
                       disablePictureInPicture
                       disableRemotePlayback
                       tabIndex={-1}
@@ -1255,7 +1271,7 @@ export function HighlightsCarousel() {
                 data-instant={layout.instantCard === realIdx ? "true" : "false"}
                 style={slideStyle}
                 onTransitionEnd={(e) => handleActiveCardTransitionEnd(e, realIdx)}
-                className="highlights-slide rounded-[28px] bg-studio-mist ring-1 ring-black/[0.08]"
+                className="highlights-slide rounded-[28px] bg-studio-mist ring-1 ring-hairline-silver"
               >
                 {isExternal ? (
                   <a
@@ -1292,7 +1308,7 @@ export function HighlightsCarousel() {
           <div
             role="tablist"
             aria-label={pickText(SITE_COPY.highlights.heading, lang)}
-            className="inline-flex h-12 items-center gap-1 rounded-full bg-[#d2d2d7]/65 px-1.5"
+            className="inline-flex h-12 items-center gap-1 rounded-full bg-carousel-pill/65 px-1.5"
           >
             {cards.map((card, index) => {
               const isSelected = index === activeIndex;
@@ -1316,7 +1332,7 @@ export function HighlightsCarousel() {
                     aria-hidden="true"
                     data-selected={isSelected ? "true" : "false"}
                     className={`highlight-pill-track relative block h-2 rounded-full transition-[width,background-color] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isSelected ? "w-[48px] bg-[#76767b]" : "w-2 bg-[#626266]"
+                      isSelected ? "w-[48px] bg-carousel-track" : "w-2 bg-carousel-dot"
                     }`}
                   >
                     {isSelected && (
@@ -1343,7 +1359,7 @@ export function HighlightsCarousel() {
                 ? pickText(SITE_COPY.highlights.playLabel, lang)
                 : pickText(SITE_COPY.highlights.pauseLabel, lang)
             }
-            className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#d2d2d7]/65 text-ink transition-[background-color,transform] duration-200 hover:bg-[#d2d2d7] active:scale-95 active:bg-hairline-silver"
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-carousel-pill/65 text-ink transition-[background-color,transform] duration-200 hover:bg-carousel-pill active:scale-95 active:bg-hairline-silver"
           >
             {isPaused ? (
               <svg

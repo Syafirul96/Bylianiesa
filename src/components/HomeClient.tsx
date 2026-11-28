@@ -92,7 +92,7 @@ export function HomeClient() {
           </div>
 
           <div ref={storyMediaRef} className="lg:col-span-7">
-            <div className="overflow-hidden rounded-[28px] bg-studio-mist ring-1 ring-black/[0.06]">
+            <div className="overflow-hidden rounded-[28px] bg-studio-mist ring-1 ring-hairline-silver">
               <img
                 src="/images/products/tiktok-live-studio.jpg"
                 alt={pickText(SITE_COPY.story.imageAlt, lang)}
@@ -113,6 +113,16 @@ export function HomeClient() {
         className="bg-gallery-white py-16 sm:py-20 lg:py-[90px]"
       >
         <div className="mx-auto max-w-[820px] px-4 text-center sm:px-6">
+          <img
+            src="/images/brand/bylianiesa-mark.svg"
+            alt=""
+            aria-hidden="true"
+            width={40}
+            height={28}
+            loading="lazy"
+            decoding="async"
+            className="mx-auto mb-4 block"
+          />
           <p className="text-[12px] font-semibold tracking-[-0.01em] text-launch-orange">
             {pickText(SITE_COPY.closing.kicker, lang)}
           </p>

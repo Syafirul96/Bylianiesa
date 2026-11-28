@@ -99,7 +99,7 @@ export const PRODUCTS: ProductItem[] = [
       en: "Crafter Pick",
     },
     name: {
-      ms: "Charms Cartoon Resin (Pek Pilihan)",
+      ms: "Charm Kartun Resin (Pek Pilihan)",
       en: "Cartoon Resin Charms (Assorted Pack)",
     },
     price: {
@@ -114,7 +114,7 @@ export const PRODUCTS: ProductItem[] = [
     imageWidth: 1200,
     imageHeight: 896,
     imageAlt: {
-      ms: "Susunan charms resin kartun pastel comel termasuk beruang, reben, dan pencuci mulut di atas latar putih",
+      ms: "Susunan charm resin kartun pastel comel termasuk beruang, reben, dan pencuci mulut di atas latar putih",
       en: "Studio flat-lay of assorted pastel resin cute charms including bears, bows, and mini desserts on white",
     },
     summary: {
@@ -156,7 +156,7 @@ export const PRODUCTS: ProductItem[] = [
       en: "Bulk Bundle",
     },
     name: {
-      ms: "Pek Borong Charms Comel (50 / 100 / 200 pcs)",
+      ms: "Pek Borong Charm Comel (50 / 100 / 200 pcs)",
       en: "Bulk Cute Charms Bundle (50 / 100 / 200 pcs)",
     },
     price: {
@@ -164,14 +164,14 @@ export const PRODUCTS: ProductItem[] = [
       en: "Live Price on TikTok",
     },
     unit: {
-      ms: "Pilihan pek 50pcs, 100pcs & 200pcs di Live",
-      en: "50pcs, 100pcs & 200pcs packs in Live",
+      ms: "Pilihan pek 50 pcs, 100 pcs & 200 pcs di Live",
+      en: "50 pcs, 100 pcs & 200 pcs packs in Live",
     },
     image: "/images/products/charms-pack.jpg",
     imageWidth: 1200,
     imageHeight: 896,
     imageAlt: {
-      ms: "Pek borong charms resin comel pelbagai bentuk untuk stok crafter handmade",
+      ms: "Pek borong charm resin comel pelbagai bentuk untuk stok crafter handmade",
       en: "Assorted bulk cute resin charms bundle arranged for handmade crafters",
     },
     summary: {
@@ -180,13 +180,13 @@ export const PRODUCTS: ProductItem[] = [
     },
     details: {
       ms: [
-        "Pilihan pek borong 50pcs, 100pcs, dan 200pcs (campuran rawak)",
-        "Tersedia juga pek kecil resin reben dan beruang (min. 10pcs)",
+        "Pilihan pek borong 50 pcs, 100 pcs, dan 200 pcs (campuran rawak)",
+        "Tersedia juga pek kecil resin reben dan beruang (min. 10 pcs)",
         "Harga pek borong dan tawaran semasa diumumkan terus dalam TikTok Live",
       ],
       en: [
-        "Available in 50pcs, 100pcs, and 200pcs varied random mixes",
-        "Smaller resin bow and bear mini packs also available (min. 10pcs)",
+        "Available in 50 pcs, 100 pcs, and 200 pcs varied random mixes",
+        "Smaller resin bow and bear mini packs also available (min. 10 pcs)",
         "Current bundle pricing and live offers are shared directly in TikTok Live",
       ],
     },
@@ -196,8 +196,8 @@ export const PRODUCTS: ProductItem[] = [
         en: "Assorted resin and acrylic charms",
       },
       minimumOrder: {
-        ms: "50 pcs per pek borong (min. 10pcs pek kecil)",
-        en: "50 pcs per bulk bundle (min. 10pcs mini pack)",
+        ms: "50 pcs per pek borong (min. 10 pcs pek kecil)",
+        en: "50 pcs per bulk bundle (min. 10 pcs mini pack)",
       },
       suitableFor: {
         ms: "Peniaga keychain, bengkel kraf, dan stok DIY bulanan",
@@ -288,7 +288,7 @@ export const PRODUCTS: ProductItem[] = [
       ms: [
         "Manik huruf A hingga Z untuk projek keychain nama",
         "Manik bulat pastel, manik bunga, dan rantai bebola padanan warna",
-        "Boleh digabung bersama pek charms dan lobster clasp dalam satu belian Live",
+        "Boleh digabung bersama pek charm dan lobster clasp dalam satu belian Live",
       ],
       en: [
         "A-to-Z letter beads for custom name wristlets and bag tags",
@@ -319,8 +319,8 @@ export const PRODUCTS: ProductItem[] = [
       en: "Ready to Clip",
     },
     name: {
-      ms: "Keychain Comel & Keychain Premium",
-      en: "Cute & Premium Ready-Made Keychains",
+      ms: "Keychain Comel Siap Pasang",
+      en: "Ready-Made Cute Keychains",
     },
     price: {
       ms: "Harga di TikTok Live",
@@ -351,7 +351,7 @@ export const PRODUCTS: ProductItem[] = [
       en: [
         "Available with pastel ball chains or matching metal lobster clasps",
         "Small-batch cute themes restocked for TikTok Live sessions",
-        "Pair easily with a name tag, 50-sheet memo pad, or sticker sheet during Live",
+        "Pair easily with a name tag, memo pad, or sticker sheet during Live",
       ],
     },
     specs: {

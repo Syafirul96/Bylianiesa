@@ -149,12 +149,12 @@ export function HeroVideoSequence() {
       drawY = (ch - drawH) * 0.5;
     } else {
       const revealT = 1 - Math.pow(1 - progress, 2.2);
-      const portraitZoom = 1.48 + (1.28 - 1.48) * revealT;
+      const portraitZoom = 1.26 + (1.16 - 1.26) * revealT;
       const maxHeightScale = (ch * 0.62) / bitmap.height;
       scale = Math.min(
         coverScale,
         Math.max(
-          containScale * 1.24,
+          containScale * 1.16,
           Math.min(containScale * portraitZoom, maxHeightScale)
         )
       );
@@ -748,8 +748,8 @@ export function HeroVideoSequence() {
       style={reducedMotion ? undefined : { minHeight: `${RUNWAY_SVH}svh` }}
       className={
         reducedMotion
-          ? "relative w-full bg-[#121215] min-h-[calc(100dvh-57px)]"
-          : "relative w-full bg-[#121215]"
+          ? "relative w-full bg-hero-stage min-h-[calc(100dvh-57px)]"
+          : "relative w-full bg-hero-stage"
       }
     >
       {/* Full-viewport sticky hero stage sized flush beneath the 57px header (56px bar + 1px border) */}
@@ -757,8 +757,8 @@ export function HeroVideoSequence() {
         ref={stageRef}
         className={
           reducedMotion
-            ? "relative flex min-h-[calc(100dvh-57px)] w-full flex-col justify-between overflow-x-clip bg-[#121215]"
-            : "sticky top-[57px] flex min-h-[calc(100dvh-57px)] w-full flex-col justify-between overflow-x-clip bg-[#121215]"
+            ? "relative flex min-h-[calc(100dvh-57px)] w-full flex-col justify-between overflow-x-clip bg-hero-stage"
+            : "sticky top-[57px] flex min-h-[calc(100dvh-57px)] w-full flex-col justify-between overflow-x-clip bg-hero-stage"
         }
       >
 
@@ -774,7 +774,7 @@ export function HeroVideoSequence() {
             height={720}
             fetchPriority="high"
             decoding="async"
-            className={`hero-media-feather absolute inset-0 h-full w-full object-contain object-[50%_58%] transition-opacity duration-300 lg:object-cover lg:object-center ${
+            className={`hero-media-feather absolute inset-0 h-full w-full origin-[50%_58%] scale-[1.24] object-contain object-[50%_58%] transition-opacity duration-300 lg:origin-center lg:scale-100 lg:object-cover lg:object-center ${
               videoReady && renderMode !== "error" ? "opacity-0" : "opacity-100"
             }`}
           />
@@ -791,7 +791,7 @@ export function HeroVideoSequence() {
               disablePictureInPicture
               disableRemotePlayback
               tabIndex={-1}
-              className={`hero-media-feather relative h-full w-full object-contain object-[50%_58%] transition-opacity duration-300 lg:object-cover lg:object-center ${
+              className={`hero-media-feather relative h-full w-full origin-[50%_58%] scale-[1.24] object-contain object-[50%_58%] transition-opacity duration-300 lg:origin-center lg:scale-100 lg:object-cover lg:object-center ${
                 videoReady ? "opacity-100" : "opacity-0"
               }`}
             />
@@ -834,7 +834,7 @@ export function HeroVideoSequence() {
               </a>
               <Link
                 href="/products"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-[#121215]/70 px-4 py-2 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-[#121215]/90 active:bg-[#121215] focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-hero-stage/70 px-4 py-2 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-hero-stage/90 active:bg-hero-stage focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
                 {pickText(SITE_COPY.hero.secondaryCta, lang)}
               </Link>

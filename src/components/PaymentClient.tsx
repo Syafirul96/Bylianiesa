@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { TIKTOK_URL, WHATSAPP_URL, pickText } from "@/data/content";
 import {
@@ -16,13 +17,28 @@ export function PaymentClient() {
   const [purpose, setPurpose] = useState<PaymentPurposeId>("live");
   const [channel, setChannel] = useState<PaymentChannelId>("maybank");
   const [customerName, setCustomerName] = useState("");
+  const [amount, setAmount] = useState("");
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const [copiedAccountId, setCopiedAccountId] = useState<PaymentChannelId | null>(null);
+  const [accountCopyFailedId, setAccountCopyFailedId] = useState<PaymentChannelId | null>(null);
   const [zoomedSlot, setZoomedSlot] = useState<PaymentQrSlot | null>(null);
 
   const modalRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const copiedNoteTimerRef = useRef<number | null>(null);
+  const copiedAccountTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedNoteTimerRef.current !== null) {
+        window.clearTimeout(copiedNoteTimerRef.current);
+      }
+      if (copiedAccountTimerRef.current !== null) {
+        window.clearTimeout(copiedAccountTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!zoomedSlot || !modalRef.current) return;
@@ -69,12 +85,15 @@ export function PaymentClient() {
   const activeChannel =
     PAYMENT_QR_SLOTS.find((s) => s.id === channel) ?? PAYMENT_QR_SLOTS[0];
 
+  const cleanedAmount = amount.trim().replace(/^RM\s*/i, "");
+
   const receiptMessage =
     lang === "ms"
       ? [
           "Pengesahan Pembayaran Bylianiesa",
           `Jenis bayaran: ${pickText(activePurpose.title, lang)}`,
           `Saluran QR: ${pickText(activeChannel.name, lang)}`,
+          cleanedAmount ? `Jumlah: RM${cleanedAmount}` : null,
           customerName.trim()
             ? `Nama / TikTok: ${customerName.trim()}`
             : null,
@@ -86,6 +105,7 @@ export function PaymentClient() {
           "Bylianiesa Payment Confirmation",
           `Payment purpose: ${pickText(activePurpose.title, lang)}`,
           `QR channel: ${pickText(activeChannel.name, lang)}`,
+          cleanedAmount ? `Amount: RM${cleanedAmount}` : null,
           customerName.trim()
             ? `Name / TikTok: ${customerName.trim()}`
             : null,
@@ -119,15 +139,37 @@ export function PaymentClient() {
 
   const handleCopyNote = async () => {
     setCopyFailed(false);
+    if (copiedNoteTimerRef.current !== null) {
+      window.clearTimeout(copiedNoteTimerRef.current);
+      copiedNoteTimerRef.current = null;
+    }
     const ok = await copyTextToClipboard(receiptMessage);
     setCopied(ok);
     setCopyFailed(!ok);
+    if (ok) {
+      copiedNoteTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedNoteTimerRef.current = null;
+      }, 3500);
+    }
   };
 
   const handleCopyAccount = async (slotId: PaymentChannelId, number: string) => {
+    setAccountCopyFailedId(null);
+    if (copiedAccountTimerRef.current !== null) {
+      window.clearTimeout(copiedAccountTimerRef.current);
+      copiedAccountTimerRef.current = null;
+    }
     const ok = await copyTextToClipboard(number);
     if (ok) {
       setCopiedAccountId(slotId);
+      copiedAccountTimerRef.current = window.setTimeout(() => {
+        setCopiedAccountId(null);
+        copiedAccountTimerRef.current = null;
+      }, 3500);
+    } else {
+      setCopiedAccountId(null);
+      setAccountCopyFailedId(slotId);
     }
   };
 
@@ -148,7 +190,7 @@ export function PaymentClient() {
           <p className="type-feature-copy mt-2 text-ink">
             {pickText(PAYMENT_COPY.scopeNoticeBody, lang)}
           </p>
-          <div className="mt-3">
+          <div className="mt-2">
             <a
               href={TIKTOK_URL}
               target="_blank"
@@ -189,7 +231,16 @@ export function PaymentClient() {
             <p className="type-body mt-3 text-slate">
               {pickText(PAYMENT_COPY.slotsIntro, lang)}
             </p>
+            <p className="type-body-small mt-3 max-w-[60ch] text-ink">
+              {pickText(PAYMENT_COPY.mobileScanTip, lang)}
+            </p>
           </div>
+
+          <p aria-live="polite" className="sr-only">
+            {copiedAccountId !== null
+              ? pickText(PAYMENT_COPY.accountCopiedAnnouncement, lang)
+              : ""}
+          </p>
 
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
             {PAYMENT_QR_SLOTS.map((slot) => {
@@ -239,7 +290,9 @@ export function PaymentClient() {
                       )}
                     </div>
 
-                    {(slot.accountHolder || slot.accountNumber) && (
+                    {(slot.accountHolder ||
+                      slot.accountNumber ||
+                      slot.channelDetail) && (
                       <dl className="mt-4 space-y-2.5 border-t border-hairline-silver pt-4">
                         {slot.accountHolder && (
                           <div className="flex items-baseline justify-between gap-4">
@@ -251,29 +304,60 @@ export function PaymentClient() {
                             </dd>
                           </div>
                         )}
-                        {slot.accountNumber && (
-                          <div className="flex items-center justify-between gap-3">
-                            <dt className="text-[13px] text-slate">
-                              {pickText(PAYMENT_COPY.accountNumberLabel, lang)}
-                            </dt>
-                            <dd className="flex items-center gap-2">
-                              <span className="tabular-nums text-[15px] font-semibold tracking-[0.02em] text-ink">
-                                {slot.accountNumber}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleCopyAccount(slot.id, slot.accountNumber!)
-                                }
-                                className="inline-flex min-h-[44px] items-center rounded-full border border-steel px-3.5 text-[12px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                        {slot.accountNumber ? (
+                          <div>
+                            <div className="flex min-h-[44px] items-center justify-between gap-3">
+                              <dt className="text-[13px] text-slate">
+                                {pickText(PAYMENT_COPY.accountNumberLabel, lang)}
+                              </dt>
+                              <dd className="flex items-center gap-2">
+                                <span className="tabular-nums text-[15px] font-semibold tracking-[0.02em] text-ink">
+                                  {slot.accountNumber}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleCopyAccount(
+                                      slot.id,
+                                      slot.accountNumber!
+                                    )
+                                  }
+                                  className="inline-flex min-h-[44px] items-center rounded-full border border-steel px-3.5 text-[12px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                                >
+                                  {copiedAccountId === slot.id
+                                    ? pickText(
+                                        PAYMENT_COPY.copiedAccountButton,
+                                        lang
+                                      )
+                                    : pickText(
+                                        PAYMENT_COPY.copyAccountButton,
+                                        lang
+                                      )}
+                                </button>
+                              </dd>
+                            </div>
+                            {accountCopyFailedId === slot.id && (
+                              <p
+                                role="alert"
+                                className="mt-2 text-[13px] font-medium text-launch-orange"
                               >
-                                {copiedAccountId === slot.id
-                                  ? pickText(PAYMENT_COPY.copiedAccountButton, lang)
-                                  : pickText(PAYMENT_COPY.copyAccountButton, lang)}
-                              </button>
+                                {pickText(PAYMENT_COPY.accountCopyFailed, lang)}{" "}
+                                <span className="tabular-nums">
+                                  {slot.accountNumber}
+                                </span>
+                              </p>
+                            )}
+                          </div>
+                        ) : slot.channelDetail ? (
+                          <div className="flex min-h-[44px] items-center justify-between gap-4">
+                            <dt className="text-[13px] text-slate">
+                              {pickText(PAYMENT_COPY.channelDetailLabel, lang)}
+                            </dt>
+                            <dd className="text-right text-[15px] font-semibold text-ink">
+                              {pickText(slot.channelDetail, lang)}
                             </dd>
                           </div>
-                        )}
+                        ) : null}
                       </dl>
                     )}
                   </div>
@@ -360,6 +444,15 @@ export function PaymentClient() {
                 </li>
               ))}
             </ul>
+
+            <div className="mt-5">
+              <Link
+                href="/contact"
+                className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+              >
+                {pickText(PAYMENT_COPY.receiptSection.contactCrossLink, lang)}
+              </Link>
+            </div>
           </div>
 
           <div className="rounded-[28px] bg-studio-mist p-6 sm:p-8 lg:col-span-7">
@@ -440,27 +533,53 @@ export function PaymentClient() {
                 </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="payment-customer-name"
-                  className="mb-1.5 block text-[14px] font-medium text-ink"
-                >
-                  {pickText(PAYMENT_COPY.receiptSection.nameLabel, lang)}
-                </label>
-                <input
-                  id="payment-customer-name"
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => {
-                    setCustomerName(e.target.value);
-                    setCopied(false);
-                  }}
-                  placeholder={pickText(
-                    PAYMENT_COPY.receiptSection.namePlaceholder,
-                    lang
-                  )}
-                  className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
-                />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="payment-customer-name"
+                    className="mb-1.5 block text-[14px] font-medium text-ink"
+                  >
+                    {pickText(PAYMENT_COPY.receiptSection.nameLabel, lang)}
+                  </label>
+                  <input
+                    id="payment-customer-name"
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => {
+                      setCustomerName(e.target.value);
+                      setCopied(false);
+                    }}
+                    placeholder={pickText(
+                      PAYMENT_COPY.receiptSection.namePlaceholder,
+                      lang
+                    )}
+                    className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="payment-amount"
+                    className="mb-1.5 block text-[14px] font-medium text-ink"
+                  >
+                    {pickText(PAYMENT_COPY.receiptSection.amountLabel, lang)}
+                  </label>
+                  <input
+                    id="payment-amount"
+                    type="text"
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(e) => {
+                      setAmount(e.target.value);
+                      setCopied(false);
+                    }}
+                    placeholder={pickText(
+                      PAYMENT_COPY.receiptSection.amountPlaceholder,
+                      lang
+                    )}
+                    className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink placeholder:text-slate"
+                  />
+                </div>
               </div>
 
               <pre className="overflow-x-auto whitespace-pre-wrap rounded-[10px] border border-hairline-silver bg-gallery-white p-4 font-sans text-[14px] leading-relaxed text-ink">
