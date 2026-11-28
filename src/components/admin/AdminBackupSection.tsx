@@ -1,23 +1,20 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent } from "react";
-import type { Locale } from "@/data/products";
 import type { CmsContent, CmsStorageStatus } from "@/lib/cmsTypes";
 import { normalizeCmsContent } from "@/lib/cmsValidation";
-import { ADMIN_LABELS, adminText } from "./adminLabels";
+import { ADMIN_LABELS } from "./adminLabels";
 import { ConfirmDialog, SectionCard } from "./AdminFieldPrimitives";
 
 export function AdminBackupSection({
   draft,
   storage,
-  lang,
   onImportDraft,
   onResetToDefaults,
   resetting,
 }: {
   draft: CmsContent;
   storage: CmsStorageStatus;
-  lang: Locale;
   onImportDraft: (next: CmsContent) => void;
   onResetToDefaults: () => Promise<void>;
   resetting: boolean;
@@ -51,10 +48,7 @@ export function AdminBackupSection({
     if (file.size > 1_000_000) {
       setImportFeedback({
         type: "error",
-        text:
-          lang === "ms"
-            ? "Fail JSON melebihi had 1 MB."
-            : "JSON file exceeds the 1 MB limit.",
+        text: "Fail JSON melebihi had 1 MB.",
       });
       return;
     }
@@ -71,18 +65,12 @@ export function AdminBackupSection({
       onImportDraft(validated.data);
       setImportFeedback({
         type: "ok",
-        text:
-          lang === "ms"
-            ? "Fail JSON berjaya dimuatkan ke draf. Tekan Simpan Perubahan untuk menerbitkannya ke laman web."
-            : "JSON imported into draft. Click Save Changes to publish it to the storefront.",
+        text: "Fail JSON berjaya dimuatkan ke draf. Tekan Simpan Perubahan untuk menerbitkannya ke laman web.",
       });
     } catch {
       setImportFeedback({
         type: "error",
-        text:
-          lang === "ms"
-            ? "Fail tidak dapat dibaca sebagai JSON yang sah."
-            : "Could not parse the selected file as valid JSON.",
+        text: "Fail tidak dapat dibaca sebagai JSON yang sah.",
       });
     }
   };
@@ -90,74 +78,71 @@ export function AdminBackupSection({
   return (
     <div className="space-y-6">
       <SectionCard
-        title={lang === "ms" ? "Persekitaran Simpanan" : "Storage Environment"}
-        description={
-          lang === "ms"
-            ? "Maklumat tempat kandungan CMS disimpan oleh pelayan."
-            : "Where the server persists saved CMS content."
-        }
+        title="Persekitaran Simpanan"
+        description="Maklumat tempat kandungan CMS disimpan oleh pelayan."
       >
         <div className="rounded-[20px] border border-hairline-silver bg-studio-mist p-4 sm:p-5">
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <dt className="text-[12px] font-semibold text-slate">
-                {lang === "ms" ? "Mod Simpanan" : "Storage Backend"}
+                Mod Simpanan
               </dt>
               <dd className="mt-1 text-[14px] font-semibold text-ink">
-                {adminText(ADMIN_LABELS.storageLabel[storage.backend], lang)}
+                {ADMIN_LABELS.storageLabel[storage.backend]}
               </dd>
             </div>
             <div>
               <dt className="text-[12px] font-semibold text-slate">
-                {lang === "ms" ? "Status Penulisan" : "Write Capability"}
+                Status Penulisan
               </dt>
               <dd className="mt-1 text-[14px] font-semibold text-ink">
                 {storage.writable
-                  ? lang === "ms"
-                    ? "Boleh Tulis (Aktif)"
-                    : "Writable (Active)"
-                  : lang === "ms"
-                    ? "Read-Only"
+                  ? "Boleh Tulis (Aktif)"
+                  : storage.backend === "neon" || storage.backend === "kv"
+                    ? "Ralat Sambungan"
                     : "Read-Only"}
               </dd>
             </div>
             <div>
               <dt className="text-[12px] font-semibold text-slate">
-                {lang === "ms" ? "Kemaskini Terakhir" : "Last Updated"}
+                Kemas Kini Terakhir
               </dt>
               <dd className="mt-1 text-[14px] text-ink">
                 {storage.updatedAt
-                  ? new Date(storage.updatedAt).toLocaleString(
-                      lang === "ms" ? "ms-MY" : "en-MY",
-                      { dateStyle: "medium", timeStyle: "short" }
-                    )
-                  : lang === "ms"
-                    ? "Belum diubah suai"
-                    : "Not customized yet"}
+                  ? new Date(storage.updatedAt).toLocaleString("ms-MY", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })
+                  : "Belum diubah suai"}
               </dd>
             </div>
           </dl>
+
+          {storage.connectionError && (
+            <p
+              role="alert"
+              className="mt-4 border-t border-hairline-silver pt-3 text-[13px] font-medium text-launch-orange"
+            >
+              {storage.backend === "kv"
+                ? `Sambungan Upstash Redis / KV gagal: ${storage.connectionError} Semak pemboleh ubah UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (atau KV_REST_API_*) dalam .env.local atau Tetapan Vercel.`
+                : `Sambungan Neon gagal: ${storage.connectionError} Semak pemboleh ubah DATABASE_URL dalam .env.local atau Tetapan Vercel.`}
+            </p>
+          )}
 
           {storage.backend === "read-only" && (
             <p
               role="alert"
               className="mt-4 border-t border-hairline-silver pt-3 text-[13px] font-medium text-launch-orange"
             >
-              {lang === "ms"
-                ? "Pelayan ini berjalan di atas sistem fail read-only. Untuk menyimpan perubahan terus di Vercel, tetapkan pemboleh ubah persekitaran KV_REST_API_URL dan KV_REST_API_TOKEN (atau UPSTASH_REDIS_REST_URL dan UPSTASH_REDIS_REST_TOKEN)."
-                : "This server runs on a read-only filesystem. To save changes directly on Vercel, set KV_REST_API_URL and KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN)."}
+              Pelayan ini berjalan di atas sistem fail read-only. Untuk menyimpan perubahan terus di Vercel, tetapkan DATABASE_URL (Neon PostgreSQL) atau pemboleh ubah KV_REST_API_URL dan KV_REST_API_TOKEN (atau UPSTASH_REDIS_REST_URL dan UPSTASH_REDIS_REST_TOKEN).
             </p>
           )}
         </div>
       </SectionCard>
 
       <SectionCard
-        title={lang === "ms" ? "Eksport & Import Konfigurasi JSON" : "Export & Import JSON Configuration"}
-        description={
-          lang === "ms"
-            ? "Simpan salinan sandaran penuh semua teks, produk, dan tetapan QR anda dalam satu fail JSON."
-            : "Download a complete backup of your storefront copy, products, and QR settings or restore from JSON."
-        }
+        title="Eksport & Import Konfigurasi JSON"
+        description="Simpan salinan sandaran penuh semua teks, produk, dan tetapan QR anda dalam satu fail JSON."
       >
         <div className="flex flex-wrap gap-3">
           <button
@@ -165,7 +150,7 @@ export function AdminBackupSection({
             onClick={handleExportJson}
             className="min-h-[44px] rounded-full bg-ink px-5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85"
           >
-            {lang === "ms" ? "Muat Turun Sandaran JSON" : "Download JSON Backup"}
+            Muat Turun Sandaran JSON
           </button>
 
           <input
@@ -180,7 +165,7 @@ export function AdminBackupSection({
             onClick={() => fileInputRef.current?.click()}
             className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-5 text-[14px] font-medium text-ink transition-colors hover:bg-studio-mist"
           >
-            {lang === "ms" ? "Import Fail JSON ke Draf" : "Import JSON into Draft"}
+            Import Fail JSON ke Draf
           </button>
         </div>
 
@@ -197,12 +182,8 @@ export function AdminBackupSection({
       </SectionCard>
 
       <SectionCard
-        title={lang === "ms" ? "Pulihkan Kandungan Asal" : "Restore Source Defaults"}
-        description={
-          lang === "ms"
-            ? "Padam semua ubah suai CMS tersimpan dan kembalikan halaman utama, produk, pembayaran QR, dan hubungi kepada kandungan asal repositori."
-            : "Clear saved CMS overrides and restore the homepage, products, payment QR, and contact pages to original repository defaults."
-        }
+        title="Pulihkan Kandungan Asal"
+        description="Padam semua ubah suai CMS tersimpan dan kembalikan halaman utama, produk, pembayaran QR, dan hubungi kepada kandungan asal repositori."
       >
         <button
           type="button"
@@ -210,30 +191,16 @@ export function AdminBackupSection({
           onClick={() => setConfirmResetOpen(true)}
           className="min-h-[44px] rounded-full border border-launch-orange bg-gallery-white px-5 text-[14px] font-medium text-launch-orange transition-colors hover:bg-studio-mist disabled:border-hairline-silver disabled:bg-control-gray disabled:text-disabled-ink"
         >
-          {resetting
-            ? lang === "ms"
-              ? "Memulihkan..."
-              : "Restoring..."
-            : lang === "ms"
-              ? "Tetapkan Semula ke Asal"
-              : "Reset to Defaults"}
+          {resetting ? "Memulihkan..." : "Tetapkan Semula ke Asal"}
         </button>
       </SectionCard>
 
       <ConfirmDialog
         open={confirmResetOpen}
-        title={
-          lang === "ms"
-            ? "Pulihkan semua kandungan ke asal?"
-            : "Restore all content to defaults?"
-        }
-        description={
-          lang === "ms"
-            ? "Tindakan ini akan memadam konfigurasi tersimpan dan mengembalikan laman web kepada kandungan asal. Muat turun sandaran JSON terlebih dahulu jika anda ingin menyimpannya."
-            : "This removes saved overrides and restores the storefront to its original content. Download a JSON backup first if you want to keep your edits."
-        }
-        confirmLabel={lang === "ms" ? "Ya, Pulihkan Asal" : "Yes, Restore Defaults"}
-        cancelLabel={lang === "ms" ? "Batal" : "Cancel"}
+        title="Pulihkan semua kandungan ke asal?"
+        description="Tindakan ini akan memadam konfigurasi tersimpan dan mengembalikan laman web kepada kandungan asal. Muat turun sandaran JSON terlebih dahulu jika anda ingin menyimpannya."
+        confirmLabel="Ya, Pulihkan Asal"
+        cancelLabel="Batal"
         busy={resetting}
         onConfirm={async () => {
           await onResetToDefaults();

@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import type { Locale } from "@/data/products";
 
 interface LanguageContextValue {
@@ -21,6 +22,7 @@ const STORAGE_KEY = "bylianiesa-locale-v3";
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [lang, setLangState] = useState<Locale>("ms");
 
   useEffect(() => {
@@ -35,8 +37,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+    document.documentElement.lang = pathname?.startsWith("/admin")
+      ? "ms"
+      : lang;
+  }, [lang, pathname]);
 
   const setLang = useCallback((next: Locale) => {
     setLangState(next);

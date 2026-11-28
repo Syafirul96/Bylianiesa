@@ -1,15 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BylianiesaLogo } from "@/components/BylianiesaLogo";
-import { useLanguage } from "@/context/LanguageContext";
-import { ADMIN_LABELS, adminText } from "./adminLabels";
+import { ADMIN_LABELS } from "./adminLabels";
 
 export function AdminLoginClient({ configured }: { configured: boolean }) {
   const router = useRouter();
-  const { lang, setLang } = useLanguage();
   const copy = ADMIN_LABELS.login;
 
   const [username, setUsername] = useState("");
@@ -18,16 +16,16 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    document.documentElement.lang = "ms";
+  }, []);
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
 
     if (!username.trim() || !password) {
-      setError(
-        lang === "ms"
-          ? "Masukkan nama pengguna dan kata laluan."
-          : "Enter both username and password."
-      );
+      setError("Masukkan nama pengguna dan kata laluan.");
       return;
     }
 
@@ -45,22 +43,13 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
       };
 
       if (!response.ok || !payload.ok) {
-        setError(
-          payload.error ||
-            (lang === "ms"
-              ? "Log masuk tidak berjaya."
-              : "Could not sign in.")
-        );
+        setError(payload.error || "Log masuk tidak berjaya.");
         return;
       }
 
       router.refresh();
     } catch {
-      setError(
-        lang === "ms"
-          ? "Tidak dapat menghubungi pelayan pengesahan."
-          : "Could not reach the authentication server."
-      );
+      setError("Tidak dapat menghubungi pelayan pengesahan.");
     } finally {
       setSubmitting(false);
     }
@@ -69,33 +58,24 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
   return (
     <div className="min-h-screen bg-studio-mist text-ink">
       <a href="#admin-login-main" className="skip-link">
-        {adminText(ADMIN_LABELS.skipToContent, lang)}
+        {ADMIN_LABELS.skipToContent}
       </a>
 
       <header className="border-b border-hairline-silver bg-gallery-white">
-        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
             <BylianiesaLogo compact />
-            <span className="border-l border-hairline-silver pl-3 text-[13px] font-medium text-slate">
-              {adminText(ADMIN_LABELS.brandTitle, lang)}
+            <span className="hidden border-l border-hairline-silver pl-3 text-[13px] font-medium text-slate sm:inline">
+              {ADMIN_LABELS.brandTitle}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setLang(lang === "ms" ? "en" : "ms")}
-              className="min-h-[44px] rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[12px] font-medium text-ink transition-colors hover:bg-studio-mist"
-            >
-              {lang === "ms" ? "EN" : "BM"}
-            </button>
-            <Link
-              href="/"
-              className="inline-flex min-h-[44px] items-center rounded-full px-3 text-[13px] font-medium text-apple-blue underline-offset-4 hover:underline"
-            >
-              {adminText(copy.backToSite, lang)}
-            </Link>
-          </div>
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full px-3 text-[13px] font-medium text-apple-blue underline-offset-4 hover:underline"
+          >
+            {copy.backToSite}
+          </Link>
         </div>
       </header>
 
@@ -106,13 +86,13 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
       >
         <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6 sm:p-8">
           <p className="text-[12px] font-semibold text-launch-orange">
-            {adminText(copy.kicker, lang)}
+            {copy.kicker}
           </p>
           <h1 className="mt-2 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[30px]">
-            {adminText(copy.heading, lang)}
+            {copy.heading}
           </h1>
           <p className="mt-2.5 text-[14px] leading-relaxed text-slate">
-            {adminText(copy.subtitle, lang)}
+            {copy.subtitle}
           </p>
 
           {!configured ? (
@@ -121,10 +101,10 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
               className="mt-6 rounded-[20px] border border-launch-orange bg-studio-mist p-5"
             >
               <p className="text-[14px] font-semibold text-launch-orange">
-                {adminText(copy.notConfiguredTitle, lang)}
+                {copy.notConfiguredTitle}
               </p>
               <p className="mt-2 text-[14px] leading-relaxed text-ink">
-                {adminText(copy.notConfiguredBody, lang)}
+                {copy.notConfiguredBody}
               </p>
             </div>
           ) : (
@@ -143,7 +123,7 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
                   htmlFor="admin-username"
                   className="mb-1.5 block text-[14px] font-medium text-ink"
                 >
-                  {adminText(copy.usernameLabel, lang)}
+                  {copy.usernameLabel}
                 </label>
                 <input
                   id="admin-username"
@@ -162,7 +142,7 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
                   htmlFor="admin-password"
                   className="mb-1.5 block text-[14px] font-medium text-ink"
                 >
-                  {adminText(copy.passwordLabel, lang)}
+                  {copy.passwordLabel}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -181,9 +161,7 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="absolute right-1.5 inline-flex min-h-[44px] items-center rounded-[10px] px-3 text-[13px] font-medium text-apple-blue hover:bg-studio-mist"
                   >
-                    {showPassword
-                      ? adminText(copy.hidePassword, lang)
-                      : adminText(copy.showPassword, lang)}
+                    {showPassword ? copy.hidePassword : copy.showPassword}
                   </button>
                 </div>
               </div>
@@ -193,9 +171,7 @@ export function AdminLoginClient({ configured }: { configured: boolean }) {
                 disabled={submitting}
                 className="mt-2 min-h-[48px] w-full rounded-full bg-pricing-blue px-6 py-3 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 disabled:bg-control-gray disabled:text-disabled-ink"
               >
-                {submitting
-                  ? adminText(copy.submitBusy, lang)
-                  : adminText(copy.submitIdle, lang)}
+                {submitting ? copy.submitBusy : copy.submitIdle}
               </button>
             </form>
           )}

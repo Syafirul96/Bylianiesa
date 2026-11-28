@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
-import type { BilingualText, Locale } from "@/data/products";
+import type { BilingualText } from "@/data/products";
 
 export function SectionCard({
   title,
@@ -86,6 +86,10 @@ export function SingleTextField({
   );
 }
 
+/**
+ * Single-language (Bahasa Malaysia) editor for bilingual CMS text objects.
+ * Keeps the stored `en` string intact in draft until server save auto-translates changed fields.
+ */
 export function BilingualTextField({
   label,
   value,
@@ -101,93 +105,61 @@ export function BilingualTextField({
   rows?: number;
   hint?: string;
 }) {
-  const msId = useId();
-  const enId = useId();
+  const inputId = useId();
 
   return (
-    <fieldset className="min-w-0 rounded-[20px] border border-hairline-silver bg-paper-frost p-4">
-      <legend className="px-1.5 text-[13px] font-semibold text-ink">
+    <div className="min-w-0">
+      <label
+        htmlFor={inputId}
+        className="mb-1.5 block text-[13px] font-medium text-ink"
+      >
         {label}
-      </legend>
-      {hint && <p className="mb-3 text-[12px] text-slate">{hint}</p>}
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <div className="min-w-0">
-          <label
-            htmlFor={msId}
-            className="mb-1 block text-[12px] font-medium text-slate"
-          >
-            Bahasa Malaysia (MS)
-          </label>
-          {multiline ? (
-            <textarea
-              id={msId}
-              rows={rows}
-              value={value.ms}
-              onChange={(e) => onChange({ ...value, ms: e.target.value })}
-              className="w-full rounded-[10px] border border-steel bg-gallery-white px-3 py-2 text-[14px] leading-relaxed text-ink"
-            />
-          ) : (
-            <input
-              id={msId}
-              type="text"
-              value={value.ms}
-              onChange={(e) => onChange({ ...value, ms: e.target.value })}
-              className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[14px] text-ink"
-            />
-          )}
-        </div>
-        <div className="min-w-0">
-          <label
-            htmlFor={enId}
-            className="mb-1 block text-[12px] font-medium text-slate"
-          >
-            English (EN)
-          </label>
-          {multiline ? (
-            <textarea
-              id={enId}
-              rows={rows}
-              value={value.en}
-              onChange={(e) => onChange({ ...value, en: e.target.value })}
-              className="w-full rounded-[10px] border border-steel bg-gallery-white px-3 py-2 text-[14px] leading-relaxed text-ink"
-            />
-          ) : (
-            <input
-              id={enId}
-              type="text"
-              value={value.en}
-              onChange={(e) => onChange({ ...value, en: e.target.value })}
-              className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[14px] text-ink"
-            />
-          )}
-        </div>
-      </div>
-    </fieldset>
+      </label>
+      {multiline ? (
+        <textarea
+          id={inputId}
+          rows={rows}
+          value={value.ms}
+          onChange={(e) => onChange({ ...value, ms: e.target.value })}
+          className="w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 py-2.5 text-[14px] leading-relaxed text-ink"
+        />
+      ) : (
+        <input
+          id={inputId}
+          type="text"
+          value={value.ms}
+          onChange={(e) => onChange({ ...value, ms: e.target.value })}
+          className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[14px] text-ink"
+        />
+      )}
+      {hint && <p className="mt-1 text-[12px] text-slate">{hint}</p>}
+    </div>
   );
 }
 
+/**
+ * Single-language (Bahasa Malaysia) list editor for bilingual CMS string arrays.
+ */
 export function BilingualListField({
   label,
   value,
   onChange,
-  lang,
   itemLabel,
 }: {
   label: string;
   value: { ms: string[]; en: string[] };
   onChange: (next: { ms: string[]; en: string[] }) => void;
-  lang: Locale;
   itemLabel: string;
 }) {
-  const count = Math.max(value.ms.length, value.en.length, 1);
+  const listId = useId();
+  const count = Math.max(value.ms.length, 1);
 
-  const updateAt = (idx: number, locale: "ms" | "en", text: string) => {
+  const updateAt = (idx: number, text: string) => {
     const nextMs = [...value.ms];
     const nextEn = [...value.en];
     while (nextMs.length < count) nextMs.push("");
     while (nextEn.length < count) nextEn.push("");
-    if (locale === "ms") nextMs[idx] = text;
-    else nextEn[idx] = text;
+    nextMs[idx] = text;
     onChange({ ms: nextMs, en: nextEn });
   };
 
@@ -215,56 +187,45 @@ export function BilingualListField({
           onClick={addItem}
           className="inline-flex min-h-[44px] items-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
         >
-          {lang === "ms" ? `+ Tambah ${itemLabel}` : `+ Add ${itemLabel}`}
+          {`+ Tambah ${itemLabel}`}
         </button>
       </div>
 
       <div className="space-y-3">
-        {Array.from({ length: count }).map((_, idx) => (
-          <div
-            key={idx}
-            className="rounded-[10px] border border-hairline-silver bg-gallery-white p-3"
-          >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-[12px] font-semibold text-slate">
-                {itemLabel} #{idx + 1}
-              </span>
-              {count > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeAt(idx)}
-                  className="inline-flex min-h-[44px] items-center rounded-full px-3 text-[12px] font-medium text-launch-orange transition-colors hover:bg-studio-mist active:bg-control-gray"
+        {Array.from({ length: count }).map((_, idx) => {
+          const itemInputId = `${listId}-item-${idx}`;
+          return (
+            <div
+              key={idx}
+              className="rounded-[10px] border border-hairline-silver bg-gallery-white p-3"
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <label
+                  htmlFor={itemInputId}
+                  className="text-[12px] font-semibold text-slate"
                 >
-                  {lang === "ms" ? "Buang" : "Remove"}
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[12px] text-slate">
-                  MS
+                  {`${itemLabel} #${idx + 1}`}
                 </label>
-                <textarea
-                  rows={2}
-                  value={value.ms[idx] ?? ""}
-                  onChange={(e) => updateAt(idx, "ms", e.target.value)}
-                  className="w-full rounded-[10px] border border-steel bg-gallery-white px-3 py-2 text-[14px] text-ink"
-                />
+                {count > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeAt(idx)}
+                    className="inline-flex min-h-[44px] items-center rounded-full px-3 text-[12px] font-medium text-launch-orange transition-colors hover:bg-studio-mist active:bg-control-gray"
+                  >
+                    Buang
+                  </button>
+                )}
               </div>
-              <div>
-                <label className="mb-1 block text-[12px] text-slate">
-                  EN
-                </label>
-                <textarea
-                  rows={2}
-                  value={value.en[idx] ?? ""}
-                  onChange={(e) => updateAt(idx, "en", e.target.value)}
-                  className="w-full rounded-[10px] border border-steel bg-gallery-white px-3 py-2 text-[14px] text-ink"
-                />
-              </div>
+              <textarea
+                id={itemInputId}
+                rows={2}
+                value={value.ms[idx] ?? ""}
+                onChange={(e) => updateAt(idx, e.target.value)}
+                className="w-full rounded-[10px] border border-steel bg-gallery-white px-3 py-2 text-[14px] leading-relaxed text-ink"
+              />
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </fieldset>
   );
@@ -274,7 +235,6 @@ export function ImageUploadField({
   label,
   value,
   onChange,
-  lang,
   prefix = "asset",
   presets,
   allowClear = false,
@@ -283,7 +243,6 @@ export function ImageUploadField({
   label: string;
   value: string;
   onChange: (nextUrl: string) => void;
-  lang: Locale;
   prefix?: string;
   presets?: Array<{ label: string; url: string }>;
   allowClear?: boolean;
@@ -317,23 +276,19 @@ export function ImageUploadField({
         error?: string;
       };
 
+      if (response.status === 401) {
+        setUploadError("Sesi anda telah tamat. Sila muat semula halaman untuk log masuk semula.");
+        return;
+      }
+
       if (!response.ok || !payload.url) {
-        setUploadError(
-          payload.error ||
-            (lang === "ms"
-              ? "Muat naik imej gagal."
-              : "Image upload failed.")
-        );
+        setUploadError(payload.error || "Muat naik imej gagal.");
         return;
       }
 
       onChange(payload.url);
     } catch {
-      setUploadError(
-        lang === "ms"
-          ? "Ralat rangkaian semasa memuat naik imej."
-          : "Network error while uploading image."
-      );
+      setUploadError("Ralat rangkaian semasa memuat naik imej.");
     } finally {
       setUploading(false);
     }
@@ -363,7 +318,7 @@ export function ImageUploadField({
               />
             ) : (
               <span className="px-3 text-center text-[12px] text-slate">
-                {lang === "ms" ? "Tiada gambar dipilih" : "No image selected"}
+                Tiada gambar dipilih
               </span>
             )}
           </div>
@@ -374,7 +329,10 @@ export function ImageUploadField({
             id={inputId}
             type="text"
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              setUploadError(null);
+              onChange(e.target.value);
+            }}
             placeholder="/images/..."
             className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[14px] text-ink placeholder:text-slate"
           />
@@ -393,22 +351,19 @@ export function ImageUploadField({
               onClick={() => fileInputRef.current?.click()}
               className="inline-flex min-h-[44px] items-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray disabled:bg-control-gray disabled:text-disabled-ink"
             >
-              {uploading
-                ? lang === "ms"
-                  ? "Memuat naik..."
-                  : "Uploading..."
-                : lang === "ms"
-                  ? "Muat Naik Gambar (JPG/PNG/WebP)"
-                  : "Upload Image (JPG/PNG/WebP)"}
+              {uploading ? "Memuat naik..." : "Muat Naik Gambar (JPG/PNG/WebP)"}
             </button>
 
             {allowClear && value && (
               <button
                 type="button"
-                onClick={() => onChange("")}
+                onClick={() => {
+                  setUploadError(null);
+                  onChange("");
+                }}
                 className="inline-flex min-h-[44px] items-center rounded-full border border-hairline-silver bg-gallery-white px-4 text-[13px] font-medium text-launch-orange transition-colors hover:bg-studio-mist"
               >
-                {lang === "ms" ? "Kosongkan Gambar" : "Clear Image"}
+                Kosongkan Gambar
               </button>
             )}
           </div>
@@ -419,7 +374,10 @@ export function ImageUploadField({
                 <button
                   key={preset.url}
                   type="button"
-                  onClick={() => onChange(preset.url)}
+                  onClick={() => {
+                    setUploadError(null);
+                    onChange(preset.url);
+                  }}
                   className={`min-h-[44px] rounded-full border px-3 text-[12px] font-medium transition-colors ${
                     value === preset.url
                       ? "border-ink bg-ink text-gallery-white"

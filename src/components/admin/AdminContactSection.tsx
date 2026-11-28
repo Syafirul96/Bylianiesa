@@ -1,6 +1,5 @@
 "use client";
 
-import type { Locale } from "@/data/products";
 import type { CmsContactChannel, CmsContent } from "@/lib/cmsTypes";
 import {
   BilingualTextField,
@@ -10,11 +9,9 @@ import {
 
 export function AdminContactSection({
   draft,
-  lang,
   onChange,
 }: {
   draft: CmsContent;
-  lang: Locale;
   onChange: (next: CmsContent) => void;
 }) {
   const contactPage = draft.siteCopy.contactPage;
@@ -23,11 +20,11 @@ export function AdminContactSection({
     const nextChannel: CmsContactChannel = {
       id: `channel-${Date.now()}`,
       primary: false,
-      label: { ms: "Saluran Baharu", en: "New Channel" },
-      value: { ms: "Nama Saluran", en: "Channel Name" },
+      label: { ms: "Saluran Baharu", en: "" },
+      value: { ms: "Nama Saluran", en: "" },
       note: {
         ms: "Penerangan ringkas saluran hubungan pelanggan.",
-        en: "Short description of this customer channel.",
+        en: "",
       },
       href: null,
       actionLabel: null,
@@ -46,9 +43,7 @@ export function AdminContactSection({
 
   return (
     <div className="space-y-6">
-      <SectionCard
-        title={lang === "ms" ? "Pengenalan Halaman Hubungi" : "Contact Page Header"}
-      >
+      <SectionCard title="Pengenalan Halaman Hubungi">
         <BilingualTextField
           label="Kicker"
           value={contactPage.kicker}
@@ -63,7 +58,7 @@ export function AdminContactSection({
           }
         />
         <BilingualTextField
-          label={lang === "ms" ? "Tajuk Utama" : "Heading"}
+          label="Tajuk Utama"
           value={contactPage.heading}
           onChange={(val) =>
             onChange({
@@ -76,7 +71,7 @@ export function AdminContactSection({
           }
         />
         <BilingualTextField
-          label={lang === "ms" ? "Pengenalan" : "Introduction"}
+          label="Pengenalan"
           multiline
           rows={2}
           value={contactPage.intro}
@@ -90,10 +85,23 @@ export function AdminContactSection({
             })
           }
         />
+        <BilingualTextField
+          label="Tajuk Seksyen Saluran"
+          value={contactPage.channelsHeading}
+          onChange={(val) =>
+            onChange({
+              ...draft,
+              siteCopy: {
+                ...draft.siteCopy,
+                contactPage: { ...contactPage, channelsHeading: val },
+              },
+            })
+          }
+        />
       </SectionCard>
 
       <SectionCard
-        title={lang === "ms" ? "Kad Saluran Bylianiesa" : "Bylianiesa Channel Cards"}
+        title="Kad Saluran Bylianiesa"
         actions={
           contactPage.channels.length < 6 ? (
             <button
@@ -101,7 +109,7 @@ export function AdminContactSection({
               onClick={addChannel}
               className="min-h-[44px] rounded-full bg-ink px-4 text-[13px] font-medium text-gallery-white hover:bg-ink/85"
             >
-              {lang === "ms" ? "+ Tambah Saluran" : "+ Add Channel"}
+              + Tambah Saluran
             </button>
           ) : null
         }
@@ -114,7 +122,7 @@ export function AdminContactSection({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-launch-orange">
-                  {ch.value[lang]}
+                  {ch.value.ms}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -138,13 +146,7 @@ export function AdminContactSection({
                         : "border border-steel bg-gallery-white text-ink"
                     }`}
                   >
-                    {ch.primary
-                      ? lang === "ms"
-                        ? "Butang Biru Utama"
-                        : "Primary Blue CTA"
-                      : lang === "ms"
-                        ? "Gaya Sekunder"
-                        : "Secondary Style"}
+                    {ch.primary ? "Butang Biru Utama" : "Gaya Sekunder"}
                   </button>
                   {contactPage.channels.length > 1 && (
                     <button
@@ -165,7 +167,7 @@ export function AdminContactSection({
                       }
                       className="min-h-[44px] rounded-full px-3 text-[12px] font-medium text-launch-orange hover:bg-gallery-white"
                     >
-                      {lang === "ms" ? "Padam" : "Remove"}
+                      Padam
                     </button>
                   )}
                 </div>
@@ -173,7 +175,7 @@ export function AdminContactSection({
 
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                 <BilingualTextField
-                  label={lang === "ms" ? "Label Kecil" : "Eyebrow Label"}
+                  label="Label Kecil"
                   value={ch.label}
                   onChange={(val) => {
                     const next = contactPage.channels.map((item, i) =>
@@ -189,7 +191,7 @@ export function AdminContactSection({
                   }}
                 />
                 <BilingualTextField
-                  label={lang === "ms" ? "Nama Saluran" : "Channel Value"}
+                  label="Nama Saluran"
                   value={ch.value}
                   onChange={(val) => {
                     const next = contactPage.channels.map((item, i) =>
@@ -207,7 +209,7 @@ export function AdminContactSection({
               </div>
 
               <BilingualTextField
-                label={lang === "ms" ? "Nota Penerangan" : "Channel Note"}
+                label="Nota Penerangan"
                 multiline
                 rows={2}
                 value={ch.note}
@@ -226,11 +228,7 @@ export function AdminContactSection({
               />
 
               <SingleTextField
-                label={
-                  lang === "ms"
-                    ? "Pautan Butang (kosongkan jika tiada butang)"
-                    : "Button Link (leave blank for info-only card)"
-                }
+                label="Pautan Butang (kosongkan jika tiada butang)"
                 value={ch.href ?? ""}
                 onChange={(val) => {
                   const trimmed = val.trim();
@@ -240,7 +238,7 @@ export function AdminContactSection({
                           ...item,
                           href: trimmed ? trimmed : null,
                           actionLabel: trimmed
-                            ? item.actionLabel ?? { ms: "Buka Pautan", en: "Open Link" }
+                            ? item.actionLabel ?? { ms: "Buka Pautan", en: "" }
                             : null,
                         }
                       : item
@@ -257,7 +255,7 @@ export function AdminContactSection({
 
               {ch.href && ch.actionLabel && (
                 <BilingualTextField
-                  label={lang === "ms" ? "Teks Butang" : "Button Label"}
+                  label="Teks Butang"
                   value={ch.actionLabel}
                   onChange={(val) => {
                     const next = contactPage.channels.map((item, i) =>
@@ -278,11 +276,9 @@ export function AdminContactSection({
         </div>
       </SectionCard>
 
-      <SectionCard
-        title={lang === "ms" ? "Teks Borang Pertanyaan" : "Inquiry Form Labels"}
-      >
+      <SectionCard title="Teks Borang Pertanyaan">
         <BilingualTextField
-          label={lang === "ms" ? "Tajuk Borang" : "Form Heading"}
+          label="Tajuk Borang"
           value={contactPage.form.heading}
           onChange={(val) =>
             onChange({
@@ -299,7 +295,7 @@ export function AdminContactSection({
         />
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <BilingualTextField
-            label={lang === "ms" ? "Label Butang Hantar" : "Submit Button Label"}
+            label="Label Butang Hantar"
             value={contactPage.form.submitIdle}
             onChange={(val) =>
               onChange({
@@ -315,7 +311,7 @@ export function AdminContactSection({
             }
           />
           <BilingualTextField
-            label={lang === "ms" ? "Label Butang WhatsApp" : "WhatsApp CTA Label"}
+            label="Label Butang WhatsApp"
             value={contactPage.form.sendWhatsApp}
             onChange={(val) =>
               onChange({

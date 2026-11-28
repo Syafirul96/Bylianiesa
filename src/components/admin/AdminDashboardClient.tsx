@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BylianiesaLogo } from "@/components/BylianiesaLogo";
 import { useCmsContext } from "@/context/CmsContext";
-import { useLanguage } from "@/context/LanguageContext";
 import type { CmsContent, CmsStorageStatus } from "@/lib/cmsTypes";
-import { ADMIN_LABELS, adminText, type AdminSectionId } from "./adminLabels";
+import { ADMIN_LABELS, type AdminSectionId } from "./adminLabels";
 import { AdminBackupSection } from "./AdminBackupSection";
 import { AdminContactSection } from "./AdminContactSection";
 import { ConfirmDialog } from "./AdminFieldPrimitives";
@@ -74,7 +73,6 @@ export function AdminDashboardClient({
   initialStorage: CmsStorageStatus;
 }) {
   const router = useRouter();
-  const { lang, setLang } = useLanguage();
   const { setContent: syncGlobalCms } = useCmsContext();
 
   const [savedSnapshot, setSavedSnapshot] = useState<CmsContent>(initialContent);
@@ -96,6 +94,11 @@ export function AdminDashboardClient({
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const firstMobileNavBtnRef = useRef<HTMLButtonElement>(null);
+
+  // Admin panel operates strictly in Bahasa Malaysia regardless of storefront visitor preference.
+  useEffect(() => {
+    document.documentElement.lang = "ms";
+  }, []);
 
   const isDirty = useMemo(
     () => JSON.stringify(draft) !== JSON.stringify(savedSnapshot),
@@ -154,7 +157,7 @@ export function AdminDashboardClient({
   }, [mobileMenuOpen]);
 
   const navGroups: Array<{
-    title: { ms: string; en: string };
+    title: string;
     items: AdminSectionId[];
   }> = [
     {
@@ -166,6 +169,11 @@ export function AdminDashboardClient({
       items: ["backup"],
     },
   ];
+
+  const navigateSection = (sectionId: AdminSectionId) => {
+    setActiveSection(sectionId);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -180,16 +188,14 @@ export function AdminDashboardClient({
         ok?: boolean;
         content?: CmsContent;
         storage?: CmsStorageStatus;
+        translation?: { translatedCount: number; fallbackCount: number };
         error?: string;
       };
 
       if (response.status === 401) {
         setStatusNotice({
           type: "error",
-          message:
-            lang === "ms"
-              ? "Sesi anda telah tamat. Sila log masuk semula."
-              : "Your session expired. Please sign in again.",
+          message: "Sesi anda telah tamat. Sila log masuk semula.",
         });
         router.refresh();
         return;
@@ -198,11 +204,7 @@ export function AdminDashboardClient({
       if (!response.ok || !payload.content || !payload.storage) {
         setStatusNotice({
           type: "error",
-          message:
-            payload.error ||
-            (lang === "ms"
-              ? "Gagal menyimpan perubahan."
-              : "Could not save changes."),
+          message: payload.error || "Gagal menyimpan perubahan.",
         });
         return;
       }
@@ -212,20 +214,29 @@ export function AdminDashboardClient({
       setStorage(payload.storage);
       syncGlobalCms(payload.content);
       router.refresh();
-      setStatusNotice({
-        type: "ok",
-        message:
-          lang === "ms"
-            ? "Perubahan disimpan dan diterbitkan ke laman web."
-            : "Changes saved and published to the storefront.",
-      });
+
+      if (payload.translation && payload.translation.fallbackCount > 0) {
+        setStatusNotice({
+          type: "ok",
+          message:
+            "Perubahan disimpan ke laman web. Sebahagian terjemahan automatik ke Bahasa Inggeris menggunakan teks asal sebagai sandaran buat sementara.",
+        });
+      } else if (payload.translation && payload.translation.translatedCount > 0) {
+        setStatusNotice({
+          type: "ok",
+          message:
+            "Perubahan disimpan dan versi Bahasa Inggeris untuk pelawat telah dikemas kini secara automatik.",
+        });
+      } else {
+        setStatusNotice({
+          type: "ok",
+          message: "Perubahan disimpan dan diterbitkan ke laman web.",
+        });
+      }
     } catch {
       setStatusNotice({
         type: "error",
-        message:
-          lang === "ms"
-            ? "Ralat rangkaian semasa menyimpan perubahan."
-            : "Network error while saving changes.",
+        message: "Ralat rangkaian semasa menyimpan perubahan.",
       });
     } finally {
       setSaving(false);
@@ -245,14 +256,20 @@ export function AdminDashboardClient({
         storage?: CmsStorageStatus;
         error?: string;
       };
+
+      if (response.status === 401) {
+        setStatusNotice({
+          type: "error",
+          message: "Sesi anda telah tamat. Sila log masuk semula.",
+        });
+        router.refresh();
+        return;
+      }
+
       if (!response.ok || !payload.content || !payload.storage) {
         setStatusNotice({
           type: "error",
-          message:
-            payload.error ||
-            (lang === "ms"
-              ? "Gagal memulihkan tetapan asal."
-              : "Could not restore defaults."),
+          message: payload.error || "Gagal memulihkan tetapan asal.",
         });
         return;
       }
@@ -264,18 +281,12 @@ export function AdminDashboardClient({
       router.refresh();
       setStatusNotice({
         type: "ok",
-        message:
-          lang === "ms"
-            ? "Kandungan telah dipulihkan kepada nilai asal."
-            : "Content restored to source defaults.",
+        message: "Kandungan telah dipulihkan kepada nilai asal.",
       });
     } catch {
       setStatusNotice({
         type: "error",
-        message:
-          lang === "ms"
-            ? "Ralat rangkaian semasa memulihkan kandungan asal."
-            : "Network error while restoring defaults.",
+        message: "Ralat rangkaian semasa memulihkan kandungan asal.",
       });
     } finally {
       setResetting(false);
@@ -294,10 +305,10 @@ export function AdminDashboardClient({
   const renderSidebarLinks = (isMobileDrawer: boolean) => (
     <div className="space-y-5">
       {navGroups.map((group, groupIdx) => (
-        <div key={group.title.en}>
+        <div key={group.title}>
           {(!sidebarCollapsed || isMobileDrawer) && (
             <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.02em] text-slate uppercase">
-              {adminText(group.title, lang)}
+              {group.title}
             </p>
           )}
           <div className="space-y-1">
@@ -311,9 +322,9 @@ export function AdminDashboardClient({
                   ref={isFirstItem ? firstMobileNavBtnRef : undefined}
                   type="button"
                   aria-current={isActive ? "page" : undefined}
-                  aria-label={adminText(meta.label, lang)}
+                  aria-label={meta.label}
                   onClick={() => {
-                    setActiveSection(sectionId);
+                    navigateSection(sectionId);
                     if (isMobileDrawer) {
                       setMobileMenuOpen(false);
                     }
@@ -326,7 +337,7 @@ export function AdminDashboardClient({
                 >
                   <SectionIcon id={sectionId} />
                   {(!sidebarCollapsed || isMobileDrawer) && (
-                    <span className="truncate">{adminText(meta.label, lang)}</span>
+                    <span className="truncate">{meta.label}</span>
                   )}
                 </button>
               );
@@ -342,22 +353,22 @@ export function AdminDashboardClient({
   return (
     <div className="min-h-screen bg-studio-mist text-ink">
       <a href="#admin-main" className="skip-link">
-        {adminText(ADMIN_LABELS.skipToContent, lang)}
+        {ADMIN_LABELS.skipToContent}
       </a>
 
       {/* Top workspace header */}
       <header className="sticky top-0 z-40 border-b border-hairline-silver bg-gallery-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <button
               ref={mobileMenuTriggerRef}
               type="button"
               aria-expanded={mobileMenuOpen}
               aria-controls="admin-mobile-drawer"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-steel bg-gallery-white px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist lg:hidden"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-steel bg-gallery-white px-3 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist sm:px-3.5 lg:hidden"
             >
-              <span>{lang === "ms" ? "Menu" : "Menu"}</span>
+              <span>Menu</span>
             </button>
 
             <Link
@@ -367,31 +378,18 @@ export function AdminDashboardClient({
               <BylianiesaLogo compact />
             </Link>
             <span className="hidden border-l border-hairline-silver pl-3 text-[13px] font-medium text-slate sm:inline">
-              {adminText(ADMIN_LABELS.brandTitle, lang)} · {username}
+              {`${ADMIN_LABELS.brandTitle} · ${username}`}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <span
               className={`hidden text-[12px] font-medium md:inline ${
                 isDirty ? "text-launch-orange" : "text-slate"
               }`}
             >
-              {isDirty
-                ? adminText(ADMIN_LABELS.unsavedBadge, lang)
-                : adminText(ADMIN_LABELS.savedBadge, lang)}
+              {isDirty ? ADMIN_LABELS.unsavedBadge : ADMIN_LABELS.savedBadge}
             </span>
-
-            <button
-              type="button"
-              onClick={() => setLang(lang === "ms" ? "en" : "ms")}
-              aria-label={
-                lang === "ms" ? "Switch to English" : "Tukar ke Bahasa Malaysia"
-              }
-              className="min-h-[44px] rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[12px] font-medium text-ink transition-colors hover:bg-studio-mist"
-            >
-              {lang === "ms" ? "EN" : "BM"}
-            </button>
 
             <Link
               href="/"
@@ -399,27 +397,32 @@ export function AdminDashboardClient({
               rel="noopener noreferrer"
               className="hidden min-h-[44px] items-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist sm:inline-flex"
             >
-              {adminText(ADMIN_LABELS.viewStorefront, lang)}
+              {ADMIN_LABELS.viewStorefront}
             </Link>
 
             <button
               type="button"
               disabled={saving || !isDirty}
               onClick={handleSave}
-              className="min-h-[44px] rounded-full bg-pricing-blue px-4 text-[13px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 disabled:bg-control-gray disabled:text-disabled-ink sm:px-5"
+              className="min-h-[44px] whitespace-nowrap rounded-full bg-pricing-blue px-4 text-[13px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 disabled:bg-control-gray disabled:text-disabled-ink sm:px-5"
             >
-              {saving
-                ? adminText(ADMIN_LABELS.saving, lang)
-                : adminText(ADMIN_LABELS.saveChanges, lang)}
+              {saving ? (
+                ADMIN_LABELS.saving
+              ) : (
+                <>
+                  <span className="sm:hidden">{ADMIN_LABELS.saveShort}</span>
+                  <span className="hidden sm:inline">{ADMIN_LABELS.saveChanges}</span>
+                </>
+              )}
             </button>
 
             <button
               type="button"
               disabled={signingOut}
               onClick={handleLogout}
-              className="hidden min-h-[44px] rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist lg:inline-flex lg:items-center"
+              className="hidden min-h-[44px] items-center whitespace-nowrap rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist lg:inline-flex"
             >
-              {adminText(ADMIN_LABELS.logout, lang)}
+              {ADMIN_LABELS.logout}
             </button>
           </div>
         </div>
@@ -431,7 +434,7 @@ export function AdminDashboardClient({
           <button
             type="button"
             tabIndex={-1}
-            aria-label={lang === "ms" ? "Tutup menu admin" : "Close admin menu"}
+            aria-label="Tutup menu admin"
             onClick={() => {
               setMobileMenuOpen(false);
               mobileMenuTriggerRef.current?.focus();
@@ -443,13 +446,13 @@ export function AdminDashboardClient({
             id="admin-mobile-drawer"
             role="dialog"
             aria-modal="true"
-            aria-label={lang === "ms" ? "Navigasi Admin" : "Admin Navigation"}
+            aria-label="Navigasi Admin"
             className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col justify-between overflow-y-auto bg-paper-frost p-4"
           >
             <div>
               <div className="mb-4 flex items-center justify-between border-b border-hairline-silver pb-3">
                 <span className="text-[14px] font-semibold text-ink">
-                  {adminText(ADMIN_LABELS.brandTitle, lang)}
+                  {ADMIN_LABELS.brandTitle}
                 </span>
                 <button
                   type="button"
@@ -459,7 +462,7 @@ export function AdminDashboardClient({
                   }}
                   className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink"
                 >
-                  {lang === "ms" ? "Tutup" : "Close"}
+                  Tutup
                 </button>
               </div>
               {renderSidebarLinks(true)}
@@ -472,7 +475,7 @@ export function AdminDashboardClient({
                 rel="noopener noreferrer"
                 className="flex min-h-[44px] items-center justify-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink"
               >
-                {adminText(ADMIN_LABELS.viewStorefront, lang)}
+                {ADMIN_LABELS.viewStorefront}
               </Link>
               <button
                 type="button"
@@ -480,7 +483,7 @@ export function AdminDashboardClient({
                 onClick={handleLogout}
                 className="min-h-[44px] w-full rounded-full border border-hairline-silver bg-gallery-white px-4 text-[13px] font-medium text-launch-orange"
               >
-                {adminText(ADMIN_LABELS.logout, lang)}
+                {ADMIN_LABELS.logout}
               </button>
             </div>
           </div>
@@ -488,9 +491,9 @@ export function AdminDashboardClient({
       )}
 
       <div className="mx-auto flex max-w-[1400px] gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        {/* Desktop designed navigation rail */}
+        {/* Desktop navigation rail */}
         <aside
-          aria-label={lang === "ms" ? "Menu admin" : "Admin menu"}
+          aria-label="Menu admin"
           className={`hidden shrink-0 flex-col justify-between lg:flex ${
             sidebarCollapsed ? "w-16" : "w-64"
           }`}
@@ -506,18 +509,12 @@ export function AdminDashboardClient({
                 type="button"
                 aria-expanded={!sidebarCollapsed}
                 aria-label={
-                  sidebarCollapsed
-                    ? lang === "ms"
-                      ? "Kembangkan bar sisi"
-                      : "Expand sidebar"
-                    : lang === "ms"
-                      ? "Kecilkan bar sisi"
-                      : "Collapse sidebar"
+                  sidebarCollapsed ? "Kembangkan bar sisi" : "Kecilkan bar sisi"
                 }
                 onClick={() => setSidebarCollapsed((prev) => !prev)}
                 className="min-h-[44px] rounded-[10px] border border-hairline-silver bg-gallery-white px-3 text-[12px] font-medium text-ink transition-colors hover:bg-paper-frost"
               >
-                {sidebarCollapsed ? ">>" : lang === "ms" ? "Lipat" : "Collapse"}
+                {sidebarCollapsed ? ">>" : "Lipat"}
               </button>
             </div>
 
@@ -530,10 +527,10 @@ export function AdminDashboardClient({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[34px]">
-                {adminText(currentMeta.label, lang)}
+                {currentMeta.label}
               </h1>
               <p className="mt-1 text-[14px] text-slate">
-                {adminText(currentMeta.description, lang)}
+                {currentMeta.description}
               </p>
             </div>
 
@@ -544,11 +541,15 @@ export function AdminDashboardClient({
                   onClick={() => setDiscardConfirmOpen(true)}
                   className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-paper-frost"
                 >
-                  {adminText(ADMIN_LABELS.discardChanges, lang)}
+                  {ADMIN_LABELS.discardChanges}
                 </button>
               </div>
             )}
           </div>
+
+          <p className="rounded-[20px] border border-hairline-silver bg-paper-frost px-4 py-3 text-[13px] leading-relaxed text-slate">
+            {ADMIN_LABELS.singleLangNotice}
+          </p>
 
           {statusNotice && (
             <div
@@ -567,8 +568,7 @@ export function AdminDashboardClient({
             <AdminOverviewSection
               draft={draft}
               storage={storage}
-              lang={lang}
-              onNavigate={setActiveSection}
+              onNavigate={navigateSection}
             />
           )}
 
@@ -577,36 +577,32 @@ export function AdminDashboardClient({
               draft={draft}
               previousSavedTiktokUrl={savedSnapshot.links.tiktokUrl}
               previousSavedWhatsappUrl={savedSnapshot.links.whatsappUrl}
-              lang={lang}
               onChange={setDraft}
             />
           )}
 
           {activeSection === "products" && (
-            <AdminProductsSection draft={draft} lang={lang} onChange={setDraft} />
+            <AdminProductsSection draft={draft} onChange={setDraft} />
           )}
 
           {activeSection === "payment" && (
-            <AdminPaymentSection draft={draft} lang={lang} onChange={setDraft} />
+            <AdminPaymentSection draft={draft} onChange={setDraft} />
           )}
 
           {activeSection === "contact" && (
-            <AdminContactSection draft={draft} lang={lang} onChange={setDraft} />
+            <AdminContactSection draft={draft} onChange={setDraft} />
           )}
 
           {activeSection === "backup" && (
             <AdminBackupSection
               draft={draft}
               storage={storage}
-              lang={lang}
               onImportDraft={(next) => {
                 setDraft(next);
                 setStatusNotice({
                   type: "ok",
                   message:
-                    lang === "ms"
-                      ? "Sandaran JSON dimuatkan ke draf. Klik Simpan Perubahan untuk menyimpan."
-                      : "JSON backup loaded into draft. Click Save Changes to persist.",
+                    "Sandaran JSON dimuatkan ke draf. Klik Simpan Perubahan untuk menyimpan.",
                 });
               }}
               onResetToDefaults={handleResetToDefaults}
@@ -618,18 +614,10 @@ export function AdminDashboardClient({
 
       <ConfirmDialog
         open={discardConfirmOpen}
-        title={
-          lang === "ms"
-            ? "Batalkan semua perubahan draf?"
-            : "Discard all unsaved draft edits?"
-        }
-        description={
-          lang === "ms"
-            ? "Semua suntingan yang belum disimpan akan dikembalikan kepada versi terakhir yang disimpan."
-            : "All unsaved changes will be reverted to the last saved version."
-        }
-        confirmLabel={lang === "ms" ? "Ya, Batalkan Draf" : "Yes, Discard"}
-        cancelLabel={lang === "ms" ? "Terus Menyunting" : "Keep Editing"}
+        title="Batalkan semua perubahan draf?"
+        description="Semua suntingan yang belum disimpan akan dikembalikan kepada versi terakhir yang disimpan."
+        confirmLabel="Ya, Batalkan Draf"
+        cancelLabel="Terus Menyunting"
         onConfirm={() => {
           setDraft(savedSnapshot);
           setDiscardConfirmOpen(false);

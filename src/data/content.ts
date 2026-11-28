@@ -105,7 +105,7 @@ export const SITE_COPY = {
         href: "/products?category=charms",
         linkLabel: {
           ms: "Charm Comel",
-          en: "Charm Comel",
+          en: "Cute Charms",
         },
         title: {
           ms: "Charm resin comel dalam pek runcit dan borong di Live.",
@@ -124,7 +124,7 @@ export const SITE_COPY = {
         href: "/products?category=diy-hardware",
         linkLabel: {
           ms: "Barang DIY",
-          en: "Barang DIY",
+          en: "DIY Supplies",
         },
         title: {
           ms: "Lobster clasp logam dalam palet warna pastel.",
@@ -512,7 +512,7 @@ export const SITE_COPY = {
           en: "Enter a valid WhatsApp number or email address.",
         },
         messageRequired: {
-          ms: "Tuliskan sekurang-kurangnya 10 aksara untuk soalan anda.",
+          ms: "Tulis sekurang-kurangnya 10 aksara untuk soalan anda.",
           en: "Write at least 10 characters for your question.",
         },
       },

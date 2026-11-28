@@ -545,7 +545,7 @@ export function HeroVideoSequence() {
       video.removeEventListener("error", handleError);
       window.removeEventListener("touchstart", primeOnFirstTouch);
     };
-  }, [renderMode]);
+  }, [renderMode, heroVideoUrl]);
 
   // Demand-driven live getBoundingClientRect() scroll tracking + frame-rate-independent smooth scrub.
   // Wakes on scroll/resize/visibility and stops rAF once settled so idle pages and lower sections
@@ -739,11 +739,11 @@ export function HeroVideoSequence() {
     };
   }, [reducedMotion, renderMode, stageCount]);
 
-  const currentStage = stages[activeStage];
+  const currentStage = stages[activeStage] ?? stages[0];
   const fullStageTag = pickText(currentStage.tag, lang);
   const stageNumber = `0${activeStage + 1}`;
   const stageLabel = fullStageTag.includes(" / ")
-    ? fullStageTag.split(" / ")[1]
+    ? fullStageTag.split(" / ").slice(1).join(" / ")
     : fullStageTag;
 
   return (

@@ -186,7 +186,7 @@ export const PAYMENT_COPY = {
     },
     checklist: {
       ms: [
-        "Sertakan tangkap layar resit transaksi yang jelas (tarikh, masa, dan jumlah).",
+        "Sertakan tangkapan skrin resit transaksi yang jelas (tarikh, masa, dan jumlah).",
         "Nyatakan nama penuh atau username TikTok anda.",
         "Pilih jenis bayaran (deposit, pay tepi, atau barang Live) sebelum menghantar.",
       ],

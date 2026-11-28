@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
 import { pickText } from "@/data/content";
+import { buildWhatsAppUrlWithText, isExternalHttpUrl } from "@/lib/urlHelpers";
 
 type TopicKey = "custom" | "bulk" | "diy" | "other";
 
@@ -264,18 +265,31 @@ export function ContactClient() {
                   </p>
                   {channel.href && channel.actionLabel && (
                     <div className="mt-3.5">
-                      <a
-                        href={channel.href}
-                        target={channel.href.startsWith("http") ? "_blank" : undefined}
-                        rel={channel.href.startsWith("http") ? "noopener noreferrer" : undefined}
-                        className={
-                          channel.primary
-                            ? "inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
-                            : "inline-flex min-h-[44px] items-center rounded-full border border-steel px-4 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
-                        }
-                      >
-                        {pickText(channel.actionLabel, lang)}
-                      </a>
+                      {isExternalHttpUrl(channel.href) ? (
+                        <a
+                          href={channel.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={
+                            channel.primary
+                              ? "inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                              : "inline-flex min-h-[44px] items-center rounded-full border border-steel px-4 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                          }
+                        >
+                          {pickText(channel.actionLabel, lang)}
+                        </a>
+                      ) : (
+                        <Link
+                          href={channel.href}
+                          className={
+                            channel.primary
+                              ? "inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                              : "inline-flex min-h-[44px] items-center rounded-full border border-steel px-4 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+                          }
+                        >
+                          {pickText(channel.actionLabel, lang)}
+                        </Link>
+                      )}
                     </div>
                   )}
                 </div>
@@ -324,7 +338,7 @@ export function ContactClient() {
 
                 <div className="flex flex-wrap gap-3">
                   <a
-                    href={`${whatsappUrl}?text=${encodeURIComponent(formattedBrief)}`}
+                    href={buildWhatsAppUrlWithText(whatsappUrl, formattedBrief)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"

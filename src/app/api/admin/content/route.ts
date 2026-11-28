@@ -1,7 +1,11 @@
 import { revalidatePath } from "next/cache";
 import { buildDefaultCmsContent } from "@/data/defaultCms";
 import { noStoreJson, requireAdminApiAuth, verifySameOrigin } from "@/lib/adminAuth";
+import { syncAndTranslateCmsBilingual } from "@/lib/autoTranslate";
 import { getCmsContent, getStorageStatus, saveCmsContent } from "@/lib/cmsStorage";
+import { normalizeCmsContent } from "@/lib/cmsValidation";
+
+const MAX_CONTENT_BODY_BYTES = 1_000_000;
 
 function revalidateStorefrontRoutes(): void {
   try {
@@ -43,18 +47,37 @@ export async function PUT(req: Request) {
   if (!auth.ok) return auth.response;
 
   const contentLength = Number(req.headers.get("content-length") || "0");
-  if (Number.isFinite(contentLength) && contentLength > 1_000_000) {
+  if (Number.isFinite(contentLength) && contentLength > MAX_CONTENT_BODY_BYTES) {
+    return noStoreJson({ error: "Saiz payload terlalu besar (had 1 MB)." }, 413);
+  }
+
+  let rawText: string;
+  try {
+    rawText = await req.text();
+  } catch {
+    return noStoreJson({ error: "Payload tidak dapat dibaca." }, 400);
+  }
+
+  if (Buffer.byteLength(rawText, "utf8") > MAX_CONTENT_BODY_BYTES) {
     return noStoreJson({ error: "Saiz payload terlalu besar (had 1 MB)." }, 413);
   }
 
   let body: unknown;
   try {
-    body = await req.json();
+    body = JSON.parse(rawText);
   } catch {
     return noStoreJson({ error: "Payload JSON tidak sah." }, 400);
   }
 
-  const result = await saveCmsContent(body);
+  const normalized = normalizeCmsContent(body);
+  if (!normalized.ok) {
+    return noStoreJson({ error: normalized.error }, 400);
+  }
+
+  const previousContent = await getCmsContent();
+  const synced = await syncAndTranslateCmsBilingual(normalized.data, previousContent);
+
+  const result = await saveCmsContent(synced.content);
   if (!result.ok) {
     return noStoreJson({ error: result.error }, result.status);
   }
@@ -66,6 +89,10 @@ export async function PUT(req: Request) {
       ok: true,
       content: result.content,
       storage: result.storage,
+      translation: {
+        translatedCount: synced.translatedCount,
+        fallbackCount: synced.fallbackCount,
+      },
     },
     200
   );

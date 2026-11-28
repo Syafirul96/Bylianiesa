@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
 import { pickText } from "@/data/content";
+import { isExternalHttpUrl } from "@/lib/urlHelpers";
 
 const DEFAULT_AUTOPLAY_DURATION_MS = 5000;
 const PILL_WIDTH_PX = 48;
@@ -1136,7 +1137,7 @@ export function HighlightsCarousel() {
               "--slot-offset": String(slotOffset),
             } as CSSProperties;
 
-            const isExternal = card.href.startsWith("http");
+            const isExternal = isExternalHttpUrl(card.href);
             const cardLinkClassName = `highlights-card-link relative block h-full w-full overflow-hidden rounded-[28px] ${
               isDragging ? "cursor-grabbing" : "cursor-pointer"
             }`;

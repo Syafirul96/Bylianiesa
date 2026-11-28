@@ -120,6 +120,7 @@ export function ProductsClient() {
       if (!categoryMatch) return false;
       if (!normalized) return true;
 
+      const catLabel = copy.categories[item.category];
       const haystack = [
         item.name.ms,
         item.name.en,
@@ -127,6 +128,10 @@ export function ProductsClient() {
         item.summary.en,
         item.unit.ms,
         item.unit.en,
+        item.launchTag?.ms ?? "",
+        item.launchTag?.en ?? "",
+        catLabel?.ms ?? "",
+        catLabel?.en ?? "",
         item.specs.material.ms,
         item.specs.material.en,
         item.specs.suitableFor.ms,
@@ -137,17 +142,17 @@ export function ProductsClient() {
 
       return haystack.includes(normalized);
     });
-  }, [products, selectedCategory, query]);
+  }, [products, selectedCategory, query, copy.categories]);
 
-  const showSpotlight =
-    selectedCategory === "all" &&
-    query.trim() === "" &&
-    filteredProducts.length > 0 &&
-    filteredProducts[0].featured;
+  const featuredIndex =
+    selectedCategory === "all" && query.trim() === ""
+      ? filteredProducts.findIndex((item) => Boolean(item.featured))
+      : -1;
 
-  const spotlightProduct = showSpotlight ? filteredProducts[0] : null;
-  const gridProducts = showSpotlight
-    ? filteredProducts.slice(1)
+  const spotlightProduct =
+    featuredIndex >= 0 ? filteredProducts[featuredIndex] : null;
+  const gridProducts = spotlightProduct
+    ? filteredProducts.filter((_, idx) => idx !== featuredIndex)
     : filteredProducts;
 
   // Focus trap & Escape handler for quick-view modal (R-26, R-32)
@@ -591,9 +596,9 @@ export function ProductsClient() {
             </div>
 
             <ul className="mt-5 space-y-2 border-t border-hairline-silver pt-5">
-              {activeProduct.details[lang].map((line) => (
+              {activeProduct.details[lang].map((line, lineIdx) => (
                 <li
-                  key={line}
+                  key={`${activeProduct.id}-detail-${lineIdx}`}
                   className="flex items-start gap-2.5 text-[14px] text-ink"
                 >
                   <span

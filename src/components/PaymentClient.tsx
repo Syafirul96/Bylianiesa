@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
 import { pickText } from "@/data/content";
+import { buildWhatsAppUrlWithText } from "@/lib/urlHelpers";
 import type {
   PaymentChannelId,
   PaymentPurposeId,
@@ -248,9 +249,10 @@ export function PaymentClient() {
 
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
             {paymentQrSlots.map((slot) => {
-              const whatsappRequestHref = `${whatsappUrl}?text=${encodeURIComponent(
+              const whatsappRequestHref = buildWhatsAppUrlWithText(
+                whatsappUrl,
                 pickText(slot.requestQrMessage, lang)
-              )}`;
+              );
 
               return (
                 <article
@@ -299,22 +301,22 @@ export function PaymentClient() {
                       slot.channelDetail) && (
                       <dl className="mt-4 space-y-2.5 border-t border-hairline-silver pt-4">
                         {slot.accountHolder && (
-                          <div className="flex items-baseline justify-between gap-4">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                             <dt className="text-[13px] text-slate">
                               {pickText(paymentCopy.accountHolderLabel, lang)}
                             </dt>
-                            <dd className="text-right text-[15px] font-semibold text-ink">
+                            <dd className="min-w-0 break-words text-right text-[15px] font-semibold text-ink">
                               {slot.accountHolder}
                             </dd>
                           </div>
                         )}
                         {slot.accountNumber ? (
                           <div>
-                            <div className="flex min-h-[44px] items-center justify-between gap-3">
+                            <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 sm:gap-3">
                               <dt className="text-[13px] text-slate">
                                 {pickText(paymentCopy.accountNumberLabel, lang)}
                               </dt>
-                              <dd className="flex items-center gap-2">
+                              <dd className="flex flex-wrap items-center gap-2">
                                 <span className="tabular-nums text-[15px] font-semibold tracking-[0.02em] text-ink">
                                   {slot.accountNumber}
                                 </span>
@@ -353,11 +355,11 @@ export function PaymentClient() {
                             )}
                           </div>
                         ) : slot.channelDetail ? (
-                          <div className="flex min-h-[44px] items-center justify-between gap-4">
+                          <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1">
                             <dt className="text-[13px] text-slate">
                               {pickText(paymentCopy.channelDetailLabel, lang)}
                             </dt>
-                            <dd className="text-right text-[15px] font-semibold text-ink">
+                            <dd className="min-w-0 break-words text-right text-[15px] font-semibold text-ink">
                               {pickText(slot.channelDetail, lang)}
                             </dd>
                           </div>
@@ -435,9 +437,9 @@ export function PaymentClient() {
             </p>
 
             <ul className="mt-6 space-y-3 border-t border-hairline-silver pt-5">
-              {paymentCopy.receiptSection.checklist[lang].map((line) => (
+              {paymentCopy.receiptSection.checklist[lang].map((line, lineIdx) => (
                 <li
-                  key={line}
+                  key={`receipt-step-${lineIdx}`}
                   className="flex items-start gap-3 text-[15px] leading-snug text-ink"
                 >
                   <span
@@ -592,7 +594,7 @@ export function PaymentClient() {
 
               <div className="flex flex-wrap gap-3">
                 <a
-                  href={`${whatsappUrl}?text=${encodeURIComponent(receiptMessage)}`}
+                  href={buildWhatsAppUrlWithText(whatsappUrl, receiptMessage)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"

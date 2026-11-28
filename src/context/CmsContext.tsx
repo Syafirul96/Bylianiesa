@@ -3,6 +3,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -25,6 +26,11 @@ export function CmsProvider({
   children: ReactNode;
 }) {
   const [content, setContent] = useState<CmsContent>(initialContent);
+
+  useEffect(() => {
+    setContent(initialContent);
+  }, [initialContent]);
+
   const value = useMemo(() => ({ content, setContent }), [content]);
 
   return <CmsContext.Provider value={value}>{children}</CmsContext.Provider>;

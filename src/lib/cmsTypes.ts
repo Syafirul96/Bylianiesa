@@ -247,11 +247,12 @@ export interface CmsContent {
   paymentCopy: CmsPaymentCopy;
 }
 
-export type CmsStorageBackend = "kv" | "local-file" | "read-only";
+export type CmsStorageBackend = "neon" | "kv" | "local-file" | "read-only";
 
 export interface CmsStorageStatus {
   backend: CmsStorageBackend;
   writable: boolean;
   updatedAt: string | null;
   hasCustomSavedData: boolean;
+  connectionError?: string;
 }

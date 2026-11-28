@@ -1,6 +1,5 @@
 "use client";
 
-import type { Locale } from "@/data/products";
 import type { CmsContent } from "@/lib/cmsTypes";
 import {
   BilingualListField,
@@ -17,22 +16,16 @@ const QR_IMAGE_PRESETS = [
 
 export function AdminPaymentSection({
   draft,
-  lang,
   onChange,
 }: {
   draft: CmsContent;
-  lang: Locale;
   onChange: (next: CmsContent) => void;
 }) {
   return (
     <div className="space-y-6">
       <SectionCard
-        title={lang === "ms" ? "Saluran QR Pembayaran" : "Payment QR Channels"}
-        description={
-          lang === "ms"
-            ? "Kemaskini gambar QR Maybank dan Touch 'n Go eWallet, nama penerima, dan nombor akaun. Jika gambar QR dikosongkan, kad akan memaparkan butang minta QR ke WhatsApp secara automatik."
-            : "Update Maybank and Touch 'n Go eWallet QR images, recipient name, and account numbers. Clearing a QR image automatically displays the WhatsApp QR request fallback."
-        }
+        title="Saluran QR Pembayaran"
+        description="Kemas kini gambar QR Maybank dan Touch 'n Go eWallet, nama penerima, dan nombor akaun. Jika gambar QR dikosongkan, kad akan memaparkan butang minta QR ke WhatsApp secara automatik."
       >
         <div className="space-y-6">
           {draft.paymentQrSlots.map((slot, idx) => (
@@ -41,11 +34,11 @@ export function AdminPaymentSection({
               className="space-y-4 rounded-[20px] border border-hairline-silver bg-studio-mist p-4 sm:p-5"
             >
               <p className="text-[14px] font-semibold text-launch-orange">
-                {slot.name[lang]} ({slot.id.toUpperCase()})
+                {`${slot.name.ms} (${slot.id.toUpperCase()})`}
               </p>
 
               <ImageUploadField
-                label={lang === "ms" ? "Gambar Kod QR" : "QR Code Image"}
+                label="Gambar Kod QR"
                 value={slot.qrImage ?? ""}
                 onChange={(url) => {
                   const nextSlots = draft.paymentQrSlots.map((s, i) =>
@@ -53,7 +46,6 @@ export function AdminPaymentSection({
                   );
                   onChange({ ...draft, paymentQrSlots: nextSlots });
                 }}
-                lang={lang}
                 prefix={`qr-${slot.id}`}
                 presets={QR_IMAGE_PRESETS}
                 allowClear
@@ -62,7 +54,7 @@ export function AdminPaymentSection({
 
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                 <BilingualTextField
-                  label={lang === "ms" ? "Tag Saluran" : "Channel Tag"}
+                  label="Tag Saluran"
                   value={slot.slotTag}
                   onChange={(val) => {
                     const nextSlots = draft.paymentQrSlots.map((s, i) =>
@@ -72,7 +64,7 @@ export function AdminPaymentSection({
                   }}
                 />
                 <BilingualTextField
-                  label={lang === "ms" ? "Nama Paparan" : "Display Name"}
+                  label="Nama Paparan"
                   value={slot.name}
                   onChange={(val) => {
                     const nextSlots = draft.paymentQrSlots.map((s, i) =>
@@ -84,7 +76,7 @@ export function AdminPaymentSection({
               </div>
 
               <BilingualTextField
-                label={lang === "ms" ? "Nota Kaedah" : "Method Note"}
+                label="Nota Kaedah"
                 value={slot.methodNote}
                 onChange={(val) => {
                   const nextSlots = draft.paymentQrSlots.map((s, i) =>
@@ -96,7 +88,7 @@ export function AdminPaymentSection({
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <SingleTextField
-                  label={lang === "ms" ? "Nama Penerima" : "Account Holder Name"}
+                  label="Nama Penerima"
                   value={slot.accountHolder ?? ""}
                   onChange={(val) => {
                     const nextSlots = draft.paymentQrSlots.map((s, i) =>
@@ -108,11 +100,7 @@ export function AdminPaymentSection({
                   }}
                 />
                 <SingleTextField
-                  label={
-                    lang === "ms"
-                      ? "Nombor Akaun (kosongkan jika eWallet tanpa no. akaun)"
-                      : "Account Number (blank if eWallet)"
-                  }
+                  label="Nombor Akaun (kosongkan jika eWallet tanpa no. akaun)"
                   value={slot.accountNumber ?? ""}
                   onChange={(val) => {
                     const nextSlots = draft.paymentQrSlots.map((s, i) =>
@@ -126,11 +114,7 @@ export function AdminPaymentSection({
               </div>
 
               <BilingualTextField
-                label={
-                  lang === "ms"
-                    ? "Butiran Saluran (digunakan jika tiada no. akaun)"
-                    : "Channel Detail (shown when no account number)"
-                }
+                label="Butiran Saluran (digunakan jika tiada no. akaun)"
                 value={slot.channelDetail ?? { ms: "", en: "" }}
                 onChange={(val) => {
                   const nextSlots = draft.paymentQrSlots.map((s, i) =>
@@ -147,7 +131,7 @@ export function AdminPaymentSection({
               />
 
               <BilingualTextField
-                label={lang === "ms" ? "Teks Alt Gambar QR" : "QR Image Alt Text"}
+                label="Teks Alt Gambar QR"
                 value={slot.qrAlt}
                 onChange={(val) => {
                   const nextSlots = draft.paymentQrSlots.map((s, i) =>
@@ -161,11 +145,19 @@ export function AdminPaymentSection({
         </div>
       </SectionCard>
 
-      <SectionCard
-        title={lang === "ms" ? "Skop & Tujuan Pembayaran" : "Payment Scope & Purposes"}
-      >
+      <SectionCard title="Skop & Tujuan Pembayaran">
         <BilingualTextField
-          label={lang === "ms" ? "Tajuk Halaman Pembayaran" : "Payment Page Heading"}
+          label="Kicker Halaman Pembayaran"
+          value={draft.paymentCopy.kicker}
+          onChange={(val) =>
+            onChange({
+              ...draft,
+              paymentCopy: { ...draft.paymentCopy, kicker: val },
+            })
+          }
+        />
+        <BilingualTextField
+          label="Tajuk Halaman Pembayaran"
           value={draft.paymentCopy.heading}
           onChange={(val) =>
             onChange({
@@ -175,7 +167,7 @@ export function AdminPaymentSection({
           }
         />
         <BilingualTextField
-          label={lang === "ms" ? "Tajuk Notis Skop" : "Scope Notice Title"}
+          label="Tajuk Notis Skop"
           value={draft.paymentCopy.scopeNoticeTitle}
           onChange={(val) =>
             onChange({
@@ -185,7 +177,7 @@ export function AdminPaymentSection({
           }
         />
         <BilingualTextField
-          label={lang === "ms" ? "Isi Notis Skop" : "Scope Notice Body"}
+          label="Isi Notis Skop"
           multiline
           rows={2}
           value={draft.paymentCopy.scopeNoticeBody}
@@ -197,7 +189,29 @@ export function AdminPaymentSection({
           }
         />
         <BilingualTextField
-          label={lang === "ms" ? "Tip Imbas Melalui Telefon" : "Mobile Scan Tip"}
+          label="Tajuk Seksyen QR"
+          value={draft.paymentCopy.slotsHeading}
+          onChange={(val) =>
+            onChange({
+              ...draft,
+              paymentCopy: { ...draft.paymentCopy, slotsHeading: val },
+            })
+          }
+        />
+        <BilingualTextField
+          label="Pengenalan Seksyen QR"
+          multiline
+          rows={2}
+          value={draft.paymentCopy.slotsIntro}
+          onChange={(val) =>
+            onChange({
+              ...draft,
+              paymentCopy: { ...draft.paymentCopy, slotsIntro: val },
+            })
+          }
+        />
+        <BilingualTextField
+          label="Tip Imbas Melalui Telefon"
           multiline
           rows={2}
           value={draft.paymentCopy.mobileScanTip}
@@ -216,10 +230,10 @@ export function AdminPaymentSection({
               className="space-y-3 rounded-[20px] border border-hairline-silver bg-studio-mist p-4"
             >
               <p className="text-[12px] font-semibold text-slate">
-                {lang === "ms" ? "Tujuan:" : "Purpose:"} {purpose.id}
+                {`Tujuan: ${purpose.id}`}
               </p>
               <BilingualTextField
-                label={lang === "ms" ? "Tajuk Tujuan" : "Purpose Title"}
+                label="Tajuk Tujuan"
                 value={purpose.title}
                 onChange={(val) => {
                   const next = draft.paymentCopy.purposes.map((p, i) =>
@@ -232,7 +246,7 @@ export function AdminPaymentSection({
                 }}
               />
               <BilingualTextField
-                label={lang === "ms" ? "Penerangan Tujuan" : "Purpose Description"}
+                label="Penerangan Tujuan"
                 multiline
                 rows={2}
                 value={purpose.description}
@@ -251,11 +265,9 @@ export function AdminPaymentSection({
         </div>
       </SectionCard>
 
-      <SectionCard
-        title={lang === "ms" ? "Seksyen Pengesahan Resit" : "Receipt Confirmation Section"}
-      >
+      <SectionCard title="Seksyen Pengesahan Resit">
         <BilingualTextField
-          label={lang === "ms" ? "Tajuk Seksyen Resit" : "Receipt Section Heading"}
+          label="Tajuk Seksyen Resit"
           value={draft.paymentCopy.receiptSection.heading}
           onChange={(val) =>
             onChange({
@@ -271,7 +283,7 @@ export function AdminPaymentSection({
           }
         />
         <BilingualTextField
-          label={lang === "ms" ? "Pengenalan Resit" : "Receipt Section Intro"}
+          label="Pengenalan Resit"
           multiline
           rows={2}
           value={draft.paymentCopy.receiptSection.intro}
@@ -289,7 +301,7 @@ export function AdminPaymentSection({
           }
         />
         <BilingualListField
-          label={lang === "ms" ? "Senarai Semak Resit" : "Receipt Checklist"}
+          label="Senarai Semak Resit"
           value={draft.paymentCopy.receiptSection.checklist}
           onChange={(val) =>
             onChange({
@@ -303,8 +315,7 @@ export function AdminPaymentSection({
               },
             })
           }
-          lang={lang}
-          itemLabel={lang === "ms" ? "Langkah" : "Step"}
+          itemLabel="Langkah"
         />
       </SectionCard>
     </div>

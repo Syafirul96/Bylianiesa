@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
 import { pickText } from "@/data/content";
+import { isExternalHttpUrl } from "@/lib/urlHelpers";
 
 export function MaterialFocusTabs() {
   const { lang } = useLanguage();
@@ -96,9 +97,9 @@ export function MaterialFocusTabs() {
             </p>
 
             <ul className="mt-6 space-y-3 border-t border-hairline-silver pt-5">
-              {activeTab.points[lang].map((point) => (
+              {activeTab.points[lang].map((point, ptIdx) => (
                 <li
-                  key={point}
+                  key={`${activeTab.id}-pt-${ptIdx}`}
                   className="flex items-start gap-3 text-[15px] leading-snug text-ink"
                 >
                   <span
@@ -113,18 +114,29 @@ export function MaterialFocusTabs() {
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <a
                 href={activeTab.href}
-                target={activeTab.href.startsWith("http") ? "_blank" : undefined}
-                rel={activeTab.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                target={isExternalHttpUrl(activeTab.href) ? "_blank" : undefined}
+                rel={isExternalHttpUrl(activeTab.href) ? "noopener noreferrer" : undefined}
                 className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-5 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
               >
                 {pickText(activeTab.cta, lang)}
               </a>
-              <Link
-                href={activeTab.secondaryHref}
-                className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
-              >
-                {pickText(activeTab.secondaryCta, lang)}
-              </Link>
+              {isExternalHttpUrl(activeTab.secondaryHref) ? (
+                <a
+                  href={activeTab.secondaryHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+                >
+                  {pickText(activeTab.secondaryCta, lang)}
+                </a>
+              ) : (
+                <Link
+                  href={activeTab.secondaryHref}
+                  className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+                >
+                  {pickText(activeTab.secondaryCta, lang)}
+                </Link>
+              )}
             </div>
           </div>
 
