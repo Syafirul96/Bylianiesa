@@ -25,7 +25,7 @@ export interface PaymentQrSlot {
 export const PAYMENT_QR_SLOTS: PaymentQrSlot[] = [
   {
     id: "maybank",
-    slotTag: { ms: "Slot 01 · Perbankan", en: "Slot 01 · Banking" },
+    slotTag: { ms: "Maybank", en: "Maybank" },
     name: { ms: "Maybank QR", en: "Maybank QR" },
     methodNote: {
       ms: "DuitNow QR melalui MAE atau Maybank2u",
@@ -42,8 +42,8 @@ export const PAYMENT_QR_SLOTS: PaymentQrSlot[] = [
     accountHolder: "Nur Al'ya Anisa",
     accountNumber: "162553125376",
     unavailableTitle: {
-      ms: "Slot QR Maybank",
-      en: "Maybank QR Slot",
+      ms: "QR Maybank",
+      en: "Maybank QR",
     },
     unavailableBody: {
       ms: "Kod QR rasmi Maybank belum dipaparkan di halaman ini. Minta kod QR terus daripada admin melalui WhatsApp sebelum membuat pindahan.",
@@ -60,7 +60,7 @@ export const PAYMENT_QR_SLOTS: PaymentQrSlot[] = [
   },
   {
     id: "tng",
-    slotTag: { ms: "Slot 02 · eWallet", en: "Slot 02 · eWallet" },
+    slotTag: { ms: "eWallet", en: "eWallet" },
     name: { ms: "Touch 'n Go eWallet QR", en: "Touch 'n Go eWallet QR" },
     methodNote: {
       ms: "DuitNow QR melalui aplikasi Touch 'n Go eWallet",
@@ -77,8 +77,8 @@ export const PAYMENT_QR_SLOTS: PaymentQrSlot[] = [
     accountHolder: "SYAFIRUL AZWAN BIN HAIRUL",
     accountNumber: null,
     unavailableTitle: {
-      ms: "Slot QR Touch 'n Go eWallet",
-      en: "Touch 'n Go eWallet QR Slot",
+      ms: "QR Touch 'n Go eWallet",
+      en: "Touch 'n Go eWallet QR",
     },
     unavailableBody: {
       ms: "Kod QR rasmi Touch 'n Go eWallet belum dipaparkan di halaman ini. Minta kod QR terus daripada admin melalui WhatsApp sebelum membuat bayaran.",
