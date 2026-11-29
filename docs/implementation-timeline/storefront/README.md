@@ -5,6 +5,7 @@
 
 ## Records (Newest First)
 
+- [2026-11-29: Catalog 2.0 search/filters/PDP/Admin upgrade and Bayarcash API v3 checkout](2026-11-29-catalog2-and-bayarcash-upgrade.md)
 - [2026-11-29: Phase 2 persistent shopping cart, server cart validation, shipping engine, and Admin Shipping CMS](2026-11-29-phase2-shopping-cart-and-shipping-engine.md)
 - [2026-11-29: Phase 1 structured product engine, Neon relational catalog, Admin CMS upgrade, and /products/[slug]](2026-11-29-phase1-product-engine-and-structured-catalog.md)
 - [2026-11-28: English Admin Panel, bidirectional BM/EN auto-translation, and combined Neon + Upstash cloud storage](2026-11-28-english-admin-bidirectional-translate-and-dual-neon-upstash.md)
