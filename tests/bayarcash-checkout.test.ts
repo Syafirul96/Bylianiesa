@@ -7,6 +7,8 @@ import {
   filterApprovedBayarcashChannels,
   isApprovedBayarcashChannelId,
   isBayarcashTransactionSuccessful,
+  isOrderPaymentExpired,
+  isValidBayarcashCurrency,
   mapBayarcashStatusCode,
   parseBayarcashAmountToSen,
   TRANSACTION_CALLBACK_CHECKSUM_FIELDS,
@@ -197,5 +199,22 @@ describe("Bayarcash API v3: Channels, Checksums & Transaction Verification", () 
     assert.equal(parseBayarcashAmountToSen(10.9), 1090);
     assert.equal(parseBayarcashAmountToSen("0.00"), 0);
     assert.equal(parseBayarcashAmountToSen("invalid"), null);
+  });
+
+  it("enforces MYR currency validation and 30-minute payment expiration safely", () => {
+    assert.equal(isValidBayarcashCurrency("MYR"), true);
+    assert.equal(isValidBayarcashCurrency("myr"), true);
+    assert.equal(isValidBayarcashCurrency("USD"), false);
+    assert.equal(isValidBayarcashCurrency("SGD"), false);
+    assert.equal(isValidBayarcashCurrency(""), false);
+
+    const nowMs = Date.parse("2026-11-29T12:00:00.000Z");
+    const pastIso = "2026-11-29T11:29:00.000Z";
+    const futureIso = "2026-11-29T12:25:00.000Z";
+
+    assert.equal(isOrderPaymentExpired(pastIso, "pending", nowMs), true);
+    assert.equal(isOrderPaymentExpired(pastIso, "unpaid", nowMs), true);
+    assert.equal(isOrderPaymentExpired(pastIso, "paid", nowMs), false);
+    assert.equal(isOrderPaymentExpired(futureIso, "pending", nowMs), false);
   });
 });
