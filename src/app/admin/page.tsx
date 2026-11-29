@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 import { AdminLoginClient } from "@/components/admin/AdminLoginClient";
 import { getAdminSession } from "@/lib/adminAuth";
+import { resolveEnabledBayarcashChannels } from "@/lib/bayarcashChannelsServer";
+import { getCatalogCategories } from "@/lib/categoryStorage";
 import { getCmsContent, getStorageStatus } from "@/lib/cmsStorage";
 import { getShippingConfig } from "@/lib/shippingStorage";
 
@@ -23,10 +25,12 @@ export default async function AdminPage() {
     return <AdminLoginClient configured={session.configured} />;
   }
 
-  const [content, storage, shipping] = await Promise.all([
+  const [content, storage, shipping, categories, bayarcash] = await Promise.all([
     getCmsContent({ preferPrimary: true }),
     getStorageStatus(),
     getShippingConfig({ preferPrimary: true }),
+    getCatalogCategories({ includeInactive: true, preferPrimary: true }),
+    resolveEnabledBayarcashChannels(),
   ]);
 
   return (
@@ -35,6 +39,8 @@ export default async function AdminPage() {
       initialContent={content}
       initialStorage={storage}
       initialShipping={shipping}
+      initialCategories={categories}
+      initialBayarcash={bayarcash}
     />
   );
 }

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BylianiesaLogo } from "@/components/BylianiesaLogo";
 import { useCmsContext } from "@/context/CmsContext";
+import type { BayarcashChannelsDiscoveryResult } from "@/lib/bayarcashChannelsServer";
+import type { CatalogCategoryRecord } from "@/lib/categoryEngine";
 import type { CmsContent, CmsStorageStatus } from "@/lib/cmsTypes";
 import type { ShippingConfig } from "@/lib/shippingEngine";
 import { ADMIN_LABELS, type AdminSectionId } from "./adminLabels";
@@ -12,6 +14,7 @@ import { AdminBackupSection } from "./AdminBackupSection";
 import { AdminContactSection } from "./AdminContactSection";
 import { ConfirmDialog } from "./AdminFieldPrimitives";
 import { AdminLandingSection } from "./AdminLandingSection";
+import { AdminOrdersSection } from "./AdminOrdersSection";
 import { AdminOverviewSection } from "./AdminOverviewSection";
 import { AdminPaymentSection } from "./AdminPaymentSection";
 import { AdminProductsSection } from "./AdminProductsSection";
@@ -40,6 +43,13 @@ function SectionIcon({ id }: { id: AdminSectionId }) {
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M2.5 5.2L8 2.3L13.5 5.2V10.8L8 13.7L2.5 10.8V5.2Z" stroke="currentColor" strokeWidth="1.4" />
           <path d="M2.5 5.2L8 8.1L13.5 5.2M8 8.1V13.7" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
+      );
+    case "orders":
+      return (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="2.5" y="2" width="11" height="12" rx="1.8" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M5 5.5H11M5 8.5H11M5 11.5H8.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
       );
     case "shipping":
@@ -79,11 +89,15 @@ export function AdminDashboardClient({
   initialContent,
   initialStorage,
   initialShipping,
+  initialCategories,
+  initialBayarcash,
 }: {
   username: string;
   initialContent: CmsContent;
   initialStorage: CmsStorageStatus;
   initialShipping: ShippingConfig;
+  initialCategories?: CatalogCategoryRecord[];
+  initialBayarcash?: BayarcashChannelsDiscoveryResult;
 }) {
   const router = useRouter();
   const { setContent: syncGlobalCms } = useCmsContext();
@@ -174,7 +188,7 @@ export function AdminDashboardClient({
   }> = [
     {
       title: ADMIN_LABELS.navGroups.storefront,
-      items: ["overview", "landing", "products", "shipping", "payment", "contact"],
+      items: ["overview", "landing", "products", "orders", "shipping", "payment", "contact"],
     },
     {
       title: ADMIN_LABELS.navGroups.system,
@@ -605,15 +619,25 @@ export function AdminDashboardClient({
           )}
 
           {activeSection === "products" && (
-            <AdminProductsSection draft={draft} onChange={setDraft} />
+            <AdminProductsSection
+              draft={draft}
+              onChange={setDraft}
+              initialCategories={initialCategories}
+            />
           )}
+
+          {activeSection === "orders" && <AdminOrdersSection />}
 
           {activeSection === "shipping" && (
             <AdminShippingSection initialConfig={initialShipping} />
           )}
 
           {activeSection === "payment" && (
-            <AdminPaymentSection draft={draft} onChange={setDraft} />
+            <AdminPaymentSection
+              draft={draft}
+              onChange={setDraft}
+              bayarcashStatus={initialBayarcash}
+            />
           )}
 
           {activeSection === "contact" && (

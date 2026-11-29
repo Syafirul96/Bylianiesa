@@ -29,6 +29,13 @@ import {
   validateStructuredProductCatalog,
 } from "@/lib/productEngine";
 import {
+  buildDefaultCatalogCategories,
+  getSubcategoriesFor,
+  getTopLevelCategories,
+  type CatalogCategoryRecord,
+} from "@/lib/categoryEngine";
+import { AdminCategoriesPanel } from "./AdminCategoriesPanel";
+import {
   BilingualListField,
   BilingualTextField,
   ConfirmDialog,
@@ -188,11 +195,24 @@ function purchaseModeShortLabel(mode: ProductPurchaseMode): string {
 export function AdminProductsSection({
   draft,
   onChange,
+  initialCategories,
 }: {
   draft: CmsContent;
   onChange: (next: CmsContent) => void;
+  initialCategories?: CatalogCategoryRecord[];
 }) {
-  const [viewMode, setViewMode] = useState<"catalog" | "page-copy">("catalog");
+  const [viewMode, setViewMode] = useState<"catalog" | "categories" | "page-copy">(
+    "catalog"
+  );
+  const [categories, setCategories] = useState<CatalogCategoryRecord[]>(() =>
+    initialCategories && initialCategories.length > 0
+      ? initialCategories
+      : buildDefaultCatalogCategories()
+  );
+  const topCategories = useMemo(
+    () => getTopLevelCategories(categories, false),
+    [categories]
+  );
   const [search, setSearch] = useState("");
   const [filterCat, setFilterCat] = useState<"all" | ProductCategory>("all");
   const [filterStatus, setFilterStatus] = useState<"all" | ProductStatus>("all");
@@ -468,14 +488,20 @@ export function AdminProductsSection({
       event.key === "End"
     ) {
       event.preventDefault();
+      const modes: Array<"catalog" | "categories" | "page-copy"> = [
+        "catalog",
+        "categories",
+        "page-copy",
+      ];
+      const idx = modes.indexOf(viewMode);
       const nextMode =
         event.key === "Home"
           ? "catalog"
           : event.key === "End"
             ? "page-copy"
-            : viewMode === "catalog"
-              ? "page-copy"
-              : "catalog";
+            : event.key === "ArrowRight"
+              ? modes[(idx + 1) % modes.length]
+              : modes[(idx - 1 + modes.length) % modes.length];
       setViewMode(nextMode);
       document.getElementById(`products-tab-${nextMode}`)?.focus();
     }
@@ -501,6 +527,23 @@ export function AdminProductsSection({
             }`}
           >
             {`Product Catalog (${draft.products.length})`}
+          </button>
+          <button
+            id="products-tab-categories"
+            type="button"
+            role="tab"
+            aria-selected={viewMode === "categories"}
+            aria-controls="products-panel-categories"
+            tabIndex={viewMode === "categories" ? 0 : -1}
+            onClick={() => setViewMode("categories")}
+            onKeyDown={handleModeKeyDown}
+            className={`min-h-[44px] rounded-full px-4 text-[13px] font-medium transition-colors ${
+              viewMode === "categories"
+                ? "bg-ink text-gallery-white"
+                : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+            }`}
+          >
+            {`Categories (${categories.length})`}
           </button>
           <button
             id="products-tab-page-copy"
@@ -539,7 +582,18 @@ export function AdminProductsSection({
         </div>
       )}
 
-      {viewMode === "page-copy" ? (
+      {viewMode === "categories" ? (
+        <div
+          id="products-panel-categories"
+          role="tabpanel"
+          aria-labelledby="products-tab-categories"
+        >
+          <AdminCategoriesPanel
+            categories={categories}
+            onCategoriesSaved={setCategories}
+          />
+        </div>
+      ) : viewMode === "page-copy" ? (
         <div
           id="products-panel-page-copy"
           role="tabpanel"
@@ -935,17 +989,101 @@ export function AdminProductsSection({
                           updateProduct({
                             ...activeProduct,
                             categoryId: e.target.value as ProductCategory,
+                            subcategoryId: null,
                           })
                         }
                         className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[14px] text-ink"
                       >
-                        {CATEGORY_OPTIONS.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {draft.siteCopy.productsPage.categories[cat].en ||
-                              draft.siteCopy.productsPage.categories[cat].ms}
+                        {topCategories.map((cat) => (
+                          <option key={cat.categoryId} value={cat.categoryId}>
+                            {cat.nameEn || cat.nameMs}
                           </option>
                         ))}
                       </select>
+                    </div>
+                  </div>
+
+                  {/* Subcategory + Catalog 2.0 Badges + Safe Archive */}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="edit-prod-subcategory"
+                        className="mb-1.5 block text-[13px] font-medium text-ink"
+                      >
+                        Subcategory (optional)
+                      </label>
+                      <select
+                        id="edit-prod-subcategory"
+                        value={activeProduct.subcategoryId ?? ""}
+                        onChange={(e) =>
+                          updateProduct({
+                            ...activeProduct,
+                            subcategoryId: e.target.value || null,
+                          })
+                        }
+                        className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[14px] text-ink"
+                      >
+                        <option value="">None</option>
+                        {getSubcategoriesFor(
+                          categories,
+                          activeProduct.categoryId,
+                          false
+                        ).map((sub) => (
+                          <option key={sub.categoryId} value={sub.categoryId}>
+                            {sub.nameEn || sub.nameMs}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex flex-wrap items-end gap-4 pt-1">
+                      <label className="inline-flex min-h-[44px] items-center gap-2 text-[13px] font-medium text-ink">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(activeProduct.newArrival)}
+                          onChange={(e) =>
+                            updateProduct({
+                              ...activeProduct,
+                              newArrival: e.target.checked,
+                            })
+                          }
+                          className="h-4 w-4 accent-[#1D1D1F]"
+                        />
+                        New Arrival
+                      </label>
+
+                      <label className="inline-flex min-h-[44px] items-center gap-2 text-[13px] font-medium text-ink">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(activeProduct.bestSeller)}
+                          onChange={(e) =>
+                            updateProduct({
+                              ...activeProduct,
+                              bestSeller: e.target.checked,
+                            })
+                          }
+                          className="h-4 w-4 accent-[#1D1D1F]"
+                        />
+                        Best Seller
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateProduct({
+                            ...activeProduct,
+                            status: activeProduct.archivedAt ? "active" : "inactive",
+                            archivedAt: activeProduct.archivedAt
+                              ? null
+                              : new Date().toISOString(),
+                          })
+                        }
+                        className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist"
+                      >
+                        {activeProduct.archivedAt
+                          ? "Restore from Archive"
+                          : "Archive Safely"}
+                      </button>
                     </div>
                   </div>
 
@@ -1264,6 +1402,71 @@ export function AdminProductsSection({
                                     });
                                   }}
                                   className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[14px] tabular-nums text-ink"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                              <div>
+                                <label
+                                  htmlFor={`var-size-${variant.variantId}`}
+                                  className="mb-1.5 block text-[12px] font-medium text-slate"
+                                >
+                                  Size Label (optional)
+                                </label>
+                                <input
+                                  id={`var-size-${variant.variantId}`}
+                                  type="text"
+                                  value={variant.sizeLabel ?? ""}
+                                  onChange={(e) =>
+                                    updateVariant(activeProduct, vIdx, {
+                                      sizeLabel: e.target.value || null,
+                                    })
+                                  }
+                                  placeholder="e.g. 50 pcs, M"
+                                  className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink placeholder:text-slate"
+                                />
+                              </div>
+
+                              <div>
+                                <label
+                                  htmlFor={`var-color-${variant.variantId}`}
+                                  className="mb-1.5 block text-[12px] font-medium text-slate"
+                                >
+                                  Colour Label (optional)
+                                </label>
+                                <input
+                                  id={`var-color-${variant.variantId}`}
+                                  type="text"
+                                  value={variant.colorLabel ?? ""}
+                                  onChange={(e) =>
+                                    updateVariant(activeProduct, vIdx, {
+                                      colorLabel: e.target.value || null,
+                                    })
+                                  }
+                                  placeholder="e.g. Pastel Pink"
+                                  className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink placeholder:text-slate"
+                                />
+                              </div>
+
+                              <div>
+                                <label
+                                  htmlFor={`var-hex-${variant.variantId}`}
+                                  className="mb-1.5 block text-[12px] font-medium text-slate"
+                                >
+                                  Colour Hex (optional)
+                                </label>
+                                <input
+                                  id={`var-hex-${variant.variantId}`}
+                                  type="text"
+                                  value={variant.colorHex ?? ""}
+                                  onChange={(e) =>
+                                    updateVariant(activeProduct, vIdx, {
+                                      colorHex: e.target.value.trim() || null,
+                                    })
+                                  }
+                                  placeholder="#F4C2C2"
+                                  className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] uppercase text-ink placeholder:text-slate"
                                 />
                               </div>
                             </div>

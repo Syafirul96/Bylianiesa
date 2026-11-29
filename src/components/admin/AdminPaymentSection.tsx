@@ -1,5 +1,6 @@
 "use client";
 
+import type { BayarcashChannelsDiscoveryResult } from "@/lib/bayarcashChannelsServer";
 import type { CmsContent } from "@/lib/cmsTypes";
 import {
   BilingualListField,
@@ -17,15 +18,64 @@ const QR_IMAGE_PRESETS = [
 export function AdminPaymentSection({
   draft,
   onChange,
+  bayarcashStatus,
 }: {
   draft: CmsContent;
   onChange: (next: CmsContent) => void;
+  bayarcashStatus?: BayarcashChannelsDiscoveryResult;
 }) {
   return (
     <div className="space-y-6">
       <SectionCard
-        title="Payment QR Channels"
-        description="Update Maybank and Touch 'n Go eWallet QR images, recipient name, and account number. Clearing a QR image automatically switches that card to a WhatsApp QR request button."
+        title="Bayarcash Payment Gateway Status"
+        description="Online website checkout uses Bayarcash API v3 with server-side credentials. Only merchant-approved channels enabled on your account (FPX Personal Banking, DuitNow Online Banking / Wallets, DuitNow QR) are exposed to customers."
+      >
+        <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-5 space-y-3 text-[14px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${
+                bayarcashStatus?.configured
+                  ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+                  : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+              }`}
+            >
+              {bayarcashStatus?.configured
+                ? `Configured (${bayarcashStatus.sandbox ? "Sandbox" : "Live Production"})`
+                : "Not Configured on Server"}
+            </span>
+          </div>
+
+          {bayarcashStatus?.configured ? (
+            <div>
+              <p className="font-medium text-ink">
+                {`Enabled merchant-approved channels (${bayarcashStatus.channels.length}):`}
+              </p>
+              <ul className="mt-1.5 list-disc pl-5 text-[13px] text-slate">
+                {bayarcashStatus.channels.map((ch) => (
+                  <li key={ch.id}>{`${ch.nameEn} (Channel ID: ${ch.id})`}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-[13px] text-slate">
+              Set <code className="font-mono text-ink">BAYARCASH_API_TOKEN</code>,{" "}
+              <code className="font-mono text-ink">BAYARCASH_API_SECRET_KEY</code>,{" "}
+              <code className="font-mono text-ink">BAYARCASH_PORTAL_KEY</code>, and optionally{" "}
+              <code className="font-mono text-ink">BAYARCASH_SANDBOX</code> /{" "}
+              <code className="font-mono text-ink">BAYARCASH_ENABLED_CHANNELS</code> in Vercel Production Environment Variables.
+            </p>
+          )}
+
+          <p className="border-t border-hairline-silver pt-3 text-[12px] text-slate">
+            Server-to-server callback URL:{" "}
+            <code className="font-mono text-ink">/api/payments/bayarcash/callback</code>
+          </p>
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        title="Legacy QR Reference (TikTok Live)"
+        description="Optional reference QR slots preserved for manual TikTok Live deposits or inquiries."
       >
         <div className="space-y-6">
           {draft.paymentQrSlots.map((slot, idx) => (

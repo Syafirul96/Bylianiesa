@@ -26,14 +26,15 @@ export function AdminOverviewSection({
     isProductOutOfStockForAdmin(p)
   ).length;
   const featuredProduct = draft.products.find((p) => p.featured);
-  const categoryBreakdown: Record<ProductCategory, number> = {
+  const categoryBreakdown: Record<string, number> = {
     charms: 0,
     keychain: 0,
     "diy-hardware": 0,
     custom: 0,
   };
   for (const product of draft.products) {
-    categoryBreakdown[product.category] += 1;
+    categoryBreakdown[product.category] =
+      (categoryBreakdown[product.category] ?? 0) + 1;
   }
 
   const formattedUpdatedAt = storage.updatedAt

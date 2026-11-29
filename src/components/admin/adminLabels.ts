@@ -2,6 +2,7 @@ export type AdminSectionId =
   | "overview"
   | "landing"
   | "products"
+  | "orders"
   | "shipping"
   | "payment"
   | "contact"
@@ -36,9 +37,14 @@ export const ADMIN_LABELS = {
         "Edit Hero, TikTok Live Highlights, Studio Story, Material Tabs, Global Links, and SEO.",
     },
     products: {
-      label: "Products & Gallery",
+      label: "Products & Categories",
       description:
-        "Add, edit, reorder, or remove products in the hybrid website and TikTok Live catalog.",
+        "Manage products, categories, subcategories, variants, promotional prices, badges, and stock.",
+    },
+    orders: {
+      label: "Orders",
+      description:
+        "Track Bayarcash orders, verified payment transactions, delivery addresses, and fulfillment progress.",
     },
     shipping: {
       label: "Shipping Rates",
@@ -46,9 +52,9 @@ export const ADMIN_LABELS = {
         "Configure Malaysian shipping zones (Semenanjung Malaysia, Sabah & Sarawak), postage rates, and free-shipping thresholds.",
     },
     payment: {
-      label: "QR Payment",
+      label: "Bayarcash Payment",
       description:
-        "Manage Maybank and Touch 'n Go eWallet QR codes, account numbers, and receipt guidance.",
+        "Monitor Bayarcash gateway configuration (FPX Personal Banking, DuitNow Online Banking/Wallets, DuitNow QR) and payment reference info.",
     },
     contact: {
       label: "Contact & Channels",
