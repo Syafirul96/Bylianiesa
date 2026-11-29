@@ -99,7 +99,11 @@ async function main() {
         'product_variants',
         'product_custom_options',
         'shipping_zones',
-        'shipping_rates'
+        'shipping_rates',
+        'catalog_categories',
+        'orders',
+        'order_items',
+        'payment_transactions'
       )
     ORDER BY table_name
   `;

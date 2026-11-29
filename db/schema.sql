@@ -36,7 +36,12 @@ CREATE TABLE IF NOT EXISTS products (
   purchase_mode TEXT NOT NULL DEFAULT 'live_only',
   status TEXT NOT NULL DEFAULT 'active',
   category_id TEXT NOT NULL,
+  subcategory_id TEXT NULL,
   featured BOOLEAN NOT NULL DEFAULT FALSE,
+  new_arrival BOOLEAN NOT NULL DEFAULT FALSE,
+  best_seller BOOLEAN NOT NULL DEFAULT FALSE,
+  popularity_score INTEGER NOT NULL DEFAULT 0,
+  archived_at TIMESTAMPTZ NULL,
   sort_order INTEGER NOT NULL DEFAULT 0,
   images JSONB NOT NULL DEFAULT '[]'::jsonb,
   editorial_meta JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -54,7 +59,9 @@ CREATE TABLE IF NOT EXISTS products (
   CONSTRAINT products_low_stock_check CHECK (low_stock_threshold >= 0 AND low_stock_threshold <= 1000000),
   CONSTRAINT products_purchase_mode_check CHECK (purchase_mode IN ('direct_buy', 'live_only', 'both')),
   CONSTRAINT products_status_check CHECK (status IN ('active', 'draft', 'inactive')),
-  CONSTRAINT products_category_check CHECK (category_id IN ('charms', 'keychain', 'diy-hardware', 'custom')),
+  CONSTRAINT products_category_check CHECK (category_id ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' AND length(category_id) <= 64),
+  CONSTRAINT products_subcategory_check CHECK (subcategory_id IS NULL OR (subcategory_id ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' AND length(subcategory_id) <= 64)),
+  CONSTRAINT products_popularity_check CHECK (popularity_score >= 0 AND popularity_score <= 100000000),
   CONSTRAINT products_images_is_array CHECK (jsonb_typeof(images) = 'array'),
   CONSTRAINT products_editorial_meta_is_object CHECK (jsonb_typeof(editorial_meta) = 'object')
 );
@@ -63,6 +70,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS products_slug_lower_uidx ON products (LOWER(sl
 CREATE UNIQUE INDEX IF NOT EXISTS products_sku_lower_uidx ON products (LOWER(sku));
 CREATE INDEX IF NOT EXISTS products_status_sort_idx ON products (status, sort_order, created_at);
 CREATE INDEX IF NOT EXISTS products_category_status_idx ON products (category_id, status);
+CREATE INDEX IF NOT EXISTS products_subcategory_status_idx ON products (subcategory_id, status);
+CREATE INDEX IF NOT EXISTS products_badges_idx ON products (status, best_seller, new_arrival, popularity_score DESC);
 CREATE INDEX IF NOT EXISTS products_purchase_mode_idx ON products (purchase_mode);
 
 CREATE TABLE IF NOT EXISTS product_variants (
@@ -73,6 +82,9 @@ CREATE TABLE IF NOT EXISTS product_variants (
   sku TEXT NOT NULL,
   price_adjustment_sen INTEGER NOT NULL DEFAULT 0,
   stock_quantity INTEGER NOT NULL DEFAULT 0,
+  size_label TEXT NULL,
+  color_label TEXT NULL,
+  color_hex TEXT NULL,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -80,7 +92,8 @@ CREATE TABLE IF NOT EXISTS product_variants (
   CONSTRAINT product_variants_id_check CHECK (variant_id ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
   CONSTRAINT product_variants_sku_check CHECK (sku ~ '^[A-Z0-9][A-Z0-9_-]{1,63}$'),
   CONSTRAINT product_variants_adj_check CHECK (price_adjustment_sen >= -100000000 AND price_adjustment_sen <= 100000000),
-  CONSTRAINT product_variants_stock_check CHECK (stock_quantity >= 0 AND stock_quantity <= 1000000)
+  CONSTRAINT product_variants_stock_check CHECK (stock_quantity >= 0 AND stock_quantity <= 1000000),
+  CONSTRAINT product_variants_color_hex_check CHECK (color_hex IS NULL OR color_hex ~ '^#[0-9A-Fa-f]{6}$')
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS product_variants_sku_lower_uidx ON product_variants (LOWER(sku));
@@ -150,3 +163,106 @@ CREATE TABLE IF NOT EXISTS shipping_rates (
 );
 
 CREATE INDEX IF NOT EXISTS shipping_rates_zone_sort_idx ON shipping_rates (zone_id, sort_order, min_order_sen);
+
+CREATE TABLE IF NOT EXISTS catalog_categories (
+  category_id TEXT PRIMARY KEY,
+  parent_id TEXT NULL REFERENCES catalog_categories(category_id) ON DELETE CASCADE,
+  name_ms TEXT NOT NULL,
+  name_en TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT catalog_categories_id_check CHECK (category_id ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' AND length(category_id) <= 64),
+  CONSTRAINT catalog_categories_no_self_parent CHECK (parent_id IS NULL OR parent_id <> category_id)
+);
+
+CREATE INDEX IF NOT EXISTS catalog_categories_parent_sort_idx ON catalog_categories (parent_id, sort_order, created_at);
+
+CREATE TABLE IF NOT EXISTS orders (
+  order_number TEXT PRIMARY KEY,
+  access_token TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending_payment',
+  payment_status TEXT NOT NULL DEFAULT 'unpaid',
+  payment_provider TEXT NOT NULL DEFAULT 'bayarcash',
+  payment_channel INTEGER NULL,
+  payment_intent_id TEXT NULL,
+  payment_transaction_id TEXT NULL,
+  payment_url TEXT NULL,
+  currency TEXT NOT NULL DEFAULT 'MYR',
+  subtotal_sen INTEGER NOT NULL,
+  shipping_sen INTEGER NOT NULL,
+  total_sen INTEGER NOT NULL,
+  shipping_zone_id TEXT NULL,
+  shipping_rate_id TEXT NULL,
+  shipping_method_name TEXT NOT NULL DEFAULT '',
+  customer_name TEXT NOT NULL,
+  customer_email TEXT NOT NULL,
+  customer_phone TEXT NOT NULL,
+  shipping_address_line1 TEXT NOT NULL,
+  shipping_address_line2 TEXT NOT NULL DEFAULT '',
+  shipping_city TEXT NOT NULL,
+  shipping_state TEXT NOT NULL,
+  shipping_postcode TEXT NOT NULL,
+  customer_notes TEXT NOT NULL DEFAULT '',
+  stock_deducted BOOLEAN NOT NULL DEFAULT FALSE,
+  paid_at TIMESTAMPTZ NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT orders_number_check CHECK (order_number ~ '^[A-Z0-9-]{6,30}$'),
+  CONSTRAINT orders_status_check CHECK (status IN ('pending_payment', 'paid', 'failed', 'cancelled', 'processing', 'shipped', 'completed', 'refunded')),
+  CONSTRAINT orders_payment_status_check CHECK (payment_status IN ('unpaid', 'pending', 'paid', 'failed', 'cancelled', 'abandoned')),
+  CONSTRAINT orders_channel_check CHECK (payment_channel IS NULL OR payment_channel IN (1, 5, 6)),
+  CONSTRAINT orders_subtotal_check CHECK (subtotal_sen > 0 AND subtotal_sen <= 100000000),
+  CONSTRAINT orders_shipping_check CHECK (shipping_sen >= 0 AND shipping_sen <= 10000000),
+  CONSTRAINT orders_total_check CHECK (total_sen = subtotal_sen + shipping_sen)
+);
+
+CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status, payment_status, created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_payment_intent_idx ON orders (payment_intent_id);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id BIGSERIAL PRIMARY KEY,
+  order_number TEXT NOT NULL REFERENCES orders(order_number) ON DELETE CASCADE,
+  product_id TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  sku TEXT NOT NULL,
+  variant_id TEXT NULL,
+  variant_name_ms TEXT NULL,
+  variant_name_en TEXT NULL,
+  name_ms TEXT NOT NULL,
+  name_en TEXT NOT NULL,
+  unit_price_sen INTEGER NOT NULL,
+  quantity INTEGER NOT NULL,
+  line_total_sen INTEGER NOT NULL,
+  custom_options JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT order_items_unit_price_check CHECK (unit_price_sen > 0 AND unit_price_sen <= 100000000),
+  CONSTRAINT order_items_qty_check CHECK (quantity > 0 AND quantity <= 999),
+  CONSTRAINT order_items_line_total_check CHECK (line_total_sen = unit_price_sen * quantity),
+  CONSTRAINT order_items_custom_options_is_object CHECK (jsonb_typeof(custom_options) = 'object')
+);
+
+CREATE INDEX IF NOT EXISTS order_items_order_number_idx ON order_items (order_number);
+
+CREATE TABLE IF NOT EXISTS payment_transactions (
+  id BIGSERIAL PRIMARY KEY,
+  order_number TEXT NOT NULL REFERENCES orders(order_number) ON DELETE CASCADE,
+  provider TEXT NOT NULL DEFAULT 'bayarcash',
+  transaction_id TEXT NOT NULL,
+  payment_intent_id TEXT NULL,
+  payment_channel INTEGER NULL,
+  status_code INTEGER NOT NULL,
+  status_description TEXT NOT NULL DEFAULT '',
+  amount_sen INTEGER NOT NULL,
+  verified_checksum BOOLEAN NOT NULL DEFAULT FALSE,
+  verified_via_api BOOLEAN NOT NULL DEFAULT FALSE,
+  raw_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT payment_tx_amount_check CHECK (amount_sen >= 0 AND amount_sen <= 100000000),
+  CONSTRAINT payment_tx_raw_is_object CHECK (jsonb_typeof(raw_payload) = 'object'),
+  CONSTRAINT payment_tx_unique_event UNIQUE (provider, transaction_id, status_code)
+);
+
+CREATE INDEX IF NOT EXISTS payment_transactions_order_idx ON payment_transactions (order_number, created_at DESC);

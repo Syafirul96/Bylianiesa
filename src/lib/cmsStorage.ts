@@ -25,6 +25,7 @@ import {
   resetProductsInNeon,
   saveProductsToNeon,
 } from "@/lib/productStorage";
+import { invalidateCatalogCache } from "@/lib/catalogCache";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const CMS_FILE_PATH = path.join(DATA_DIR, "cms-content.json");
@@ -662,6 +663,7 @@ export async function saveCmsContent(
     try {
       const sql = await ensureNeonSchema(neonInfo.url);
       await saveProductsToNeon(sql, contentToSave.products, contentToSave.updatedAt ?? new Date().toISOString());
+      await invalidateCatalogCache();
       await sql`
         INSERT INTO cms_documents (doc_key, schema_version, content, updated_at)
         VALUES (${CMS_LIVE_DOC_KEY}, ${contentToSave.version}, ${payloadJson}::jsonb, ${contentToSave.updatedAt}::timestamptz)
@@ -856,6 +858,7 @@ export async function resetCmsContent(): Promise<
         WHERE doc_key = ${CMS_LIVE_DOC_KEY}
       `;
       await resetProductsInNeon(neonInfo.url);
+      await invalidateCatalogCache();
     } catch (err) {
       return {
         ok: false,

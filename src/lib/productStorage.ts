@@ -35,7 +35,12 @@ interface ProductRow {
   purchase_mode: ProductPurchaseMode;
   status: ProductStatus;
   category_id: ProductCategory;
+  subcategory_id?: string | null;
   featured: boolean;
+  new_arrival?: boolean;
+  best_seller?: boolean;
+  popularity_score?: number;
+  archived_at?: unknown;
   sort_order: number;
   images: unknown;
   editorial_meta: unknown;
@@ -51,6 +56,9 @@ interface VariantRow {
   sku: string;
   price_adjustment_sen: number;
   stock_quantity: number;
+  size_label?: string | null;
+  color_label?: string | null;
+  color_hex?: string | null;
   active: boolean;
   sort_order: number;
 }
@@ -128,10 +136,15 @@ function hydrateRowToProduct(
     purchaseMode: row.purchase_mode,
     status: row.status,
     categoryId: row.category_id,
+    subcategoryId: row.subcategory_id ?? null,
     images,
     variants,
     customOptions,
     featured: Boolean(row.featured),
+    newArrival: Boolean(row.new_arrival),
+    bestSeller: Boolean(row.best_seller),
+    popularityScore: Number(row.popularity_score) || 0,
+    archivedAt: parseNeonTimestamp(row.archived_at),
     createdAt,
     updatedAt,
 
@@ -231,6 +244,9 @@ export async function readProductsFromNeon(
       sku: v.sku,
       priceAdjustmentSen: Number(v.price_adjustment_sen) || 0,
       stockQuantity: Number(v.stock_quantity) || 0,
+      sizeLabel: v.size_label ?? null,
+      colorLabel: v.color_label ?? null,
+      colorHex: v.color_hex ?? null,
       active: Boolean(v.active),
     });
     variantsByProduct.set(v.product_id, list);
@@ -290,14 +306,17 @@ export async function saveProductsToNeon(
           INSERT INTO products (
             id, slug, sku, name_ms, name_en, description_ms, description_en,
             price_sen, compare_at_price_sen, stock_quantity, low_stock_threshold,
-            purchase_mode, status, category_id, featured, sort_order,
-            images, editorial_meta, created_at, updated_at
+            purchase_mode, status, category_id, subcategory_id,
+            featured, new_arrival, best_seller, popularity_score, archived_at,
+            sort_order, images, editorial_meta, created_at, updated_at
           ) VALUES (
             ${p.id}, ${p.slug}, ${p.sku}, ${p.nameMs}, ${p.nameEn},
             ${p.descriptionMs}, ${p.descriptionEn},
             ${p.priceSen}, ${p.compareAtPriceSen}, ${p.stockQuantity}, ${p.lowStockThreshold},
-            ${p.purchaseMode}, ${p.status}, ${p.categoryId}, ${p.featured}, ${idx},
-            ${imagesJson}::jsonb, ${editorialJson}::jsonb,
+            ${p.purchaseMode}, ${p.status}, ${p.categoryId}, ${p.subcategoryId ?? null},
+            ${p.featured}, ${Boolean(p.newArrival)}, ${Boolean(p.bestSeller)},
+            ${Number(p.popularityScore) || 0}, ${p.archivedAt ?? null}::timestamptz,
+            ${idx}, ${imagesJson}::jsonb, ${editorialJson}::jsonb,
             ${createdAt}::timestamptz, ${updatedAtIso}::timestamptz
           )
         `
@@ -309,12 +328,14 @@ export async function saveProductsToNeon(
           txn`
             INSERT INTO product_variants (
               variant_id, product_id, variant_name_ms, variant_name_en,
-              sku, price_adjustment_sen, stock_quantity, active, sort_order,
-              created_at, updated_at
+              sku, price_adjustment_sen, stock_quantity,
+              size_label, color_label, color_hex,
+              active, sort_order, created_at, updated_at
             ) VALUES (
               ${v.variantId}, ${p.id}, ${v.variantNameMs}, ${v.variantNameEn},
-              ${v.sku}, ${v.priceAdjustmentSen}, ${v.stockQuantity}, ${v.active}, ${vIdx},
-              ${createdAt}::timestamptz, ${updatedAtIso}::timestamptz
+              ${v.sku}, ${v.priceAdjustmentSen}, ${v.stockQuantity},
+              ${v.sizeLabel ?? null}, ${v.colorLabel ?? null}, ${v.colorHex ?? null},
+              ${v.active}, ${vIdx}, ${createdAt}::timestamptz, ${updatedAtIso}::timestamptz
             )
           `
         );

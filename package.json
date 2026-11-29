@@ -11,7 +11,8 @@
     "test": "node --test tests/*.test.ts",
     "db:init": "node ./scripts/init-neon.mjs",
     "db:migrate:products": "node ./scripts/migrate-products.mjs",
-    "db:migrate:shipping": "node ./scripts/migrate-shipping.mjs"
+    "db:migrate:shipping": "node ./scripts/migrate-shipping.mjs",
+    "db:migrate:catalog2": "node ./scripts/migrate-catalog2.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

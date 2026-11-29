@@ -1,6 +1,7 @@
 export type Locale = "ms" | "en";
 
-export type ProductCategory = "charms" | "keychain" | "diy-hardware" | "custom";
+export type BuiltInProductCategory = "charms" | "keychain" | "diy-hardware" | "custom";
+export type ProductCategory = string;
 
 export type ProductPurchaseMode = "direct_buy" | "live_only" | "both";
 
@@ -29,6 +30,9 @@ export interface ProductVariant {
   sku: string;
   priceAdjustmentSen: number;
   stockQuantity: number;
+  sizeLabel?: string | null;
+  colorLabel?: string | null;
+  colorHex?: string | null;
   active: boolean;
 }
 
@@ -64,10 +68,15 @@ export interface StructuredProduct {
   purchaseMode: ProductPurchaseMode;
   status: ProductStatus;
   categoryId: ProductCategory;
+  subcategoryId?: string | null;
   images: ProductImage[];
   variants: ProductVariant[];
   customOptions: ProductCustomOption[];
   featured: boolean;
+  newArrival?: boolean;
+  bestSeller?: boolean;
+  popularityScore?: number;
+  archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 
@@ -93,7 +102,12 @@ export interface StructuredProduct {
 export interface LegacyProductSeed {
   id: string;
   category: ProductCategory;
+  subcategoryId?: string | null;
   featured?: boolean;
+  newArrival?: boolean;
+  bestSeller?: boolean;
+  popularityScore?: number;
+  archivedAt?: string | null;
   launchTag?: BilingualText;
   name: BilingualText;
   price: BilingualText;
@@ -124,12 +138,37 @@ export interface LegacyProductSeed {
   updatedAt?: string;
 }
 
-export const VALID_PRODUCT_CATEGORIES = new Set<ProductCategory>([
+export const VALID_PRODUCT_CATEGORIES = new Set<BuiltInProductCategory>([
   "charms",
   "keychain",
   "diy-hardware",
   "custom",
 ]);
+
+export const CATEGORY_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const COLOR_HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+
+/**
+ * Computes integer discount percentage (e.g. compareAt 2000, price 1500 -> 25).
+ * Returns null when there is no valid promotional discount.
+ */
+export function computeDiscountPercentage(
+  priceSen: number | null,
+  compareAtPriceSen: number | null
+): number | null {
+  if (
+    priceSen === null ||
+    compareAtPriceSen === null ||
+    !Number.isSafeInteger(priceSen) ||
+    !Number.isSafeInteger(compareAtPriceSen) ||
+    priceSen <= 0 ||
+    compareAtPriceSen <= priceSen
+  ) {
+    return null;
+  }
+  const pct = Math.round(((compareAtPriceSen - priceSen) * 100) / compareAtPriceSen);
+  return pct >= 1 && pct <= 99 ? pct : null;
+}
 
 export const VALID_PURCHASE_MODES = new Set<ProductPurchaseMode>([
   "direct_buy",
@@ -514,10 +553,15 @@ export function migrateLegacyProduct(seed: LegacyProductSeed): StructuredProduct
     purchaseMode: seed.purchaseMode ?? "live_only",
     status: seed.status ?? "active",
     categoryId: seed.category,
+    subcategoryId: seed.subcategoryId ?? null,
     images,
     variants: seed.variants ?? [],
     customOptions: seed.customOptions ?? [],
     featured: Boolean(seed.featured),
+    newArrival: Boolean(seed.newArrival),
+    bestSeller: Boolean(seed.bestSeller),
+    popularityScore: seed.popularityScore ?? 0,
+    archivedAt: seed.archivedAt ?? null,
     createdAt: seed.createdAt ?? DEFAULT_LEGACY_TIMESTAMP,
     updatedAt: seed.updatedAt ?? DEFAULT_LEGACY_TIMESTAMP,
 
@@ -750,17 +794,25 @@ export function validateStructuredProductCatalog(
     }
     seenIds.add(id);
 
-    // Category
+    // Category & Subcategory (slug-validated to support both built-in and admin-created categories)
     const rawCat = raw.categoryId ?? raw.category;
     let categoryId: ProductCategory = seed?.categoryId ?? "charms";
     if (rawCat !== undefined) {
-      if (
-        typeof rawCat !== "string" ||
-        !VALID_PRODUCT_CATEGORIES.has(rawCat as ProductCategory)
-      ) {
+      const cleanedCat = typeof rawCat === "string" ? rawCat.trim().toLowerCase() : "";
+      if (!cleanedCat || cleanedCat.length > 64 || !CATEGORY_SLUG_PATTERN.test(cleanedCat)) {
         return { ok: false, error: `Invalid category for ${label}.` };
       }
-      categoryId = rawCat as ProductCategory;
+      categoryId = cleanedCat;
+    }
+
+    let subcategoryId: string | null = null;
+    if (raw.subcategoryId !== undefined && raw.subcategoryId !== null && raw.subcategoryId !== "") {
+      const cleanedSub =
+        typeof raw.subcategoryId === "string" ? raw.subcategoryId.trim().toLowerCase() : "";
+      if (!cleanedSub || cleanedSub.length > 64 || !CATEGORY_SLUG_PATTERN.test(cleanedSub)) {
+        return { ok: false, error: `Invalid subcategory for ${label}.` };
+      }
+      subcategoryId = cleanedSub;
     }
 
     // Purchase mode
@@ -1093,6 +1145,20 @@ export function validateStructuredProductCatalog(
         );
         if (!varStockCheck.ok) return varStockCheck;
 
+        const sizeLabel = cleanText(rawVar.sizeLabel, 60) || null;
+        const colorLabel = cleanText(rawVar.colorLabel, 60) || null;
+        const rawColorHex = cleanText(rawVar.colorHex, 16);
+        let colorHex: string | null = null;
+        if (rawColorHex) {
+          if (!COLOR_HEX_PATTERN.test(rawColorHex)) {
+            return {
+              ok: false,
+              error: `Invalid colour hex "${rawColorHex}" on variant "${resolvedVEn}" of "${namePair.en}". Use #RRGGBB format.`,
+            };
+          }
+          colorHex = rawColorHex.toUpperCase();
+        }
+
         variants.push({
           variantId,
           variantNameMs: resolvedVMs,
@@ -1100,6 +1166,9 @@ export function validateStructuredProductCatalog(
           sku: rawVarSku,
           priceAdjustmentSen,
           stockQuantity: varStockCheck.value,
+          ...(sizeLabel ? { sizeLabel } : { sizeLabel: null }),
+          ...(colorLabel ? { colorLabel } : { colorLabel: null }),
+          ...(colorHex ? { colorHex } : { colorHex: null }),
           active: rawVar.active !== false,
         });
       }
@@ -1266,6 +1335,19 @@ export function validateStructuredProductCatalog(
         ? raw.updatedAt
         : nowIso;
 
+    const popularityCheck = parseNonNegativeInt(
+      raw.popularityScore,
+      0,
+      `Popularity score for "${namePair.en}"`,
+      100_000_000
+    );
+    if (!popularityCheck.ok) return popularityCheck;
+
+    const archivedAt =
+      typeof raw.archivedAt === "string" && !Number.isNaN(Date.parse(raw.archivedAt))
+        ? raw.archivedAt
+        : null;
+
     const firstImg = images[0];
     validated.push({
       id,
@@ -1282,10 +1364,15 @@ export function validateStructuredProductCatalog(
       purchaseMode,
       status,
       categoryId,
+      subcategoryId,
       images,
       variants,
       customOptions,
       featured: Boolean(raw.featured),
+      newArrival: Boolean(raw.newArrival),
+      bestSeller: Boolean(raw.bestSeller),
+      popularityScore: popularityCheck.value,
+      archivedAt,
       createdAt,
       updatedAt,
 
