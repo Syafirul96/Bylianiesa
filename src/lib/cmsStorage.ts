@@ -1122,7 +1122,7 @@ export async function initNeonTablesAction(): Promise<
     return {
       ok: true,
       message:
-        "Verified Neon PostgreSQL tables (cms_documents, cms_media, products, product_variants, product_custom_options).",
+        "Verified Neon PostgreSQL tables (cms_documents, cms_media, products, product_variants, product_custom_options, shipping_zones, shipping_rates).",
       storage,
     };
   } catch (err) {

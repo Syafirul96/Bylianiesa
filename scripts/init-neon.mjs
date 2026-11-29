@@ -97,7 +97,9 @@ async function main() {
         'cms_media',
         'products',
         'product_variants',
-        'product_custom_options'
+        'product_custom_options',
+        'shipping_zones',
+        'shipping_rates'
       )
     ORDER BY table_name
   `;
