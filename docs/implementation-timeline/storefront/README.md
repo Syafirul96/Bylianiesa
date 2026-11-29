@@ -5,6 +5,7 @@
 
 ## Records (Newest First)
 
+- [2026-11-29: Complete A-Z ecommerce transformation (storefront, customer accounts, tracking, coupons, transactional inventory, and Admin RBAC)](2026-11-29-complete-az-ecommerce-transformation.md)
 - [2026-11-29: Complete Bayarcash payment hardening, redesigned checkout, and upgraded Admin Dashboard UI/UX](2026-11-29-complete-payment-checkout-and-admin-upgrade.md)
 - [2026-11-29: Catalog 2.0 search/filters/PDP/Admin upgrade and Bayarcash API v3 checkout](2026-11-29-catalog2-and-bayarcash-upgrade.md)
 - [2026-11-29: Phase 2 persistent shopping cart, server cart validation, shipping engine, and Admin Shipping CMS](2026-11-29-phase2-shopping-cart-and-shipping-engine.md)
