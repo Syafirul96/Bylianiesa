@@ -9,6 +9,7 @@
 
 ## Recent Records
 
+- `2026-11-29` | [Phase 2 persistent shopping cart, server cart validation, shipping engine, and Admin Shipping CMS](storefront/2026-11-29-phase2-shopping-cart-and-shipping-engine.md)
 - `2026-11-29` | [Phase 1 structured product engine, Neon relational catalog, Admin CMS upgrade, and /products/[slug]](storefront/2026-11-29-phase1-product-engine-and-structured-catalog.md)
 - `2026-11-28` | [English Admin Panel, bidirectional BM/EN auto-translation, and combined Neon + Upstash cloud storage](storefront/2026-11-28-english-admin-bidirectional-translate-and-dual-neon-upstash.md)
 - `2026-11-28` | [Connect Upstash Redis REST persistence and harden KV error handling](storefront/2026-11-28-connect-upstash-redis-and-harden-kv-storage.md)
