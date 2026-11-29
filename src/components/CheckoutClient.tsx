@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -16,6 +16,54 @@ interface ChannelsResponse {
   configured?: boolean;
   sandbox?: boolean;
   channels?: BayarcashChannelInfo[];
+}
+
+function PaymentChannelLogo({ code }: { code: BayarcashChannelInfo["code"] }) {
+  if (code === "FPX") {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-flex h-10 w-14 shrink-0 items-center justify-center rounded-[10px] border border-hairline-silver bg-studio-mist text-[12px] font-semibold tracking-[0.04em] text-ink"
+      >
+        FPX
+      </span>
+    );
+  }
+  if (code === "DUITNOW_DOBW") {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-flex h-10 w-14 shrink-0 flex-col items-center justify-center rounded-[10px] border border-hairline-silver bg-studio-mist text-ink"
+      >
+        <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
+          <path d="M2.5 7.5L9 3.5L15.5 7.5H2.5Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+          <path d="M4.5 7.5V13.5M9 7.5V13.5M13.5 7.5V13.5M2.5 14.5H15.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+        </svg>
+        <span className="text-[8px] font-semibold uppercase tracking-[0.04em]">DuitNow</span>
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-10 w-14 shrink-0 flex-col items-center justify-center rounded-[10px] border border-hairline-silver bg-studio-mist text-ink"
+    >
+      <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
+        <rect x="2.5" y="2.5" width="4.5" height="4.5" stroke="currentColor" strokeWidth="1.35" />
+        <rect x="11" y="2.5" width="4.5" height="4.5" stroke="currentColor" strokeWidth="1.35" />
+        <rect x="2.5" y="11" width="4.5" height="4.5" stroke="currentColor" strokeWidth="1.35" />
+        <path d="M11 11H13V13H11V11ZM13.5 13.5H15.5V15.5H13.5V13.5Z" fill="currentColor" />
+      </svg>
+      <span className="text-[8px] font-semibold uppercase tracking-[0.04em]">QR</span>
+    </span>
+  );
+}
+
+function generateClientIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `chk_${crypto.randomUUID().replace(/-/g, "")}`;
+  }
+  return `chk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
 }
 
 export function CheckoutClient() {
@@ -35,7 +83,6 @@ export function CheckoutClient() {
   const [channels, setChannels] = useState<BayarcashChannelInfo[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
 
-  // Customer & shipping fields
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -46,16 +93,16 @@ export function CheckoutClient() {
   const [shippingPostcode, setShippingPostcode] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
 
-  // Shipping quote state
   const [quotingShipping, setQuotingShipping] = useState(false);
   const [shippingQuote, setShippingQuote] = useState<ShippingQuoteResult | null>(
     null
   );
   const [shippingError, setShippingError] = useState<string | null>(null);
 
-  // Checkout submit state
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitLockRef = useRef(false);
+  const idempotencyKeyRef = useRef<string>(generateClientIdempotencyKey());
 
   useEffect(() => {
     let active = true;
@@ -89,10 +136,27 @@ export function CheckoutClient() {
 
   const currentSubtotal = validatedCart?.subtotalSen ?? 0;
 
+  // Reset shipping quote and regenerate idempotency key when order payload meaningfully changes
   useEffect(() => {
     setShippingQuote(null);
     setShippingError(null);
-  }, [currentSubtotal, storedItems.length, shippingState, shippingPostcode]);
+    idempotencyKeyRef.current = generateClientIdempotencyKey();
+  }, [currentSubtotal, storedItems.length, shippingState, shippingPostcode, selectedChannelId]);
+
+  const totalDiscountSen = useMemo(() => {
+    let discount = 0;
+    for (const item of validatedCart?.items ?? []) {
+      if (
+        item.valid &&
+        item.unitPriceSen !== null &&
+        item.compareAtUnitPriceSen !== null &&
+        item.compareAtUnitPriceSen > item.unitPriceSen
+      ) {
+        discount += (item.compareAtUnitPriceSen - item.unitPriceSen) * item.quantity;
+      }
+    }
+    return discount;
+  }, [validatedCart]);
 
   const handleCalculateShipping = async () => {
     setQuotingShipping(true);
@@ -162,13 +226,17 @@ export function CheckoutClient() {
   const handleCheckoutSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitError(null);
-    if (!canPay || selectedChannelId === null) return;
+    if (!canPay || selectedChannelId === null || submitLockRef.current) return;
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const res = await fetch("/api/checkout/bayarcash", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Idempotency-Key": idempotencyKeyRef.current,
+        },
         body: JSON.stringify({
           items: storedItems,
           customerName: customerName.trim(),
@@ -181,6 +249,7 @@ export function CheckoutClient() {
           shippingPostcode: shippingPostcode.trim(),
           customerNotes: customerNotes.trim(),
           paymentChannel: selectedChannelId,
+          idempotencyKey: idempotencyKeyRef.current,
         }),
         cache: "no-store",
       });
@@ -201,6 +270,8 @@ export function CheckoutClient() {
               ? "Gagal memulakan pembayaran Bayarcash."
               : "Failed to initiate Bayarcash payment.")
         );
+        submitLockRef.current = false;
+        setSubmitting(false);
         return;
       }
 
@@ -211,7 +282,7 @@ export function CheckoutClient() {
           ? "Ralat rangkaian semasa menyambung ke Bayarcash."
           : "Network error while connecting to Bayarcash."
       );
-    } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -222,43 +293,29 @@ export function CheckoutClient() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="type-kicker text-ink">
-              {lang === "ms" ? "Pembayaran Dalam Talian" : "Online Checkout"}
+              {lang === "ms" ? "Checkout Bayarcash" : "Bayarcash Checkout"}
             </p>
             <h1 className="type-section-heading mt-2 text-ink">
-              {lang === "ms"
-                ? "Lengkapkan Pesanan Anda"
-                : "Complete Your Order"}
+              {lang === "ms" ? "Lengkapkan Pesanan Anda" : "Complete Your Order"}
             </h1>
           </div>
           <Link
             href="/products"
             className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
           >
-            {lang === "ms" ? "Teruskan membeli-belah" : "Continue shopping"}
+            {lang === "ms" ? "Kembali ke katalog" : "Continue shopping"}
           </Link>
         </div>
 
-        {/* Clear 3-Step Checkout Progress */}
+        {/* 3-Step Checkout Progress Bar */}
         <ol
           aria-label={lang === "ms" ? "Langkah pembayaran" : "Checkout progress"}
           className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3"
         >
           {[
-            {
-              step: 1,
-              ms: "1. Semakan Troli",
-              en: "1. Bag Review",
-            },
-            {
-              step: 2,
-              ms: "2. Alamat & Penghantaran",
-              en: "2. Customer & Shipping",
-            },
-            {
-              step: 3,
-              ms: "3. Pembayaran Bayarcash",
-              en: "3. Bayarcash Payment",
-            },
+            { step: 1, ms: "1. Ringkasan Pesanan", en: "1. Order Summary" },
+            { step: 2, ms: "2. Butiran Penghantaran", en: "2. Delivery Details" },
+            { step: 3, ms: "3. Pembayaran Selamat", en: "3. Secure Payment" },
           ].map((item) => {
             const reached = activeStep >= item.step;
             return (
@@ -277,16 +334,15 @@ export function CheckoutClient() {
           })}
         </ol>
 
-        {/* Empty Cart State */}
         {hydrated && storedItems.length === 0 ? (
-          <div className="mt-8 rounded-[24px] border border-hairline-silver bg-studio-mist px-6 py-14 text-center">
+          <div className="mt-8 rounded-[28px] border border-hairline-silver bg-studio-mist px-6 py-14 text-center">
             <p className="text-[20px] font-semibold text-ink">
               {lang === "ms" ? "Troli beli-belah anda kosong" : "Your bag is empty"}
             </p>
             <p className="mx-auto mt-2 max-w-[44ch] text-[14px] text-slate">
               {lang === "ms"
-                ? "Pilih produk yang menyokong pembelian laman web daripada katalog untuk memulakan checkout Bayarcash."
-                : "Add website-purchasable items from the catalog before proceeding to Bayarcash checkout."}
+                ? "Tambah produk yang tersedia untuk pembelian laman web sebelum meneruskan pembayaran melalui Bayarcash."
+                : "Add website-purchasable items from the catalog before proceeding to Bayarcash payment."}
             </p>
             <div className="mt-6">
               <Link
@@ -302,18 +358,18 @@ export function CheckoutClient() {
             onSubmit={handleCheckoutSubmit}
             className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start"
           >
-            {/* Left Column: Customer, Shipping & Bayarcash Channel */}
+            {/* Left Column: Delivery Details + Secure Payment */}
             <div className="space-y-6 lg:col-span-7">
               {validationError && (
                 <div
                   role="alert"
-                  className="rounded-[18px] border border-[#FECACA] bg-[#FEF2F2] p-4 text-[13px] text-[#991B1B]"
+                  className="rounded-[20px] border border-launch-orange bg-gallery-white p-4 text-[13px] text-launch-orange"
                 >
                   <p className="font-semibold">{validationError}</p>
                   <button
                     type="button"
                     onClick={() => void refreshValidation()}
-                    className="mt-2 inline-flex min-h-[44px] items-center rounded-full border border-[#991B1B] px-4 text-[12px] font-medium text-[#991B1B]"
+                    className="mt-2 inline-flex min-h-[44px] items-center rounded-full border border-ink px-4 text-[12px] font-medium text-ink"
                   >
                     {lang === "ms" ? "Semak semula troli" : "Revalidate bag"}
                   </button>
@@ -323,7 +379,7 @@ export function CheckoutClient() {
               {validatedCart?.hasInvalidItems && (
                 <div
                   role="alert"
-                  className="rounded-[18px] border border-[#FDE68A] bg-[#FFFBEB] p-4 text-[13px] text-[#92400E]"
+                  className="rounded-[20px] border border-launch-orange bg-gallery-white p-4 text-[13px] font-medium text-launch-orange"
                 >
                   {lang === "ms"
                     ? "Terdapat item tidak sah atau melebihi stok dalam troli anda. Sila kemas kini troli terlebih dahulu."
@@ -331,13 +387,16 @@ export function CheckoutClient() {
                 </div>
               )}
 
-              {/* Step 2: Customer & Shipping Form */}
-              <div className="rounded-[24px] border border-hairline-silver bg-studio-mist p-5 sm:p-6">
-                <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-ink">
-                  {lang === "ms"
-                    ? "Maklumat Pelanggan & Alamat Penghantaran"
-                    : "Customer & Delivery Details"}
+              {/* Section B: Delivery Details */}
+              <div className="rounded-[28px] border border-hairline-silver bg-studio-mist p-6 sm:p-7">
+                <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink">
+                  {lang === "ms" ? "Butiran Penghantaran" : "Delivery Details"}
                 </h2>
+                <p className="mt-1 text-[13px] text-slate">
+                  {lang === "ms"
+                    ? "Masukkan maklumat penerima dan alamat penghantaran di Malaysia."
+                    : "Enter recipient contact information and your Malaysian delivery address."}
+                </p>
 
                 <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
@@ -363,7 +422,7 @@ export function CheckoutClient() {
                       htmlFor="co-email"
                       className="mb-1.5 block text-[13px] font-medium text-ink"
                     >
-                      {lang === "ms" ? "Emel *" : "Email Address *"}
+                      {lang === "ms" ? "Alamat Emel *" : "Email Address *"}
                     </label>
                     <input
                       id="co-email"
@@ -382,8 +441,8 @@ export function CheckoutClient() {
                       className="mb-1.5 block text-[13px] font-medium text-ink"
                     >
                       {lang === "ms"
-                        ? "Nombor Telefon Malaysia *"
-                        : "Malaysian Phone Number *"}
+                        ? "Nombor Telefon *"
+                        : "Contact Number *"}
                     </label>
                     <input
                       id="co-phone"
@@ -509,15 +568,15 @@ export function CheckoutClient() {
                         (!shippingState && shippingPostcode.length !== 5)
                       }
                       onClick={() => void handleCalculateShipping()}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-ink bg-gallery-white px-5 text-[14px] font-medium text-ink transition-colors hover:bg-control-gray/70 disabled:opacity-50"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-ink bg-gallery-white px-5 text-[14px] font-medium text-ink transition-colors hover:bg-control-gray/70 disabled:opacity-45"
                     >
                       {quotingShipping
                         ? lang === "ms"
-                          ? "Mengira kadar penghantaran..."
-                          : "Calculating shipping..."
+                          ? "Mengira kaedah penghantaran..."
+                          : "Calculating shipping method..."
                         : lang === "ms"
-                          ? "Kira Kadar Penghantaran"
-                          : "Calculate Shipping Rate"}
+                          ? "Kira Kaedah & Kadar Penghantaran"
+                          : "Calculate Shipping Method & Fee"}
                     </button>
 
                     {shippingError && (
@@ -530,21 +589,22 @@ export function CheckoutClient() {
                     )}
 
                     {shippingQuote && (
-                      <div className="mt-3 rounded-[14px] border border-[#BBF7D0] bg-[#F0FDF4] p-3.5 text-[13px] text-[#166534]">
-                        <p className="font-semibold">
-                          {lang === "ms"
-                            ? `${shippingQuote.zoneNameMs}: ${
-                                shippingQuote.freeShippingApplied
-                                  ? "Penghantaran Percuma"
-                                  : formatSenToMyr(shippingQuote.shippingSen)
-                              }`
-                            : `${shippingQuote.zoneNameEn}: ${
-                                shippingQuote.freeShippingApplied
-                                  ? "Free Shipping"
-                                  : formatSenToMyr(shippingQuote.shippingSen)
-                              }`}
-                        </p>
-                        <p className="mt-0.5">
+                      <div className="mt-3 rounded-[16px] border border-hairline-silver bg-gallery-white p-4 text-[13px]">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="font-semibold text-ink">
+                            {lang === "ms"
+                              ? `${shippingQuote.zoneNameMs} · ${shippingQuote.rateNameMs}`
+                              : `${shippingQuote.zoneNameEn} · ${shippingQuote.rateNameEn}`}
+                          </p>
+                          <p className="font-semibold tabular-nums text-ink">
+                            {shippingQuote.freeShippingApplied
+                              ? lang === "ms"
+                                ? "Percuma"
+                                : "Free"
+                              : formatSenToMyr(shippingQuote.shippingSen)}
+                          </p>
+                        </div>
+                        <p className="mt-1 text-slate">
                           {lang === "ms"
                             ? shippingQuote.explanationMs
                             : shippingQuote.explanationEn}
@@ -574,17 +634,22 @@ export function CheckoutClient() {
                 </div>
               </div>
 
-              {/* Step 3: Bayarcash Merchant-Enabled Channels */}
-              <div className="rounded-[24px] border border-hairline-silver bg-studio-mist p-5 sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-ink">
-                    {lang === "ms"
-                      ? "Pilih Saluran Pembayaran Bayarcash"
-                      : "Select Bayarcash Payment Channel"}
-                  </h2>
+              {/* Section C: Secure Payment (Bayarcash only) */}
+              <div className="rounded-[28px] border border-hairline-silver bg-studio-mist p-6 sm:p-7">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink">
+                      {lang === "ms" ? "Pembayaran Selamat" : "Secure Payment"}
+                    </h2>
+                    <p className="mt-1 text-[13px] text-slate">
+                      {lang === "ms"
+                        ? "Lengkapkan pembayaran anda dengan selamat melalui Bayarcash."
+                        : "Complete your payment securely through Bayarcash."}
+                    </p>
+                  </div>
                   {bayarcashConfigured && bayarcashSandbox && (
-                    <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1 text-[11px] font-semibold text-[#92400E]">
-                      Sandbox Mode
+                    <span className="rounded-full border border-launch-orange bg-gallery-white px-3 py-1 text-[11px] font-semibold text-launch-orange">
+                      Bayarcash Sandbox
                     </span>
                   )}
                 </div>
@@ -592,39 +657,37 @@ export function CheckoutClient() {
                 {channelsLoading ? (
                   <p className="mt-4 text-[14px] text-slate">
                     {lang === "ms"
-                      ? "Memuatkan saluran Bayarcash yang aktif..."
-                      : "Loading enabled Bayarcash channels..."}
+                      ? "Memuatkan saluran Bayarcash yang disahkan..."
+                      : "Loading merchant-approved Bayarcash channels..."}
                   </p>
                 ) : !bayarcashConfigured || channels.length === 0 ? (
-                  <div className="mt-4 rounded-[16px] border border-hairline-silver bg-gallery-white p-4 text-[14px] text-slate">
+                  <div className="mt-4 rounded-[18px] border border-hairline-silver bg-gallery-white p-5 text-[14px]">
                     <p className="font-semibold text-ink">
                       {lang === "ms"
                         ? "Pembayaran dalam talian Bayarcash belum diaktifkan"
-                        : "Bayarcash online payment is not configured yet"}
+                        : "Bayarcash online payment is not activated yet"}
                     </p>
-                    <p className="mt-1">
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-slate">
                       {lang === "ms"
-                        ? "Sila hubungi admin atau tetapkan kelayakan Bayarcash (BAYARCASH_API_TOKEN, BAYARCASH_API_SECRET_KEY, BAYARCASH_PORTAL_KEY) pada pelayan."
-                        : "Configure server-side Bayarcash credentials (BAYARCASH_API_TOKEN, BAYARCASH_API_SECRET_KEY, BAYARCASH_PORTAL_KEY) to enable live checkout."}
+                        ? "Saluran FPX dan DuitNow akan dipaparkan secara automatik selepas akaun Bayarcash peniaga dikonfigurasi pada pelayan."
+                        : "FPX and DuitNow payment options appear automatically once server-side Bayarcash merchant credentials are configured."}
                     </p>
                   </div>
                 ) : (
                   <div
                     role="radiogroup"
-                    aria-label={
-                      lang === "ms" ? "Saluran Bayarcash" : "Bayarcash channels"
-                    }
-                    className="mt-4 space-y-3"
+                    aria-label={lang === "ms" ? "Saluran Bayarcash" : "Bayarcash channels"}
+                    className="mt-5 space-y-3"
                   >
                     {channels.map((ch) => {
                       const isSelected = selectedChannelId === ch.id;
                       return (
                         <label
                           key={ch.id}
-                          className={`flex cursor-pointer items-start gap-3.5 rounded-[16px] border p-4 transition-colors ${
+                          className={`flex cursor-pointer items-start gap-3.5 rounded-[18px] border p-4 transition-colors ${
                             isSelected
                               ? "border-ink bg-gallery-white"
-                              : "border-hairline-silver bg-gallery-white/70 hover:border-steel"
+                              : "border-hairline-silver bg-gallery-white/75 hover:border-steel"
                           }`}
                         >
                           <input
@@ -633,13 +696,21 @@ export function CheckoutClient() {
                             value={ch.id}
                             checked={isSelected}
                             onChange={() => setSelectedChannelId(ch.id)}
-                            className="mt-1 h-4 w-4 accent-[#1D1D1F]"
+                            className="mt-3 h-4 w-4 accent-[#1D1D1F]"
                           />
-                          <div>
-                            <p className="text-[15px] font-semibold text-ink">
-                              {lang === "ms" ? ch.nameMs : ch.nameEn}
-                            </p>
-                            <p className="mt-0.5 text-[13px] text-slate">
+                          <PaymentChannelLogo code={ch.code} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-[15px] font-semibold text-ink">
+                                {lang === "ms" ? ch.nameMs : ch.nameEn}
+                              </p>
+                              {isSelected && (
+                                <span className="text-[11px] font-semibold text-apple-blue">
+                                  {lang === "ms" ? "Dipilih" : "Selected"}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-[13px] leading-snug text-slate">
                               {lang === "ms" ? ch.descriptionMs : ch.descriptionEn}
                             </p>
                           </div>
@@ -651,33 +722,55 @@ export function CheckoutClient() {
               </div>
             </div>
 
-            {/* Right Column: Order Summary */}
-            <aside className="rounded-[24px] border border-hairline-silver bg-studio-mist p-5 sm:p-6 lg:sticky lg:top-20 lg:col-span-5">
-              <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-ink">
+            {/* Section A: Order Summary */}
+            <aside className="rounded-[28px] border border-hairline-silver bg-studio-mist p-6 sm:p-7 lg:sticky lg:top-20 lg:col-span-5">
+              <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink">
                 {lang === "ms" ? "Ringkasan Pesanan" : "Order Summary"}
               </h2>
 
               <ul className="mt-4 divide-y divide-hairline-silver">
                 {(validatedCart?.items ?? []).map((item) => (
-                  <li key={item.itemKey} className="flex justify-between gap-3 py-3 text-[14px]">
-                    <div className="min-w-0">
-                      <p className="font-medium text-ink">
+                  <li key={item.itemKey} className="flex items-start gap-3 py-3.5 text-[14px]">
+                    {item.image && (
+                      <img
+                        src={item.image}
+                        alt={lang === "ms" ? item.imageAlt.ms : item.imageAlt.en}
+                        width={64}
+                        height={48}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-12 w-16 shrink-0 rounded-[10px] border border-hairline-silver bg-gallery-white object-cover"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold leading-snug text-ink">
                         {lang === "ms" ? item.nameMs : item.nameEn}
                       </p>
                       {item.variantNameEn && (
-                        <p className="text-[12px] text-slate">
+                        <p className="mt-0.5 text-[12px] text-slate">
                           {lang === "ms" ? item.variantNameMs : item.variantNameEn}
                         </p>
                       )}
-                      <p className="text-[12px] tabular-nums text-slate">
-                        {`Qty: ${item.quantity}`}
+                      <p className="mt-0.5 text-[12px] tabular-nums text-slate">
+                        {`${lang === "ms" ? "Kuantiti" : "Qty"}: ${item.quantity}`}
                       </p>
                     </div>
-                    <p className="shrink-0 font-semibold tabular-nums text-ink">
-                      {item.unitPriceSen !== null
-                        ? formatSenToMyr(item.lineSubtotalSen)
-                        : "-"}
-                    </p>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="font-semibold text-ink">
+                        {item.unitPriceSen !== null
+                          ? formatSenToMyr(item.lineSubtotalSen)
+                          : "-"}
+                      </p>
+                      {item.compareAtUnitPriceSen !== null &&
+                        item.unitPriceSen !== null &&
+                        item.compareAtUnitPriceSen > item.unitPriceSen && (
+                          <p className="text-[12px] text-slate line-through">
+                            {formatSenToMyr(
+                              item.compareAtUnitPriceSen * item.quantity
+                            )}
+                          </p>
+                        )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -692,11 +785,28 @@ export function CheckoutClient() {
                   </span>
                 </div>
 
-                <div className="flex justify-between">
+                {totalDiscountSen > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate">
+                      {lang === "ms" ? "Diskaun Promosi" : "Promotional Discount"}
+                    </span>
+                    <span className="font-semibold tabular-nums text-launch-orange">
+                      {`-${formatSenToMyr(totalDiscountSen)}`}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex justify-between gap-3">
                   <span className="text-slate">
-                    {lang === "ms" ? "Penghantaran" : "Shipping"}
+                    {shippingQuote
+                      ? lang === "ms"
+                        ? `Penghantaran (${shippingQuote.rateNameMs})`
+                        : `Shipping (${shippingQuote.rateNameEn})`
+                      : lang === "ms"
+                        ? "Penghantaran"
+                        : "Shipping"}
                   </span>
-                  <span className="font-medium tabular-nums text-ink">
+                  <span className="shrink-0 font-medium tabular-nums text-ink">
                     {shippingQuote
                       ? shippingQuote.freeShippingApplied
                         ? lang === "ms"
@@ -709,9 +819,9 @@ export function CheckoutClient() {
                   </span>
                 </div>
 
-                <div className="flex justify-between border-t border-hairline-silver pt-3 text-[17px]">
+                <div className="flex justify-between border-t border-hairline-silver pt-3 text-[18px]">
                   <span className="font-semibold text-ink">
-                    {lang === "ms" ? "Jumlah Keseluruhan" : "Total (MYR)"}
+                    {lang === "ms" ? "Jumlah Akhir (MYR)" : "Final Total (MYR)"}
                   </span>
                   <span className="font-semibold tabular-nums text-ink">
                     {formatSenToMyr(
@@ -725,7 +835,7 @@ export function CheckoutClient() {
               {submitError && (
                 <p
                   role="alert"
-                  className="mt-4 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] p-3 text-[13px] font-medium text-[#991B1B]"
+                  className="mt-4 rounded-[14px] border border-launch-orange bg-gallery-white p-3.5 text-[13px] font-medium text-launch-orange"
                 >
                   {submitError}
                 </p>
@@ -738,17 +848,17 @@ export function CheckoutClient() {
               >
                 {submitting
                   ? lang === "ms"
-                    ? "Menyambung ke Bayarcash..."
-                    : "Redirecting to Bayarcash..."
+                    ? "Memproses permintaan pembayaran..."
+                    : "Processing payment request..."
                   : lang === "ms"
-                    ? "Bayar dengan Bayarcash"
-                    : "Pay with Bayarcash"}
+                    ? "Bayar Sekarang melalui Bayarcash"
+                    : "Pay Now with Bayarcash"}
               </button>
 
               <p className="mt-3 text-[12px] leading-relaxed text-slate">
                 {lang === "ms"
-                  ? "Status pesanan hanya dikemas kini kepada DIBAYAR selepas pengesahan transaksi sah diterima daripada pelayan Bayarcash."
-                  : "Order status is marked PAID only after cryptographic callback and server-to-server transaction verification from Bayarcash."}
+                  ? "Pembayaran disahkan secara automatik oleh pelayan Bayarcash. Tempoh pautan bayaran sah selama 30 minit."
+                  : "Payments are verified authoritatively by Bayarcash callbacks. Checkout payment links remain valid for 30 minutes."}
               </p>
             </aside>
           </form>

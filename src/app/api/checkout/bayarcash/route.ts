@@ -6,10 +6,12 @@ import {
 } from "@/lib/bayarcash";
 import { resolveEnabledBayarcashChannels } from "@/lib/bayarcashChannelsServer";
 import { validateCartAgainstCatalog } from "@/lib/cartEngine";
+import { acquireShortLock, releaseShortLock } from "@/lib/catalogCache";
 import { getCatalogProducts } from "@/lib/cmsStorage";
 import {
   attachBayarcashPaymentIntent,
   createPendingOrder,
+  getOrderByIdempotencyKey,
 } from "@/lib/orderStorage";
 import { consumeRateLimit } from "@/lib/rateLimit";
 import { calculateShippingQuote } from "@/lib/shippingEngine";
@@ -98,6 +100,58 @@ export async function POST(req: Request) {
   const shippingPostcode = cleanField(record.shippingPostcode, 12);
   const customerNotes = cleanField(record.customerNotes, 400);
   const paymentChannel = Number(record.paymentChannel);
+  const rawIdempotencyKey = cleanField(
+    record.idempotencyKey ?? req.headers.get("x-idempotency-key") ?? "",
+    80
+  );
+  const idempotencyKey =
+    rawIdempotencyKey && /^[a-zA-Z0-9_-]{8,80}$/.test(rawIdempotencyKey)
+      ? rawIdempotencyKey
+      : null;
+
+  // Idempotency protection: prevent duplicate orders or duplicate payment redirects on rapid retries
+  let lockKey: string | null = null;
+  if (idempotencyKey) {
+    const existing = await getOrderByIdempotencyKey(idempotencyKey);
+    if (
+      existing &&
+      existing.paymentUrl &&
+      existing.paymentStatus !== "expired" &&
+      existing.paymentStatus !== "failed" &&
+      existing.paymentStatus !== "cancelled"
+    ) {
+      return noStoreJson(
+        {
+          ok: true,
+          reused: true,
+          orderNumber: existing.orderNumber,
+          accessToken: existing.accessToken,
+          paymentIntentId: existing.paymentIntentId,
+          paymentUrl: existing.paymentUrl,
+          subtotalSen: existing.subtotalSen,
+          shippingSen: existing.shippingSen,
+          totalSen: existing.totalSen,
+          currency: existing.currency,
+        },
+        200
+      );
+    }
+
+    lockKey = `bylianiesa:checkout:lock:${idempotencyKey}`;
+    const acquired = await acquireShortLock(lockKey, 20);
+    if (!acquired) {
+      return noStoreJson(
+        {
+          ok: false,
+          code: "DUPLICATE_REQUEST_IN_FLIGHT",
+          error: "Your payment request is already being processed. Please wait a moment.",
+        },
+        409
+      );
+    }
+  }
+
+  try {
 
   if (customerName.length < 2) {
     return noStoreJson({ ok: false, error: "Please enter your full name." }, 400);
@@ -227,6 +281,7 @@ export async function POST(req: Request) {
       shippingPostcode: shippingQuoteRes.quote.postcode || shippingPostcode,
       customerNotes,
       paymentChannel,
+      idempotencyKey,
     },
   });
 
@@ -282,4 +337,9 @@ export async function POST(req: Request) {
     },
     200
   );
+  } finally {
+    if (lockKey) {
+      await releaseShortLock(lockKey);
+    }
+  }
 }

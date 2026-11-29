@@ -56,6 +56,8 @@ export async function GET(
         const applied = await applyVerifiedBayarcashTransaction({
           orderNumber: order.orderNumber,
           transactionId: verifiedTx.transactionId,
+          merchantReference: verifiedTx.merchantReference,
+          currency: verifiedTx.currency,
           paymentChannel: verifiedTx.paymentChannel,
           statusCode: verifiedTx.statusCode,
           statusDescription: verifiedTx.statusDescription,
@@ -80,6 +82,7 @@ export async function GET(
         paymentStatus: order.paymentStatus,
         paymentChannel: order.paymentChannel,
         paymentTransactionId: order.paymentTransactionId,
+        paymentExpiresAt: order.paymentExpiresAt,
         currency: order.currency,
         subtotalSen: order.subtotalSen,
         shippingSen: order.shippingSen,

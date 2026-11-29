@@ -2,6 +2,7 @@ import { noStoreJson } from "@/lib/adminAuth";
 import {
   fetchBayarcashTransactionFromApi,
   getBayarcashServerConfig,
+  isValidBayarcashCurrency,
   parseBayarcashAmountToSen,
   verifyPreTransactionCallbackChecksum,
   verifyTransactionCallbackChecksum,
@@ -77,6 +78,8 @@ export async function POST(req: Request) {
 
   const orderNumber = String(payload.order_number || "").trim();
   const transactionId = String(payload.transaction_id || "").trim();
+  let merchantReference = String(payload.exchange_reference_number || "").trim();
+  let currency = String(payload.currency || "MYR").trim().toUpperCase();
   let statusCode = Number(payload.status);
   let statusDescription = String(payload.status_description || "");
   let amountSen = parseBayarcashAmountToSen(payload.amount);
@@ -89,6 +92,10 @@ export async function POST(req: Request) {
     return noStoreJson({ ok: false, error: "Missing required transaction fields." }, 400);
   }
 
+  if (!isValidBayarcashCurrency(currency)) {
+    return noStoreJson({ ok: false, error: "Unsupported currency." }, 422);
+  }
+
   // Independent server-to-server cross-verification against Bayarcash GET /v3/transactions/{id}
   const apiTx = await fetchBayarcashTransactionFromApi(config, transactionId);
   if (apiTx) {
@@ -99,6 +106,8 @@ export async function POST(req: Request) {
       );
     }
     verifiedViaApi = true;
+    merchantReference = apiTx.merchantReference || merchantReference;
+    currency = apiTx.currency || currency;
     statusCode = apiTx.statusCode;
     statusDescription = apiTx.statusDescription || statusDescription;
     amountSen = apiTx.amountSen;
@@ -110,6 +119,8 @@ export async function POST(req: Request) {
   const applied = await applyVerifiedBayarcashTransaction({
     orderNumber,
     transactionId,
+    merchantReference,
+    currency,
     paymentChannel,
     statusCode,
     statusDescription,
