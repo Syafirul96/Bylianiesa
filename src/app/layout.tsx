@@ -4,6 +4,7 @@ import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { CmsProvider } from "@/context/CmsContext";
 import { CartProvider } from "@/context/CartContext";
+import { StorefrontPrefsProvider } from "@/context/StorefrontPrefsContext";
 import { StorefrontShell } from "@/components/StorefrontShell";
 import { getCmsContent } from "@/lib/cmsStorage";
 import { getSiteUrl } from "@/lib/siteUrl";
@@ -84,9 +85,11 @@ export default async function RootLayout({
       <body className="min-h-screen bg-gallery-white text-ink antialiased">
         <LanguageProvider>
           <CmsProvider initialContent={cms}>
-            <CartProvider>
-              <StorefrontShell>{children}</StorefrontShell>
-            </CartProvider>
+            <StorefrontPrefsProvider>
+              <CartProvider>
+                <StorefrontShell>{children}</StorefrontShell>
+              </CartProvider>
+            </StorefrontPrefsProvider>
           </CmsProvider>
         </LanguageProvider>
       </body>

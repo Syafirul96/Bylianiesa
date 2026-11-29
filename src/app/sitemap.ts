@@ -1,4 +1,6 @@
 import type { MetadataRoute } from "next";
+import { getTopLevelCategories } from "@/lib/categoryEngine";
+import { getCatalogCategories } from "@/lib/categoryStorage";
 import { getCatalogProducts } from "@/lib/cmsStorage";
 import { getSiteUrl } from "@/lib/siteUrl";
 
@@ -10,7 +12,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [];
   }
 
-  const activeProducts = await getCatalogProducts({ includeInactive: false });
+  const [activeProducts, categories] = await Promise.all([
+    getCatalogProducts({ includeInactive: false }),
+    getCatalogCategories({ includeInactive: false }),
+  ]);
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {
@@ -35,12 +40,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  const productRoutes: MetadataRoute.Sitemap = activeProducts.map((product) => ({
-    url: `${siteUrl}/products/${product.slug}`,
-    lastModified: product.updatedAt,
+  const categoryRoutes: MetadataRoute.Sitemap = getTopLevelCategories(
+    categories,
+    true
+  ).map((cat) => ({
+    url: `${siteUrl}/products?category=${encodeURIComponent(cat.categoryId)}`,
     changeFrequency: "weekly",
-    priority: 0.8,
+    priority: 0.85,
   }));
 
-  return [...staticRoutes, ...productRoutes];
+  const productRoutes: MetadataRoute.Sitemap = activeProducts
+    .filter((p) => !p.archivedAt)
+    .map((product) => ({
+      url: `${siteUrl}/products/${product.slug}`,
+      lastModified: product.updatedAt,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    }));
+
+  return [...staticRoutes, ...categoryRoutes, ...productRoutes];
 }

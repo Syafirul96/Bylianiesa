@@ -1,12 +1,51 @@
 import type { Metadata } from "next";
 import { ProductsClient } from "@/components/ProductsClient";
+import { getCatalogCategories } from "@/lib/categoryStorage";
+import { getCatalogProducts } from "@/lib/cmsStorage";
+import { getSiteUrl } from "@/lib/siteUrl";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Koleksi Produk TikTok Live",
+  title: "Katalog Produk Bylianiesa",
   description:
-    "Galeri koleksi charm resin comel, pek borong charm, lobster clasp pastel, manik DIY, dan keychain custom yang dijual terus di TikTok Live Bylianiesa.",
+    "Terokai koleksi charm resin comel, pek borong charm, keychain custom, dan aksesori DIY Bylianiesa dengan carian pintar, penapis kategori, dan maklumat stok terkini.",
 };
 
-export default function ProductsPage() {
-  return <ProductsClient />;
+export default async function ProductsPage() {
+  const [activeProducts, categories] = await Promise.all([
+    getCatalogProducts({ includeInactive: false }),
+    getCatalogCategories({ includeInactive: false }),
+  ]);
+
+  const siteUrl = getSiteUrl();
+  const collectionJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Katalog Produk Bylianiesa",
+    url: siteUrl ? `${siteUrl}/products` : "/products",
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: activeProducts.length,
+      itemListElement: activeProducts.slice(0, 24).map((product, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: siteUrl
+          ? `${siteUrl}/products/${product.slug}`
+          : `/products/${product.slug}`,
+        name: product.nameMs,
+      })),
+    },
+  };
+  const safeJsonLd = JSON.stringify(collectionJsonLd).replace(/</g, "\\u003c");
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd }}
+      />
+      <ProductsClient initialCategories={categories} />
+    </>
+  );
 }

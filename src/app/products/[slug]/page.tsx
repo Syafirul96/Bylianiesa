@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductDetailClient } from "@/components/ProductDetailClient";
+import { getCatalogCategories } from "@/lib/categoryStorage";
 import { getActiveProductBySlug, getCatalogProducts } from "@/lib/cmsStorage";
 import {
   evaluateProductAvailability,
@@ -25,7 +26,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await getActiveProductBySlug(slug);
 
-  if (!product) {
+  if (!product || product.archivedAt) {
     return {
       title: "Produk Tidak Ditemui",
       robots: { index: false, follow: false },
@@ -76,16 +77,25 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await getActiveProductBySlug(slug);
+  const [product, allActive, categories] = await Promise.all([
+    getActiveProductBySlug(slug),
+    getCatalogProducts({ includeInactive: false }),
+    getCatalogCategories({ includeInactive: false }),
+  ]);
 
-  if (!product) {
+  if (!product || product.archivedAt) {
     notFound();
   }
 
-  const allActive = await getCatalogProducts({ includeInactive: false });
-  const relatedProducts = allActive
+  const visibleActive = allActive.filter((item) => !item.archivedAt);
+  const relatedProducts = visibleActive
     .filter((item) => item.id !== product.id)
     .sort((a, b) => {
+      const aSub =
+        product.subcategoryId && a.subcategoryId === product.subcategoryId ? 0 : 1;
+      const bSub =
+        product.subcategoryId && b.subcategoryId === product.subcategoryId ? 0 : 1;
+      if (aSub !== bSub) return aSub - bSub;
       const aSame = a.categoryId === product.categoryId ? 0 : 1;
       const bSame = b.categoryId === product.categoryId ? 0 : 1;
       return aSame - bSame;
@@ -134,7 +144,35 @@ export default async function ProductDetailPage({
     ...(offerSchema ? { offers: offerSchema } : {}),
   };
 
-  const safeJsonLd = JSON.stringify(productJsonLd).replace(/</g, "\\u003c");
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Utama",
+        item: toAbsoluteUrl("/", siteUrl),
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Produk",
+        item: toAbsoluteUrl("/products", siteUrl),
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: product.nameMs,
+        item: pageUrl,
+      },
+    ],
+  };
+
+  const safeJsonLd = JSON.stringify([productJsonLd, breadcrumbJsonLd]).replace(
+    /</g,
+    "\\u003c"
+  );
 
   return (
     <>
@@ -145,6 +183,7 @@ export default async function ProductDetailPage({
       <ProductDetailClient
         product={product}
         relatedProducts={relatedProducts}
+        categories={categories}
       />
     </>
   );

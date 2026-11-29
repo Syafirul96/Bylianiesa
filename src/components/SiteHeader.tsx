@@ -1,31 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BylianiesaLogo } from "./BylianiesaLogo";
+import { usePathname, useRouter } from "next/navigation";
+import { BylianiesaLogo } from "@/components/BylianiesaLogo";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
 import { useCart } from "@/context/CartContext";
+import { useStorefrontPrefs } from "@/context/StorefrontPrefsContext";
 import { pickText } from "@/data/content";
 
 function BagIcon() {
   return (
     <svg
-      width="17"
-      height="17"
+      width="18"
+      height="18"
       viewBox="0 0 18 18"
       fill="none"
       aria-hidden="true"
     >
       <path
-        d="M3.25 6.25H14.75L13.9 14.6A1.5 1.5 0 0 1 12.41 16H5.59A1.5 1.5 0 0 1 4.1 14.6L3.25 6.25Z"
+        d="M3.25 6.25H14.75L13.9 14.4C13.82 15.17 13.17 15.75 12.4 15.75H5.6C4.83 15.75 4.18 15.17 4.1 14.4L3.25 6.25Z"
         stroke="currentColor"
         strokeWidth="1.4"
         strokeLinejoin="round"
       />
       <path
-        d="M6.25 6.25V4.75A2.75 2.75 0 0 1 11.75 4.75V6.25"
+        d="M6.25 6.25V4.85C6.25 3.33 7.48 2.1 9 2.1C10.52 2.1 11.75 3.33 11.75 4.85V6.25"
         stroke="currentColor"
         strokeWidth="1.4"
         strokeLinecap="round"
@@ -34,21 +35,79 @@ function BagIcon() {
   );
 }
 
+function SearchIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="8.25" cy="8.25" r="5.25" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M12.25 12.25L15.75 15.75"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function HeartIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 18 18"
+      fill={filled ? "currentColor" : "none"}
+      aria-hidden="true"
+    >
+      <path
+        d="M9 15.1L7.95 14.15C4.22 10.77 1.75 8.53 1.75 5.8C1.75 3.55 3.51 1.8 5.75 1.8C7.02 1.8 8.24 2.39 9 3.32C9.76 2.39 10.98 1.8 12.25 1.8C14.49 1.8 16.25 3.55 16.25 5.8C16.25 8.53 13.78 10.77 10.05 14.16L9 15.1Z"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+const QUICK_CATEGORIES = [
+  { id: "charms", ms: "Charm & Borong", en: "Charms & Bulk" },
+  { id: "keychain", ms: "Keychain", en: "Keychains" },
+  { id: "diy-hardware", ms: "Alat DIY", en: "DIY Hardware" },
+  { id: "custom", ms: "Custom", en: "Custom" },
+] as const;
+
 export function SiteHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const { lang } = useLanguage();
   const cms = useCmsContent();
   const { hydrated, totalQuantity, openDrawer } = useCart();
+  const { hydrated: prefsHydrated, wishlistIds } = useStorefrontPrefs();
   const navCopy = cms.siteCopy.nav;
   const tiktokUrl = cms.links.tiktokUrl;
+
   const bagAriaLabel =
     lang === "ms"
       ? `Buka troli beli-belah (${hydrated ? totalQuantity : 0} item)`
       : `Open shopping bag (${hydrated ? totalQuantity : 0} items)`;
+  const wishlistCount = prefsHydrated ? wishlistIds.length : 0;
+  const wishlistAriaLabel =
+    lang === "ms"
+      ? `Senarai hajat (${wishlistCount} item)`
+      : `Wishlist (${wishlistCount} items)`;
+
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [headerQuery, setHeaderQuery] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const mobilePanelRef = useRef<HTMLDivElement>(null);
   const firstMobileLinkRef = useRef<HTMLAnchorElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const navItems = [
     { href: "/", label: pickText(navCopy.home, lang) },
@@ -59,7 +118,25 @@ export function SiteHeader() {
 
   useEffect(() => {
     setMenuOpen(false);
+    setSearchOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const rafId = window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+    });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [searchOpen]);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -94,7 +171,7 @@ export function SiteHeader() {
       const panelFocusables = mobilePanelRef.current
         ? Array.from(
             mobilePanelRef.current.querySelectorAll<HTMLElement>(
-              'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+              'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
             )
           )
         : [];
@@ -127,13 +204,22 @@ export function SiteHeader() {
     };
   }, [menuOpen]);
 
+  const handleSearchSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const cleaned = headerQuery.trim();
+    setSearchOpen(false);
+    setMenuOpen(false);
+    router.push(
+      cleaned ? `/products?q=${encodeURIComponent(cleaned)}` : "/products"
+    );
+  };
+
   return (
     <>
       <a href="#main-content" className="skip-link">
         {pickText(navCopy.skipToContent, lang)}
       </a>
 
-      {/* Soft backdrop veil separating opened mobile navigation from page content */}
       <button
         type="button"
         tabIndex={-1}
@@ -152,7 +238,7 @@ export function SiteHeader() {
       />
 
       <header className="sticky top-0 z-40 border-b border-control-gray bg-gallery-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8">
+        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-3 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8">
           <Link
             href="/"
             className="inline-flex min-h-[44px] shrink-0 items-center justify-self-start rounded-[10px] py-1 pr-2 transition-opacity hover:opacity-80 active:opacity-65"
@@ -187,7 +273,30 @@ export function SiteHeader() {
             })}
           </nav>
 
-          <div className="hidden items-center gap-2.5 justify-self-end lg:flex">
+          <div className="hidden items-center gap-2 justify-self-end lg:flex">
+            <button
+              type="button"
+              onClick={() => setSearchOpen((prev) => !prev)}
+              aria-expanded={searchOpen}
+              aria-label={lang === "ms" ? "Cari produk" : "Search products"}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-hairline-silver bg-gallery-white text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+            >
+              <SearchIcon />
+            </button>
+
+            <Link
+              href="/products?saved=1"
+              aria-label={wishlistAriaLabel}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full border border-hairline-silver bg-gallery-white px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+            >
+              <HeartIcon filled={wishlistCount > 0} />
+              {wishlistCount > 0 && (
+                <span className="tabular-nums text-[12px] font-semibold text-ink">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
+
             <button
               type="button"
               onClick={openDrawer}
@@ -201,6 +310,7 @@ export function SiteHeader() {
                 </span>
               )}
             </button>
+
             <a
               href={tiktokUrl}
               target="_blank"
@@ -211,7 +321,20 @@ export function SiteHeader() {
             </a>
           </div>
 
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="flex items-center gap-1.5 lg:hidden">
+            <Link
+              href="/products?saved=1"
+              aria-label={wishlistAriaLabel}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-hairline-silver bg-gallery-white px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+            >
+              <HeartIcon filled={wishlistCount > 0} />
+              {wishlistCount > 0 && (
+                <span className="tabular-nums text-[12px] font-semibold text-ink">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
+
             <button
               type="button"
               onClick={() => {
@@ -219,7 +342,7 @@ export function SiteHeader() {
                 openDrawer();
               }}
               aria-label={bagAriaLabel}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-hairline-silver bg-gallery-white px-3 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-hairline-silver bg-gallery-white px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
             >
               <BagIcon />
               {hydrated && totalQuantity > 0 && (
@@ -228,13 +351,14 @@ export function SiteHeader() {
                 </span>
               )}
             </button>
+
             <button
               ref={triggerRef}
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-controls="mobile-nav-panel"
-              className={`inline-flex min-h-[44px] min-w-[84px] items-center justify-center gap-2 rounded-full border px-4 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-200 ease-out active:scale-[0.97] ${
+              className={`inline-flex min-h-[44px] min-w-[80px] items-center justify-center gap-2 rounded-full border px-3.5 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-200 ease-out active:scale-[0.97] ${
                 menuOpen
                   ? "border-ink bg-ink text-gallery-white hover:opacity-90"
                   : "border-steel bg-gallery-white text-ink hover:bg-studio-mist active:bg-control-gray"
@@ -264,6 +388,46 @@ export function SiteHeader() {
           </div>
         </div>
 
+        {/* Desktop quick search strip */}
+        {searchOpen && (
+          <div className="hidden border-t border-hairline-silver bg-gallery-white lg:block">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="mx-auto flex max-w-[1160px] items-center gap-3 px-8 py-3"
+            >
+              <label htmlFor="header-search-input" className="sr-only">
+                {lang === "ms" ? "Cari produk Bylianiesa" : "Search Bylianiesa products"}
+              </label>
+              <input
+                ref={searchInputRef}
+                id="header-search-input"
+                type="search"
+                value={headerQuery}
+                onChange={(e) => setHeaderQuery(e.target.value)}
+                placeholder={
+                  lang === "ms"
+                    ? "Cari produk mengikut nama, kategori, atau SKU..."
+                    : "Search products by name, category, or SKU..."
+                }
+                className="search-input-clean min-h-[44px] flex-1 rounded-full border border-steel bg-studio-mist px-5 text-[14px] text-ink placeholder:text-slate"
+              />
+              <button
+                type="submit"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-5 text-[13px] font-medium text-gallery-white transition-opacity hover:opacity-85"
+              >
+                {lang === "ms" ? "Cari" : "Search"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(false)}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-steel px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist"
+              >
+                {lang === "ms" ? "Tutup" : "Close"}
+              </button>
+            </form>
+          </div>
+        )}
+
         <div
           ref={mobilePanelRef}
           id="mobile-nav-panel"
@@ -283,6 +447,30 @@ export function SiteHeader() {
               }`}
             >
               <div className="mx-auto flex max-w-[1160px] flex-col gap-2">
+                <form onSubmit={handleSearchSubmit} className="mb-1 flex gap-2">
+                  <label htmlFor="mobile-header-search" className="sr-only">
+                    {lang === "ms" ? "Cari produk" : "Search products"}
+                  </label>
+                  <input
+                    id="mobile-header-search"
+                    type="search"
+                    value={headerQuery}
+                    onChange={(e) => setHeaderQuery(e.target.value)}
+                    placeholder={
+                      lang === "ms"
+                        ? "Cari produk atau kategori..."
+                        : "Search products or categories..."
+                    }
+                    className="search-input-clean min-h-[44px] flex-1 rounded-full border border-steel bg-gallery-white px-4 text-[14px] text-ink placeholder:text-slate"
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-ink px-4 text-[13px] font-medium text-gallery-white"
+                  >
+                    {lang === "ms" ? "Cari" : "Search"}
+                  </button>
+                </form>
+
                 {navItems.map((item, idx) => {
                   const isActive =
                     item.href === "/"
@@ -318,6 +506,24 @@ export function SiteHeader() {
                     </Link>
                   );
                 })}
+
+                <div className="mt-1 border-t border-hairline-silver pt-3">
+                  <p className="mb-2 px-1 text-[12px] font-medium text-slate">
+                    {lang === "ms" ? "Kategori Pantas" : "Browse Categories"}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {QUICK_CATEGORIES.map((cat) => (
+                      <Link
+                        key={cat.id}
+                        href={`/products?category=${cat.id}`}
+                        onClick={() => setMenuOpen(false)}
+                        className="inline-flex min-h-[44px] items-center rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist"
+                      >
+                        {lang === "ms" ? cat.ms : cat.en}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
 
                 <a
                   href={tiktokUrl}

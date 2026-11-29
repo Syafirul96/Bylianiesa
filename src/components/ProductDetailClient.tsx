@@ -1,29 +1,75 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
 import { useCart } from "@/context/CartContext";
+import { useStorefrontPrefs } from "@/context/StorefrontPrefsContext";
 import { pickText } from "@/data/content";
 import type { ProductItem } from "@/data/products";
 import {
+  buildDefaultCatalogCategories,
+  getCategoryLabel,
+  type CatalogCategoryRecord,
+} from "@/lib/categoryEngine";
+import {
+  computeDiscountPercentage,
   evaluateProductAvailability,
   formatSenToMyr,
   getActiveVariants,
   validateCustomOptionValues,
 } from "@/lib/productEngine";
 
+function HeartIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 18 18"
+      fill={filled ? "currentColor" : "none"}
+      aria-hidden="true"
+    >
+      <path
+        d="M9 15.1L7.95 14.15C4.22 10.77 1.75 8.53 1.75 5.8C1.75 3.55 3.51 1.8 5.75 1.8C7.02 1.8 8.24 2.39 9 3.32C9.76 2.39 10.98 1.8 12.25 1.8C14.49 1.8 16.25 3.55 16.25 5.8C16.25 8.53 13.78 10.77 10.05 14.16L9 15.1Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function ProductDetailClient({
   product,
   relatedProducts,
+  categories: propCategories,
 }: {
   product: ProductItem;
   relatedProducts: ProductItem[];
+  categories?: CatalogCategoryRecord[];
 }) {
+  const router = useRouter();
   const { lang } = useLanguage();
   const cms = useCmsContent();
   const { addItem, openDrawer } = useCart();
+  const {
+    hydrated: prefsHydrated,
+    recentlyViewedIds,
+    isWishlisted,
+    toggleWishlist,
+    recordRecentlyViewed,
+  } = useStorefrontPrefs();
+
+  const categories = useMemo(
+    () =>
+      propCategories && propCategories.length > 0
+        ? propCategories
+        : buildDefaultCatalogCategories(),
+    [propCategories]
+  );
+
   const productsCopy = cms.siteCopy.productsPage;
   const tiktokUrl = cms.links.tiktokUrl;
 
@@ -37,6 +83,10 @@ export function ProductDetailClient({
   const [touchedOptions, setTouchedOptions] = useState<Record<string, boolean>>({});
   const [addFeedback, setAddFeedback] = useState<string | null>(null);
 
+  useEffect(() => {
+    recordRecentlyViewed(product.id);
+  }, [product.id, recordRecentlyViewed]);
+
   const selectedVariant = useMemo(
     () =>
       activeVariants.find((v) => v.variantId === selectedVariantId) ??
@@ -45,9 +95,64 @@ export function ProductDetailClient({
     [activeVariants, selectedVariantId]
   );
 
+  // Extract real size and colour attributes strictly from DB variants
+  const distinctSizes = useMemo(() => {
+    const list: string[] = [];
+    for (const v of activeVariants) {
+      const sz = v.sizeLabel?.trim();
+      if (sz && !list.includes(sz)) list.push(sz);
+    }
+    return list;
+  }, [activeVariants]);
+
+  const distinctColors = useMemo(() => {
+    const map = new Map<string, string | null>();
+    for (const v of activeVariants) {
+      const col = v.colorLabel?.trim();
+      if (col && !map.has(col)) {
+        map.set(col, v.colorHex ?? null);
+      }
+    }
+    return Array.from(map.entries()).map(([label, hex]) => ({ label, hex }));
+  }, [activeVariants]);
+
+  const usesAttributeSelectors =
+    distinctSizes.length > 0 || distinctColors.length > 0;
+
+  const handleSelectSize = (size: string) => {
+    const currentColor = selectedVariant?.colorLabel?.trim() || null;
+    const exactMatch =
+      activeVariants.find(
+        (v) =>
+          v.sizeLabel?.trim() === size &&
+          (!currentColor || v.colorLabel?.trim() === currentColor)
+      ) ?? activeVariants.find((v) => v.sizeLabel?.trim() === size);
+    if (exactMatch) setSelectedVariantId(exactMatch.variantId);
+  };
+
+  const handleSelectColor = (color: string) => {
+    const currentSize = selectedVariant?.sizeLabel?.trim() || null;
+    const exactMatch =
+      activeVariants.find(
+        (v) =>
+          v.colorLabel?.trim() === color &&
+          (!currentSize || v.sizeLabel?.trim() === currentSize)
+      ) ?? activeVariants.find((v) => v.colorLabel?.trim() === color);
+    if (exactMatch) setSelectedVariantId(exactMatch.variantId);
+  };
+
   const availability = useMemo(
     () => evaluateProductAvailability(product, selectedVariant),
     [product, selectedVariant]
+  );
+
+  const discountPct = useMemo(
+    () =>
+      computeDiscountPercentage(
+        availability.effectivePriceSen,
+        availability.effectiveCompareAtPriceSen
+      ),
+    [availability.effectivePriceSen, availability.effectiveCompareAtPriceSen]
   );
 
   const customValidation = useMemo(
@@ -62,10 +167,25 @@ export function ProductDetailClient({
   const productName = lang === "ms" ? product.nameMs : product.nameEn;
   const productDescription =
     lang === "ms" ? product.descriptionMs : product.descriptionEn;
-  const categoryLabel = pickText(
-    productsCopy.categories[product.categoryId],
-    lang
-  );
+  const categoryLabel = getCategoryLabel(categories, product.categoryId, lang);
+  const subcategoryLabel = product.subcategoryId
+    ? getCategoryLabel(categories, product.subcategoryId, lang)
+    : "";
+
+  const savedInWishlist = prefsHydrated && isWishlisted(product.id);
+
+  const recentlyViewedProducts = useMemo(() => {
+    if (!prefsHydrated || recentlyViewedIds.length === 0) return [];
+    const byId = new Map(
+      cms.products
+        .filter((p) => p.status === "active" && !p.archivedAt && p.id !== product.id)
+        .map((p) => [p.id, p])
+    );
+    return recentlyViewedIds
+      .map((id) => byId.get(id))
+      .filter((p): p is ProductItem => Boolean(p))
+      .slice(0, 4);
+  }, [prefsHydrated, recentlyViewedIds, cms.products, product.id]);
 
   const contactTopic =
     product.categoryId === "custom"
@@ -149,9 +269,9 @@ export function ProductDetailClient({
   );
   const clampedQuantity = Math.min(quantity, maxPurchaseQty);
 
-  const handleAddToCart = () => {
+  const commitItemToCart = (): boolean => {
     setAddFeedback(null);
-    if (!availability.websitePurchasable) return;
+    if (!availability.websitePurchasable) return false;
 
     if (!customValidation.ok) {
       const allTouched: Record<string, boolean> = {};
@@ -163,7 +283,7 @@ export function ProductDetailClient({
       if (firstErrId) {
         document.getElementById(`custom-opt-${firstErrId}`)?.focus();
       }
-      return;
+      return false;
     }
 
     const res = addItem({
@@ -181,7 +301,19 @@ export function ProductDetailClient({
           : `Bag quantity capped at available stock (${availability.effectiveStockQuantity}).`
       );
     }
-    openDrawer();
+    return true;
+  };
+
+  const handleAddToCart = () => {
+    if (commitItemToCart()) {
+      openDrawer();
+    }
+  };
+
+  const handleBuyNow = () => {
+    if (commitItemToCart()) {
+      router.push("/checkout");
+    }
   };
 
   const cartButtonLabel = (() => {
@@ -189,9 +321,7 @@ export function ProductDetailClient({
       return lang === "ms" ? "Stok Habis" : "Out of Stock";
     }
     if (availability.state === "price_unset") {
-      return lang === "ms"
-        ? "Harga Belum Ditetapkan"
-        : "Price Not Set Yet";
+      return lang === "ms" ? "Harga Belum Ditetapkan" : "Price Not Set Yet";
     }
     return lang === "ms" ? "Tambah ke Troli" : "Add to Bag";
   })();
@@ -199,6 +329,7 @@ export function ProductDetailClient({
   return (
     <div className="bg-gallery-white">
       <section className="mx-auto max-w-[1160px] px-4 pb-12 pt-8 sm:px-6 sm:pt-12 lg:px-8 lg:pb-16">
+        {/* Breadcrumb */}
         <nav
           aria-label={lang === "ms" ? "Jejak halaman" : "Breadcrumb"}
           className="mb-6 flex flex-wrap items-center gap-2 text-[13px] text-slate"
@@ -218,11 +349,22 @@ export function ProductDetailClient({
           </Link>
           <span aria-hidden="true">/</span>
           <Link
-            href={`/products?category=${product.categoryId}`}
+            href={`/products?category=${encodeURIComponent(product.categoryId)}`}
             className="inline-flex min-h-[44px] items-center text-slate transition-colors hover:text-apple-blue"
           >
             {categoryLabel}
           </Link>
+          {product.subcategoryId && subcategoryLabel && (
+            <>
+              <span aria-hidden="true">/</span>
+              <Link
+                href={`/products?category=${encodeURIComponent(product.categoryId)}&subcategory=${encodeURIComponent(product.subcategoryId)}`}
+                className="inline-flex min-h-[44px] items-center text-slate transition-colors hover:text-apple-blue"
+              >
+                {subcategoryLabel}
+              </Link>
+            </>
+          )}
           <span aria-hidden="true">/</span>
           <span aria-current="page" className="font-medium text-ink">
             {productName}
@@ -230,9 +372,9 @@ export function ProductDetailClient({
         </nav>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-12">
-          {/* Product Gallery */}
+          {/* Multi-Image Gallery */}
           <div className="space-y-4 lg:col-span-7">
-            <div className="overflow-hidden rounded-[28px] bg-studio-mist">
+            <div className="relative overflow-hidden rounded-[28px] bg-studio-mist">
               {activeImage && (
                 <img
                   src={activeImage.url}
@@ -248,6 +390,40 @@ export function ProductDetailClient({
                     activeImage.position ?? "object-center"
                   }`}
                 />
+              )}
+
+              {product.images.length > 1 && (
+                <>
+                  <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedImageIdx((prev) =>
+                          prev === 0 ? product.images.length - 1 : prev - 1
+                        )
+                      }
+                      aria-label={lang === "ms" ? "Gambar sebelumnya" : "Previous image"}
+                      className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border border-hairline-silver bg-gallery-white/95 text-ink transition-colors hover:bg-studio-mist"
+                    >
+                      <span aria-hidden="true">&larr;</span>
+                    </button>
+                    <span className="rounded-full border border-hairline-silver bg-gallery-white/95 px-3 py-1.5 text-[12px] font-medium tabular-nums text-ink">
+                      {`${safeImageIdx + 1} / ${product.images.length}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedImageIdx((prev) =>
+                          (prev + 1) % product.images.length
+                        )
+                      }
+                      aria-label={lang === "ms" ? "Gambar seterusnya" : "Next image"}
+                      className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border border-hairline-silver bg-gallery-white/95 text-ink transition-colors hover:bg-studio-mist"
+                    >
+                      <span aria-hidden="true">&rarr;</span>
+                    </button>
+                  </div>
+                </>
               )}
             </div>
 
@@ -282,6 +458,8 @@ export function ProductDetailClient({
                         aria-hidden="true"
                         width={96}
                         height={72}
+                        loading="lazy"
+                        decoding="async"
                         className="block h-[54px] w-[72px] rounded-[8px] bg-studio-mist object-cover"
                       />
                     </button>
@@ -291,10 +469,25 @@ export function ProductDetailClient({
             )}
           </div>
 
-          {/* Product Summary & Hybrid Purchase Interface */}
+          {/* Product Summary & Purchase Interface */}
           <div className="space-y-6 lg:col-span-5">
             <div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold">
+              <div className="flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+                {product.newArrival && (
+                  <span className="rounded-full bg-ink px-2.5 py-0.5 text-gallery-white">
+                    {lang === "ms" ? "Terbaharu" : "New Arrival"}
+                  </span>
+                )}
+                {product.bestSeller && (
+                  <span className="rounded-full border border-hairline-silver bg-studio-mist px-2.5 py-0.5 text-launch-orange">
+                    {lang === "ms" ? "Terlaris" : "Best Seller"}
+                  </span>
+                )}
+                {discountPct !== null && (
+                  <span className="rounded-full bg-pricing-blue px-2.5 py-0.5 tabular-nums text-gallery-white">
+                    {`-${discountPct}%`}
+                  </span>
+                )}
                 {product.launchTag && (
                   <span className="text-launch-orange">
                     {pickText(product.launchTag, lang)}
@@ -303,11 +496,32 @@ export function ProductDetailClient({
                 <span className="text-slate">{purchaseChannelText}</span>
               </div>
 
-              <h1 className="type-section-heading mt-2 text-ink">
-                {productName}
-              </h1>
+              <div className="mt-2 flex items-start justify-between gap-3">
+                <h1 className="type-section-heading text-ink">{productName}</h1>
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(product.id)}
+                  aria-pressed={savedInWishlist}
+                  aria-label={
+                    savedInWishlist
+                      ? lang === "ms"
+                        ? "Buang daripada senarai hajat"
+                        : "Remove from wishlist"
+                      : lang === "ms"
+                        ? "Simpan ke senarai hajat"
+                        : "Save to wishlist"
+                  }
+                  className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    savedInWishlist
+                      ? "border-ink bg-ink text-gallery-white"
+                      : "border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+                  }`}
+                >
+                  <HeartIcon filled={savedInWishlist} />
+                </button>
+              </div>
 
-              <p className="mt-2 text-[13px] text-slate tabular-nums">
+              <p className="mt-1.5 text-[13px] tabular-nums text-slate">
                 {`SKU: ${availability.effectiveSku}`}
               </p>
 
@@ -315,11 +529,11 @@ export function ProductDetailClient({
               <div className="mt-4">
                 {availability.effectivePriceSen !== null ? (
                   <div className="flex flex-wrap items-baseline gap-3">
-                    <p className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink tabular-nums">
+                    <p className="text-[28px] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-ink">
                       {formatSenToMyr(availability.effectivePriceSen)}
                     </p>
                     {availability.effectiveCompareAtPriceSen !== null && (
-                      <p className="text-[16px] text-slate line-through tabular-nums">
+                      <p className="text-[16px] tabular-nums text-slate line-through">
                         {formatSenToMyr(availability.effectiveCompareAtPriceSen)}
                       </p>
                     )}
@@ -349,8 +563,108 @@ export function ProductDetailClient({
               </div>
             </div>
 
-            {/* Variant Selector (rendered only when active variants exist) */}
-            {activeVariants.length > 0 && (
+            {/* DB-Driven Size & Colour Selectors (only displayed when variants have real size/colour in DB) */}
+            {activeVariants.length > 0 && usesAttributeSelectors && (
+              <div className="space-y-4 border-t border-hairline-silver pt-5">
+                {distinctSizes.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-[14px] font-semibold text-ink">
+                      {lang === "ms" ? "Saiz" : "Size"}
+                      {selectedVariant?.sizeLabel ? (
+                        <span className="ml-2 font-normal text-slate">
+                          {selectedVariant.sizeLabel}
+                        </span>
+                      ) : null}
+                    </p>
+                    <div
+                      role="group"
+                      aria-label={lang === "ms" ? "Pilih saiz" : "Select size"}
+                      className="flex flex-wrap gap-2"
+                    >
+                      {distinctSizes.map((size) => {
+                        const isSelected =
+                          selectedVariant?.sizeLabel?.trim() === size;
+                        const hasStock = activeVariants.some(
+                          (v) =>
+                            v.sizeLabel?.trim() === size &&
+                            (product.purchaseMode === "live_only" ||
+                              v.stockQuantity > 0)
+                        );
+                        return (
+                          <button
+                            key={size}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => handleSelectSize(size)}
+                            className={`min-h-[44px] rounded-full px-4 py-2 text-[14px] font-medium transition-colors ${
+                              isSelected
+                                ? "bg-ink text-gallery-white"
+                                : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+                            } ${!hasStock && !isSelected ? "opacity-65" : ""}`}
+                          >
+                            {size}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {distinctColors.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-[14px] font-semibold text-ink">
+                      {lang === "ms" ? "Warna" : "Colour"}
+                      {selectedVariant?.colorLabel ? (
+                        <span className="ml-2 font-normal text-slate">
+                          {selectedVariant.colorLabel}
+                        </span>
+                      ) : null}
+                    </p>
+                    <div
+                      role="group"
+                      aria-label={lang === "ms" ? "Pilih warna" : "Select colour"}
+                      className="flex flex-wrap gap-2"
+                    >
+                      {distinctColors.map((col) => {
+                        const isSelected =
+                          selectedVariant?.colorLabel?.trim() === col.label;
+                        const hasStock = activeVariants.some(
+                          (v) =>
+                            v.colorLabel?.trim() === col.label &&
+                            (product.purchaseMode === "live_only" ||
+                              v.stockQuantity > 0)
+                        );
+                        return (
+                          <button
+                            key={col.label}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => handleSelectColor(col.label)}
+                            className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-[14px] font-medium transition-colors ${
+                              isSelected
+                                ? "bg-ink text-gallery-white"
+                                : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+                            } ${!hasStock && !isSelected ? "opacity-65" : ""}`}
+                          >
+                            {col.hex && (
+                              <span
+                                aria-hidden="true"
+                                style={{ backgroundColor: col.hex }}
+                                className="h-3.5 w-3.5 shrink-0 rounded-full border border-hairline-silver"
+                              />
+                            )}
+                            <span>{col.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Standard Variant Selector (rendered when active variants exist without size/colour attributes) */}
+            {activeVariants.length > 0 && !usesAttributeSelectors && (
               <div className="border-t border-hairline-silver pt-5">
                 <p className="mb-2.5 text-[14px] font-semibold text-ink">
                   {lang === "ms" ? "Pilih variasi" : "Select option"}
@@ -361,15 +675,20 @@ export function ProductDetailClient({
                   className="flex flex-wrap gap-2"
                 >
                   {activeVariants.map((variant) => {
-                    const isSelected = selectedVariant?.variantId === variant.variantId;
+                    const isSelected =
+                      selectedVariant?.variantId === variant.variantId;
                     const variantLabel =
-                      lang === "ms" ? variant.variantNameMs : variant.variantNameEn;
+                      lang === "ms"
+                        ? variant.variantNameMs
+                        : variant.variantNameEn;
                     const variantOutOfStock =
                       product.purchaseMode !== "live_only" &&
                       variant.stockQuantity <= 0;
                     const adjText =
                       variant.priceAdjustmentSen !== 0
-                        ? ` (${formatSenToMyr(variant.priceAdjustmentSen, { signed: true })})`
+                        ? ` (${formatSenToMyr(variant.priceAdjustmentSen, {
+                            signed: true,
+                          })})`
                         : "";
 
                     return (
@@ -397,7 +716,7 @@ export function ProductDetailClient({
               </div>
             )}
 
-            {/* Custom Options Inputs (rendered only when configured) */}
+            {/* Custom Options Inputs */}
             {product.customOptions.length > 0 && (
               <div className="space-y-4 border-t border-hairline-silver pt-5">
                 <p className="text-[14px] font-semibold text-ink">
@@ -433,7 +752,7 @@ export function ProductDetailClient({
                                 : "(Optional)"}
                           </span>
                         </label>
-                        <span className="text-[12px] text-slate tabular-nums">
+                        <span className="text-[12px] tabular-nums text-slate">
                           {`${val.length} / ${opt.maxLength}`}
                         </span>
                       </div>
@@ -576,18 +895,33 @@ export function ProductDetailClient({
                     </div>
                   )}
 
-                  <button
-                    type="button"
-                    disabled={!availability.websitePurchasable}
-                    onClick={handleAddToCart}
-                    className={`inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-6 py-3 text-[15px] font-medium transition-colors ${
-                      availability.websitePurchasable
-                        ? "bg-pricing-blue text-gallery-white hover:bg-apple-blue active:opacity-90"
-                        : "bg-control-gray text-disabled-ink"
-                    }`}
-                  >
-                    {cartButtonLabel}
-                  </button>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={!availability.websitePurchasable}
+                      onClick={handleAddToCart}
+                      className={`inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-5 py-3 text-[15px] font-medium transition-colors ${
+                        availability.websitePurchasable
+                          ? "bg-pricing-blue text-gallery-white hover:bg-apple-blue active:opacity-90"
+                          : "bg-control-gray text-disabled-ink"
+                      }`}
+                    >
+                      {cartButtonLabel}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!availability.websitePurchasable}
+                      onClick={handleBuyNow}
+                      className={`inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-5 py-3 text-[15px] font-medium transition-colors ${
+                        availability.websitePurchasable
+                          ? "bg-ink text-gallery-white hover:opacity-85"
+                          : "bg-control-gray text-disabled-ink"
+                      }`}
+                    >
+                      {lang === "ms" ? "Beli Sekarang" : "Buy Now"}
+                    </button>
+                  </div>
 
                   {addFeedback && (
                     <p
@@ -610,6 +944,20 @@ export function ProductDetailClient({
                   )}
                 </>
               )}
+
+              {/* Clear Shipping & Payment Info */}
+              <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4 text-[13px] text-slate">
+                <p className="font-semibold text-ink">
+                  {lang === "ms"
+                    ? "Penghantaran Seluruh Malaysia"
+                    : "Malaysia-Wide Postage"}
+                </p>
+                <p className="mt-1 leading-relaxed">
+                  {lang === "ms"
+                    ? "Penghantaran ke Semenanjung Malaysia serta Sabah & Sarawak. Kadar penghantaran dikira secara automatik mengikut poskod semasa semakan troli atau pembayaran."
+                    : "Delivering across Peninsular Malaysia and Sabah & Sarawak. Shipping rates are calculated automatically by postcode in your bag and at checkout."}
+                </p>
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <Link
@@ -672,6 +1020,15 @@ export function ProductDetailClient({
             <dl className="mt-5 divide-y divide-hairline-silver">
               <div className="py-3.5">
                 <dt className="text-[12px] font-semibold text-slate">
+                  {lang === "ms" ? "Kategori" : "Category"}
+                </dt>
+                <dd className="mt-1 text-[15px] text-ink">
+                  {categoryLabel}
+                  {subcategoryLabel ? ` / ${subcategoryLabel}` : ""}
+                </dd>
+              </div>
+              <div className="py-3.5">
+                <dt className="text-[12px] font-semibold text-slate">
                   {pickText(productsCopy.specsLabels.material, lang)}
                 </dt>
                 <dd className="mt-1 text-[15px] text-ink">
@@ -702,14 +1059,6 @@ export function ProductDetailClient({
                   {purchaseChannelText}
                 </dd>
               </div>
-              <div className="py-3.5">
-                <dt className="text-[12px] font-semibold text-slate">
-                  {lang === "ms" ? "Penghantaran" : "Postage"}
-                </dt>
-                <dd className="mt-1 text-[15px] text-ink">
-                  Postage from Malaysia
-                </dd>
-              </div>
             </dl>
           </div>
         </div>
@@ -719,7 +1068,7 @@ export function ProductDetailClient({
       {relatedProducts.length > 0 && (
         <section
           aria-labelledby="related-products-heading"
-          className="bg-gallery-white py-12 sm:py-16 lg:py-[90px]"
+          className="bg-gallery-white py-12 sm:py-16 lg:py-[72px]"
         >
           <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -727,7 +1076,7 @@ export function ProductDetailClient({
                 id="related-products-heading"
                 className="type-feature-heading text-ink"
               >
-                {lang === "ms" ? "Koleksi berkaitan" : "More from the catalog"}
+                {lang === "ms" ? "Produk berkaitan" : "Related products"}
               </h2>
               <Link
                 href="/products"
@@ -744,12 +1093,12 @@ export function ProductDetailClient({
                 return (
                   <article
                     key={rel.id}
-                    className="flex flex-col justify-between overflow-hidden rounded-[28px] bg-studio-mist p-5 sm:p-6"
+                    className="flex flex-col justify-between overflow-hidden rounded-[24px] border border-hairline-silver bg-studio-mist p-5 sm:p-6"
                   >
                     <div>
                       <Link
                         href={`/products/${rel.slug}`}
-                        className="block overflow-hidden rounded-[10px] bg-gallery-white"
+                        className="block overflow-hidden rounded-[12px] bg-gallery-white"
                       >
                         <img
                           src={rel.image}
@@ -757,12 +1106,13 @@ export function ProductDetailClient({
                           width={rel.imageWidth}
                           height={rel.imageHeight}
                           loading="lazy"
+                          decoding="async"
                           className={`block aspect-[4/3] w-full object-cover ${
                             rel.imagePosition ?? "object-center"
                           }`}
                         />
                       </Link>
-                      <h3 className="mt-4 text-[19px] font-semibold leading-snug tracking-[-0.015em] text-ink">
+                      <h3 className="mt-4 text-[18px] font-semibold leading-snug tracking-[-0.015em] text-ink">
                         <Link
                           href={`/products/${rel.slug}`}
                           className="transition-colors hover:text-apple-blue"
@@ -770,7 +1120,7 @@ export function ProductDetailClient({
                           {relName}
                         </Link>
                       </h3>
-                      <p className="mt-1.5 text-[15px] font-semibold text-ink tabular-nums">
+                      <p className="mt-1.5 text-[15px] font-semibold tabular-nums text-ink">
                         {relAvail.effectivePriceSen !== null
                           ? formatSenToMyr(relAvail.effectivePriceSen)
                           : pickText(rel.price, lang)}
@@ -786,6 +1136,60 @@ export function ProductDetailClient({
                       </Link>
                     </div>
                   </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Recently Viewed Products */}
+      {recentlyViewedProducts.length > 0 && (
+        <section
+          aria-labelledby="pdp-recent-heading"
+          className="border-t border-hairline-silver bg-studio-mist py-12 sm:py-14"
+        >
+          <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
+            <h2
+              id="pdp-recent-heading"
+              className="text-[22px] font-semibold tracking-[-0.015em] text-ink"
+            >
+              {lang === "ms" ? "Baru Dilihat" : "Recently Viewed"}
+            </h2>
+            <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {recentlyViewedProducts.map((item) => {
+                const avail = evaluateProductAvailability(
+                  item,
+                  getActiveVariants(item)[0] ?? null
+                );
+                return (
+                  <Link
+                    key={item.id}
+                    href={`/products/${item.slug}`}
+                    className="group overflow-hidden rounded-[18px] border border-hairline-silver bg-gallery-white transition-colors hover:border-steel"
+                  >
+                    <div className="overflow-hidden bg-studio-mist">
+                      <img
+                        src={item.image}
+                        alt={pickText(item.imageAlt, lang)}
+                        width={item.imageWidth}
+                        height={item.imageHeight}
+                        loading="lazy"
+                        decoding="async"
+                        className="block aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    </div>
+                    <div className="p-3.5">
+                      <p className="line-clamp-1 text-[14px] font-semibold text-ink">
+                        {pickText(item.name, lang)}
+                      </p>
+                      <p className="mt-1 text-[13px] font-medium tabular-nums text-slate">
+                        {avail.effectivePriceSen !== null
+                          ? formatSenToMyr(avail.effectivePriceSen)
+                          : pickText(item.price, lang)}
+                      </p>
+                    </div>
+                  </Link>
                 );
               })}
             </div>
