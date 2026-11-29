@@ -92,3 +92,28 @@ export async function setCachedJson(
     // Ignore cache write errors; Neon PostgreSQL remains authoritative.
   }
 }
+
+/**
+ * Acquires a short-lived distributed lock via Upstash Redis SET NX EX.
+ * Returns true if acquired (or if Redis is not configured, letting PostgreSQL UNIQUE index enforce idempotency).
+ */
+export async function acquireShortLock(
+  key: string,
+  ttlSeconds: number
+): Promise<boolean> {
+  const creds = resolveUpstashCredentials();
+  if (!creds) return true;
+  const res = await runRedisCommand([
+    "SET",
+    key,
+    "1",
+    "NX",
+    "EX",
+    String(Math.max(5, Math.min(120, ttlSeconds))),
+  ]);
+  return res === "OK";
+}
+
+export async function releaseShortLock(key: string): Promise<void> {
+  await runRedisCommand(["DEL", key]);
+}

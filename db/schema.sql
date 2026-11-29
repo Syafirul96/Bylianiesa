@@ -182,6 +182,7 @@ CREATE INDEX IF NOT EXISTS catalog_categories_parent_sort_idx ON catalog_categor
 CREATE TABLE IF NOT EXISTS orders (
   order_number TEXT PRIMARY KEY,
   access_token TEXT NOT NULL,
+  idempotency_key TEXT NULL,
   status TEXT NOT NULL DEFAULT 'pending_payment',
   payment_status TEXT NOT NULL DEFAULT 'unpaid',
   payment_provider TEXT NOT NULL DEFAULT 'bayarcash',
@@ -189,6 +190,7 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_intent_id TEXT NULL,
   payment_transaction_id TEXT NULL,
   payment_url TEXT NULL,
+  payment_expires_at TIMESTAMPTZ NULL,
   currency TEXT NOT NULL DEFAULT 'MYR',
   subtotal_sen INTEGER NOT NULL,
   shipping_sen INTEGER NOT NULL,
@@ -210,14 +212,15 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT orders_number_check CHECK (order_number ~ '^[A-Z0-9-]{6,30}$'),
-  CONSTRAINT orders_status_check CHECK (status IN ('pending_payment', 'paid', 'failed', 'cancelled', 'processing', 'shipped', 'completed', 'refunded')),
-  CONSTRAINT orders_payment_status_check CHECK (payment_status IN ('unpaid', 'pending', 'paid', 'failed', 'cancelled', 'abandoned')),
+  CONSTRAINT orders_status_check CHECK (status IN ('pending_payment', 'paid', 'failed', 'cancelled', 'expired', 'processing', 'shipped', 'completed', 'refunded')),
+  CONSTRAINT orders_payment_status_check CHECK (payment_status IN ('unpaid', 'pending', 'paid', 'failed', 'cancelled', 'abandoned', 'expired')),
   CONSTRAINT orders_channel_check CHECK (payment_channel IS NULL OR payment_channel IN (1, 5, 6)),
   CONSTRAINT orders_subtotal_check CHECK (subtotal_sen > 0 AND subtotal_sen <= 100000000),
   CONSTRAINT orders_shipping_check CHECK (shipping_sen >= 0 AND shipping_sen <= 10000000),
   CONSTRAINT orders_total_check CHECK (total_sen = subtotal_sen + shipping_sen)
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS orders_idempotency_key_uidx ON orders (idempotency_key) WHERE idempotency_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status, payment_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_payment_intent_idx ON orders (payment_intent_id);
@@ -251,8 +254,10 @@ CREATE TABLE IF NOT EXISTS payment_transactions (
   order_number TEXT NOT NULL REFERENCES orders(order_number) ON DELETE CASCADE,
   provider TEXT NOT NULL DEFAULT 'bayarcash',
   transaction_id TEXT NOT NULL,
+  merchant_reference TEXT NOT NULL DEFAULT '',
   payment_intent_id TEXT NULL,
   payment_channel INTEGER NULL,
+  currency TEXT NOT NULL DEFAULT 'MYR',
   status_code INTEGER NOT NULL,
   status_description TEXT NOT NULL DEFAULT '',
   amount_sen INTEGER NOT NULL,
@@ -266,3 +271,17 @@ CREATE TABLE IF NOT EXISTS payment_transactions (
 );
 
 CREATE INDEX IF NOT EXISTS payment_transactions_order_idx ON payment_transactions (order_number, created_at DESC);
+CREATE INDEX IF NOT EXISTS payment_transactions_status_created_idx ON payment_transactions (status_code, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS admin_activity_logs (
+  id BIGSERIAL PRIMARY KEY,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target_type TEXT NOT NULL,
+  target_id TEXT NULL,
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT admin_activity_details_is_object CHECK (jsonb_typeof(details) = 'object')
+);
+
+CREATE INDEX IF NOT EXISTS admin_activity_logs_created_idx ON admin_activity_logs (created_at DESC);

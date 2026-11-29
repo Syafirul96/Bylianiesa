@@ -1,12 +1,19 @@
 import crypto from "node:crypto";
 import {
+  DEFAULT_PAYMENT_EXPIRY_MINUTES,
   isBayarcashTransactionSuccessful,
+  isOrderPaymentExpired,
+  isValidBayarcashCurrency,
   mapBayarcashStatusCode,
   type ApprovedBayarcashChannelId,
 } from "@/lib/bayarcash";
 import type { ValidatedCartLineItem } from "@/lib/cartEngine";
 import { invalidateCatalogCache } from "@/lib/catalogCache";
-import { ensureNeonSchema, getNeonConnectionString, parseNeonTimestamp } from "@/lib/neonDb";
+import {
+  ensureNeonSchema,
+  getNeonConnectionString,
+  parseNeonTimestamp,
+} from "@/lib/neonDb";
 import type { ShippingQuoteResult } from "@/lib/shippingEngine";
 
 export type OrderLifecycleStatus =
@@ -14,6 +21,7 @@ export type OrderLifecycleStatus =
   | "paid"
   | "failed"
   | "cancelled"
+  | "expired"
   | "processing"
   | "shipped"
   | "completed"
@@ -25,7 +33,8 @@ export type OrderPaymentStatus =
   | "paid"
   | "failed"
   | "cancelled"
-  | "abandoned";
+  | "abandoned"
+  | "expired";
 
 export interface OrderItemRecord {
   productId: string;
@@ -45,6 +54,7 @@ export interface OrderItemRecord {
 export interface OrderRecord {
   orderNumber: string;
   accessToken: string;
+  idempotencyKey: string | null;
   status: OrderLifecycleStatus;
   paymentStatus: OrderPaymentStatus;
   paymentProvider: string;
@@ -52,6 +62,7 @@ export interface OrderRecord {
   paymentIntentId: string | null;
   paymentTransactionId: string | null;
   paymentUrl: string | null;
+  paymentExpiresAt: string | null;
   currency: string;
   subtotalSen: number;
   shippingSen: number;
@@ -75,6 +86,83 @@ export interface OrderRecord {
   items: OrderItemRecord[];
 }
 
+export interface PaymentTransactionAdminRecord {
+  id: number;
+  orderNumber: string;
+  provider: string;
+  transactionId: string;
+  merchantReference: string;
+  paymentIntentId: string | null;
+  paymentChannel: number | null;
+  currency: string;
+  statusCode: number;
+  statusDescription: string;
+  mappedStatus: "successful" | "pending" | "failed" | "expired";
+  amountSen: number;
+  verifiedChecksum: boolean;
+  verifiedViaApi: boolean;
+  customerName: string;
+  customerEmail: string;
+  orderStatus: string;
+  orderPaymentStatus: string;
+  createdAt: string;
+}
+
+export interface AdminCustomerSummary {
+  customerEmail: string;
+  customerName: string;
+  customerPhone: string;
+  shippingState: string;
+  shippingCity: string;
+  orderCount: number;
+  paidOrderCount: number;
+  totalSpentSen: number;
+  lastOrderAt: string;
+  recentOrderNumbers: string[];
+}
+
+export interface AdminActivityLogRecord {
+  id: number;
+  actor: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AdminAnalyticsOverview {
+  range: string;
+  fromIso: string | null;
+  toIso: string | null;
+  kpis: {
+    totalRevenueSen: number;
+    totalOrders: number;
+    pendingOrders: number;
+    paidOrders: number;
+    failedPayments: number;
+    expiredPayments: number;
+    totalCustomers: number;
+    averageOrderValueSen: number;
+    paymentSuccessRatePct: number;
+  };
+  bestSellingProducts: Array<{
+    productId: string;
+    nameEn: string;
+    sku: string;
+    unitsSold: number;
+    revenueSen: number;
+  }>;
+  dailyTrends: Array<{
+    day: string;
+    orders: number;
+    paidOrders: number;
+    revenueSen: number;
+  }>;
+  recentOrders: Array<Omit<OrderRecord, "accessToken">>;
+  recentTransactions: PaymentTransactionAdminRecord[];
+}
+
 export interface CreateOrderCustomerInput {
   customerName: string;
   customerEmail: string;
@@ -86,6 +174,7 @@ export interface CreateOrderCustomerInput {
   shippingPostcode: string;
   customerNotes: string;
   paymentChannel: ApprovedBayarcashChannelId;
+  idempotencyKey?: string | null;
 }
 
 export function generateOrderNumber(): string {
@@ -94,18 +183,29 @@ export function generateOrderNumber(): string {
   const m = String(now.getUTCMonth() + 1).padStart(2, "0");
   const d = String(now.getUTCDate()).padStart(2, "0");
   const rand = crypto.randomBytes(3).toString("hex").toUpperCase();
-  return `BYL-${y}${m}${d}-${rand}`; // 19 chars (strictly <= 30 chars for Bayarcash)
+  return `BYL-${y}${m}${d}-${rand}`;
 }
 
 function hydrateOrderRow(
   row: Record<string, unknown>,
   items: OrderItemRecord[]
 ): OrderRecord {
+  const paymentExpiresAt = parseNeonTimestamp(row.payment_expires_at);
+  let status = row.status as OrderLifecycleStatus;
+  let paymentStatus = row.payment_status as OrderPaymentStatus;
+
+  if (isOrderPaymentExpired(paymentExpiresAt, paymentStatus)) {
+    status = "expired";
+    paymentStatus = "expired";
+  }
+
   return {
     orderNumber: String(row.order_number),
     accessToken: String(row.access_token || ""),
-    status: row.status as OrderLifecycleStatus,
-    paymentStatus: row.payment_status as OrderPaymentStatus,
+    idempotencyKey:
+      typeof row.idempotency_key === "string" ? row.idempotency_key : null,
+    status,
+    paymentStatus,
     paymentProvider: String(row.payment_provider || "bayarcash"),
     paymentChannel:
       typeof row.payment_channel === "number" ? row.payment_channel : null,
@@ -116,6 +216,7 @@ function hydrateOrderRow(
         ? row.payment_transaction_id
         : null,
     paymentUrl: typeof row.payment_url === "string" ? row.payment_url : null,
+    paymentExpiresAt,
     currency: String(row.currency || "MYR"),
     subtotalSen: Number(row.subtotal_sen) || 0,
     shippingSen: Number(row.shipping_sen) || 0,
@@ -176,6 +277,44 @@ function hydrateItemRow(row: Record<string, unknown>): OrderItemRecord {
   };
 }
 
+export async function syncExpiredPendingOrders(): Promise<void> {
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) return;
+  try {
+    const sql = await ensureNeonSchema(neonUrl);
+    await sql`
+      UPDATE orders
+      SET status = 'expired',
+          payment_status = 'expired',
+          updated_at = NOW()
+      WHERE payment_status IN ('unpaid', 'pending')
+        AND payment_expires_at IS NOT NULL
+        AND payment_expires_at < NOW()
+    `;
+  } catch {
+    // Non-fatal background expiry sweep
+  }
+}
+
+export async function getOrderByIdempotencyKey(
+  idempotencyKey: string
+): Promise<OrderRecord | null> {
+  const cleaned = idempotencyKey.trim();
+  if (!cleaned) return null;
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) return null;
+  const sql = await ensureNeonSchema(neonUrl);
+  const rows = (await sql`
+    SELECT * FROM orders WHERE idempotency_key = ${cleaned} LIMIT 1
+  `) as Record<string, unknown>[];
+  if (rows.length === 0) return null;
+  const orderNumber = String(rows[0].order_number);
+  const itemRows = (await sql`
+    SELECT * FROM order_items WHERE order_number = ${orderNumber} ORDER BY id ASC
+  `) as Record<string, unknown>[];
+  return hydrateOrderRow(rows[0], itemRows.map(hydrateItemRow));
+}
+
 export async function createPendingOrder(params: {
   items: ValidatedCartLineItem[];
   subtotalSen: number;
@@ -198,8 +337,13 @@ export async function createPendingOrder(params: {
   const accessToken = crypto.randomBytes(20).toString("hex");
   const shippingSen = params.shippingQuote.shippingSen;
   const totalSen = params.subtotalSen + shippingSen;
-  const nowIso = new Date().toISOString();
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAtIso = new Date(
+    now.getTime() + DEFAULT_PAYMENT_EXPIRY_MINUTES * 60_000
+  ).toISOString();
   const shippingMethodName = `${params.shippingQuote.zoneNameEn} (${params.shippingQuote.rateNameEn})`;
+  const idempotencyKey = params.customer.idempotencyKey?.trim() || null;
 
   const sql = await ensureNeonSchema(neonUrl);
 
@@ -207,16 +351,16 @@ export async function createPendingOrder(params: {
     const queries = [
       txn`
         INSERT INTO orders (
-          order_number, access_token, status, payment_status, payment_provider,
-          payment_channel, currency, subtotal_sen, shipping_sen, total_sen,
+          order_number, access_token, idempotency_key, status, payment_status, payment_provider,
+          payment_channel, payment_expires_at, currency, subtotal_sen, shipping_sen, total_sen,
           shipping_zone_id, shipping_rate_id, shipping_method_name,
           customer_name, customer_email, customer_phone,
           shipping_address_line1, shipping_address_line2,
           shipping_city, shipping_state, shipping_postcode,
           customer_notes, stock_deducted, created_at, updated_at
         ) VALUES (
-          ${orderNumber}, ${accessToken}, 'pending_payment', 'unpaid', 'bayarcash',
-          ${params.customer.paymentChannel}, 'MYR', ${params.subtotalSen}, ${shippingSen}, ${totalSen},
+          ${orderNumber}, ${accessToken}, ${idempotencyKey}, 'pending_payment', 'unpaid', 'bayarcash',
+          ${params.customer.paymentChannel}, ${expiresAtIso}::timestamptz, 'MYR', ${params.subtotalSen}, ${shippingSen}, ${totalSen},
           ${params.shippingQuote.zoneId}, ${params.shippingQuote.rateId}, ${shippingMethodName},
           ${params.customer.customerName}, ${params.customer.customerEmail}, ${params.customer.customerPhone},
           ${params.customer.shippingAddressLine1}, ${params.customer.shippingAddressLine2},
@@ -291,14 +435,28 @@ export async function getOrderByNumber(
     SELECT * FROM order_items WHERE order_number = ${orderNumber} ORDER BY id ASC
   `) as Record<string, unknown>[];
 
-  return hydrateOrderRow(rows[0], itemRows.map(hydrateItemRow));
+  const order = hydrateOrderRow(rows[0], itemRows.map(hydrateItemRow));
+  // Persist expired state cleanly if detected
+  if (
+    order.paymentStatus === "expired" &&
+    rows[0].payment_status !== "expired"
+  ) {
+    await sql`
+      UPDATE orders
+      SET status = 'expired', payment_status = 'expired', updated_at = NOW()
+      WHERE order_number = ${orderNumber}
+        AND payment_status IN ('unpaid', 'pending')
+    `;
+  }
+  return order;
 }
 
-export async function listOrdersForAdmin(limit = 50): Promise<OrderRecord[]> {
+export async function listOrdersForAdmin(limit = 100): Promise<OrderRecord[]> {
+  await syncExpiredPendingOrders();
   const neonUrl = getNeonConnectionString();
   if (!neonUrl) return [];
   const sql = await ensureNeonSchema(neonUrl);
-  const safeLimit = Math.max(1, Math.min(200, limit));
+  const safeLimit = Math.max(1, Math.min(250, limit));
   const orderRows = (await sql`
     SELECT * FROM orders ORDER BY created_at DESC LIMIT ${safeLimit}
   `) as Record<string, unknown>[];
@@ -326,14 +484,16 @@ export async function listOrdersForAdmin(limit = 50): Promise<OrderRecord[]> {
 
 /**
  * Applies a cryptographically or API-verified Bayarcash transaction update to an order.
- * Strictly refuses to mark an order PAID unless verifiedChecksum OR verifiedViaApi is true,
- * statusCode === 3 (Successful), and amountSen matches order.totalSen exactly.
+ * Verifies: signature/API authenticity, order existence, currency === MYR, exact MYR sen amount match,
+ * and idempotent stock deduction ONLY when statusCode === 3 (Successful).
  */
 export async function applyVerifiedBayarcashTransaction(params: {
   orderNumber: string;
   transactionId: string;
+  merchantReference?: string;
   paymentIntentId?: string | null;
   paymentChannel?: number | null;
+  currency?: string;
   statusCode: number;
   statusDescription: string;
   amountSen: number;
@@ -349,6 +509,15 @@ export async function applyVerifiedBayarcashTransaction(params: {
       ok: false,
       error: "Refused to process unverified Bayarcash transaction.",
       status: 403,
+    };
+  }
+
+  const currency = (params.currency || "MYR").trim().toUpperCase();
+  if (!isValidBayarcashCurrency(currency)) {
+    return {
+      ok: false,
+      error: "Unsupported transaction currency. Expected MYR.",
+      status: 422,
     };
   }
 
@@ -389,6 +558,7 @@ export async function applyVerifiedBayarcashTransaction(params: {
     ? "paid"
     : mappedPayment;
 
+  const merchantReference = (params.merchantReference || "").trim().slice(0, 120);
   const rawJson = JSON.stringify(params.rawPayload);
 
   await sql.transaction((txn) => {
@@ -396,16 +566,18 @@ export async function applyVerifiedBayarcashTransaction(params: {
       txn`SELECT pg_advisory_xact_lock(72819408)`,
       txn`
         INSERT INTO payment_transactions (
-          order_number, provider, transaction_id, payment_intent_id,
-          payment_channel, status_code, status_description, amount_sen,
+          order_number, provider, transaction_id, merchant_reference, payment_intent_id,
+          payment_channel, currency, status_code, status_description, amount_sen,
           verified_checksum, verified_via_api, raw_payload
         ) VALUES (
-          ${order.orderNumber}, 'bayarcash', ${params.transactionId}, ${params.paymentIntentId ?? order.paymentIntentId},
-          ${params.paymentChannel ?? order.paymentChannel}, ${params.statusCode},
+          ${order.orderNumber}, 'bayarcash', ${params.transactionId}, ${merchantReference},
+          ${params.paymentIntentId ?? order.paymentIntentId},
+          ${params.paymentChannel ?? order.paymentChannel}, ${currency}, ${params.statusCode},
           ${params.statusDescription.slice(0, 200)}, ${params.amountSen},
           ${params.verifiedChecksum}, ${params.verifiedViaApi}, ${rawJson}::jsonb
         )
         ON CONFLICT (provider, transaction_id, status_code) DO UPDATE SET
+          merchant_reference = CASE WHEN payment_transactions.merchant_reference = '' THEN EXCLUDED.merchant_reference ELSE payment_transactions.merchant_reference END,
           verified_checksum = payment_transactions.verified_checksum OR EXCLUDED.verified_checksum,
           verified_via_api = payment_transactions.verified_via_api OR EXCLUDED.verified_via_api
       `,
@@ -421,7 +593,6 @@ export async function applyVerifiedBayarcashTransaction(params: {
       `,
     ];
 
-    // Atomically deduct stock and boost popularity ONLY on verified first transition to PAID
     if (shouldTransitionToPaid && !order.stockDeducted) {
       for (const item of order.items) {
         if (item.variantId) {
@@ -476,10 +647,6 @@ const ALLOWED_ADMIN_FULFILLMENT_STATUSES = new Set<OrderLifecycleStatus>([
   "refunded",
 ]);
 
-/**
- * Allows authenticated admins to update fulfillment progress for already-paid orders
- * (or cancel unpaid orders). Never allows bypassing Bayarcash verification to mark an order PAID.
- */
 export async function updateOrderFulfillmentStatus(
   orderNumber: string,
   nextStatus: OrderLifecycleStatus
@@ -505,7 +672,8 @@ export async function updateOrderFulfillmentStatus(
   ) {
     return {
       ok: false,
-      error: "Cannot fulfill or refund an order that has not been verified as PAID via Bayarcash.",
+      error:
+        "Cannot fulfill or refund an order that has not been verified as PAID via Bayarcash.",
       status: 422,
     };
   }
@@ -523,4 +691,384 @@ export async function updateOrderFulfillmentStatus(
 
   const updated = (await getOrderByNumber(orderNumber)) ?? existing;
   return { ok: true, order: updated };
+}
+
+function mapTransactionRowStatus(
+  statusCode: number,
+  orderPaymentStatus: string
+): "successful" | "pending" | "failed" | "expired" {
+  if (statusCode === 3) return "successful";
+  if (orderPaymentStatus === "expired") return "expired";
+  if (statusCode === 2 || statusCode === 4 || statusCode === 5) return "failed";
+  return "pending";
+}
+
+export async function listPaymentTransactionsForAdmin(options?: {
+  status?: string;
+  query?: string;
+  limit?: number;
+}): Promise<PaymentTransactionAdminRecord[]> {
+  await syncExpiredPendingOrders();
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) return [];
+  const sql = await ensureNeonSchema(neonUrl);
+  const safeLimit = Math.max(1, Math.min(200, options?.limit ?? 100));
+
+  const rows = (await sql`
+    SELECT
+      pt.id,
+      pt.order_number,
+      pt.provider,
+      pt.transaction_id,
+      pt.merchant_reference,
+      pt.payment_intent_id,
+      pt.payment_channel,
+      pt.currency,
+      pt.status_code,
+      pt.status_description,
+      pt.amount_sen,
+      pt.verified_checksum,
+      pt.verified_via_api,
+      pt.created_at,
+      o.customer_name,
+      o.customer_email,
+      o.status AS order_status,
+      o.payment_status AS order_payment_status
+    FROM payment_transactions pt
+    INNER JOIN orders o ON o.order_number = pt.order_number
+    ORDER BY pt.created_at DESC
+    LIMIT ${safeLimit}
+  `) as Record<string, unknown>[];
+
+  const mapped: PaymentTransactionAdminRecord[] = rows.map((r) => {
+    const statusCode = Number(r.status_code) || 0;
+    const orderPaymentStatus = String(r.order_payment_status || "unpaid");
+    return {
+      id: Number(r.id),
+      orderNumber: String(r.order_number),
+      provider: String(r.provider || "bayarcash"),
+      transactionId: String(r.transaction_id),
+      merchantReference: String(r.merchant_reference || ""),
+      paymentIntentId:
+        typeof r.payment_intent_id === "string" ? r.payment_intent_id : null,
+      paymentChannel:
+        typeof r.payment_channel === "number" ? r.payment_channel : null,
+      currency: String(r.currency || "MYR"),
+      statusCode,
+      statusDescription: String(r.status_description || ""),
+      mappedStatus: mapTransactionRowStatus(statusCode, orderPaymentStatus),
+      amountSen: Number(r.amount_sen) || 0,
+      verifiedChecksum: Boolean(r.verified_checksum),
+      verifiedViaApi: Boolean(r.verified_via_api),
+      customerName: String(r.customer_name || ""),
+      customerEmail: String(r.customer_email || ""),
+      orderStatus: String(r.order_status || ""),
+      orderPaymentStatus,
+      createdAt: parseNeonTimestamp(r.created_at) ?? new Date().toISOString(),
+    };
+  });
+
+  const statusFilter = (options?.status || "all").toLowerCase();
+  const q = (options?.query || "").trim().toLowerCase();
+
+  return mapped.filter((tx) => {
+    if (statusFilter !== "all" && tx.mappedStatus !== statusFilter) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      tx.orderNumber.toLowerCase().includes(q) ||
+      tx.transactionId.toLowerCase().includes(q) ||
+      tx.merchantReference.toLowerCase().includes(q) ||
+      tx.customerName.toLowerCase().includes(q) ||
+      tx.customerEmail.toLowerCase().includes(q)
+    );
+  });
+}
+
+export async function listAdminCustomers(
+  search = ""
+): Promise<AdminCustomerSummary[]> {
+  const orders = await listOrdersForAdmin(250);
+  const byEmail = new Map<string, AdminCustomerSummary>();
+
+  for (const order of orders) {
+    const key = order.customerEmail.trim().toLowerCase();
+    if (!key) continue;
+    const existing = byEmail.get(key);
+    const isPaid = order.paymentStatus === "paid";
+    if (!existing) {
+      byEmail.set(key, {
+        customerEmail: key,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        shippingState: order.shippingState,
+        shippingCity: order.shippingCity,
+        orderCount: 1,
+        paidOrderCount: isPaid ? 1 : 0,
+        totalSpentSen: isPaid ? order.totalSen : 0,
+        lastOrderAt: order.createdAt,
+        recentOrderNumbers: [order.orderNumber],
+      });
+    } else {
+      existing.orderCount += 1;
+      if (isPaid) {
+        existing.paidOrderCount += 1;
+        existing.totalSpentSen += order.totalSen;
+      }
+      if (order.createdAt > existing.lastOrderAt) {
+        existing.lastOrderAt = order.createdAt;
+        existing.customerName = order.customerName;
+        existing.customerPhone = order.customerPhone;
+      }
+      if (existing.recentOrderNumbers.length < 5) {
+        existing.recentOrderNumbers.push(order.orderNumber);
+      }
+    }
+  }
+
+  const q = search.trim().toLowerCase();
+  return Array.from(byEmail.values())
+    .filter((c) => {
+      if (!q) return true;
+      return (
+        c.customerName.toLowerCase().includes(q) ||
+        c.customerEmail.toLowerCase().includes(q) ||
+        c.customerPhone.toLowerCase().includes(q) ||
+        c.shippingState.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => b.lastOrderAt.localeCompare(a.lastOrderAt));
+}
+
+function resolveDateRangeBounds(
+  range: string,
+  fromParam?: string | null,
+  toParam?: string | null
+): { fromIso: string | null; toIso: string | null } {
+  const now = new Date();
+  if (range === "today") {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    return { fromIso: start.toISOString(), toIso: now.toISOString() };
+  }
+  if (range === "7d") {
+    return {
+      fromIso: new Date(now.getTime() - 7 * 86400_000).toISOString(),
+      toIso: now.toISOString(),
+    };
+  }
+  if (range === "30d") {
+    return {
+      fromIso: new Date(now.getTime() - 30 * 86400_000).toISOString(),
+      toIso: now.toISOString(),
+    };
+  }
+  if (range === "month") {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    return { fromIso: start.toISOString(), toIso: now.toISOString() };
+  }
+  if (range === "custom") {
+    const fromParsed = fromParam && !Number.isNaN(Date.parse(fromParam)) ? new Date(fromParam).toISOString() : null;
+    const toParsed =
+      toParam && !Number.isNaN(Date.parse(toParam))
+        ? new Date(new Date(toParam).getTime() + 86399_000).toISOString()
+        : null;
+    return { fromIso: fromParsed, toIso: toParsed };
+  }
+  return { fromIso: null, toIso: null };
+}
+
+export async function getAdminAnalyticsOverview(params?: {
+  range?: string;
+  from?: string | null;
+  to?: string | null;
+}): Promise<AdminAnalyticsOverview> {
+  const range = params?.range || "30d";
+  const { fromIso, toIso } = resolveDateRangeBounds(range, params?.from, params?.to);
+
+  const [allOrders, allTransactions] = await Promise.all([
+    listOrdersForAdmin(250),
+    listPaymentTransactionsForAdmin({ limit: 150 }),
+  ]);
+
+  const inRange = (iso: string) => {
+    if (fromIso && iso < fromIso) return false;
+    if (toIso && iso > toIso) return false;
+    return true;
+  };
+
+  const filteredOrders = allOrders.filter((o) => inRange(o.createdAt));
+  const filteredTransactions = allTransactions.filter((t) => inRange(t.createdAt));
+
+  let totalRevenueSen = 0;
+  let pendingOrders = 0;
+  let paidOrders = 0;
+  let failedPayments = 0;
+  let expiredPayments = 0;
+  const customerEmails = new Set<string>();
+  const productPerf = new Map<
+    string,
+    { productId: string; nameEn: string; sku: string; unitsSold: number; revenueSen: number }
+  >();
+  const dailyMap = new Map<
+    string,
+    { day: string; orders: number; paidOrders: number; revenueSen: number }
+  >();
+
+  for (const order of filteredOrders) {
+    customerEmails.add(order.customerEmail.toLowerCase());
+    const dayKey = order.createdAt.slice(0, 10);
+    const dayBucket = dailyMap.get(dayKey) ?? {
+      day: dayKey,
+      orders: 0,
+      paidOrders: 0,
+      revenueSen: 0,
+    };
+    dayBucket.orders += 1;
+
+    if (order.paymentStatus === "paid") {
+      paidOrders += 1;
+      totalRevenueSen += order.totalSen;
+      dayBucket.paidOrders += 1;
+      dayBucket.revenueSen += order.totalSen;
+
+      for (const item of order.items) {
+        const prev = productPerf.get(item.productId);
+        if (!prev) {
+          productPerf.set(item.productId, {
+            productId: item.productId,
+            nameEn: item.nameEn,
+            sku: item.sku,
+            unitsSold: item.quantity,
+            revenueSen: item.lineTotalSen,
+          });
+        } else {
+          prev.unitsSold += item.quantity;
+          prev.revenueSen += item.lineTotalSen;
+        }
+      }
+    } else if (order.paymentStatus === "expired") {
+      expiredPayments += 1;
+    } else if (
+      order.paymentStatus === "failed" ||
+      order.paymentStatus === "cancelled" ||
+      order.paymentStatus === "abandoned"
+    ) {
+      failedPayments += 1;
+    } else {
+      pendingOrders += 1;
+    }
+
+    dailyMap.set(dayKey, dayBucket);
+  }
+
+  const totalOrders = filteredOrders.length;
+  const averageOrderValueSen =
+    paidOrders > 0 ? Math.round(totalRevenueSen / paidOrders) : 0;
+  const paymentSuccessRatePct =
+    totalOrders > 0 ? Math.round((paidOrders * 1000) / totalOrders) / 10 : 0;
+
+  const bestSellingProducts = Array.from(productPerf.values())
+    .sort((a, b) => b.unitsSold - a.unitsSold || b.revenueSen - a.revenueSen)
+    .slice(0, 8);
+
+  const dailyTrends = Array.from(dailyMap.values()).sort((a, b) =>
+    a.day.localeCompare(b.day)
+  );
+
+  const recentOrders = filteredOrders
+    .slice(0, 8)
+    .map(({ accessToken: _t, ...rest }) => {
+      void _t;
+      return rest;
+    });
+
+  return {
+    range,
+    fromIso,
+    toIso,
+    kpis: {
+      totalRevenueSen,
+      totalOrders,
+      pendingOrders,
+      paidOrders,
+      failedPayments,
+      expiredPayments,
+      totalCustomers: customerEmails.size,
+      averageOrderValueSen,
+      paymentSuccessRatePct,
+    },
+    bestSellingProducts,
+    dailyTrends,
+    recentOrders,
+    recentTransactions: filteredTransactions.slice(0, 8),
+  };
+}
+
+export async function recordAdminActivity(params: {
+  actor: string;
+  action: string;
+  targetType: string;
+  targetId?: string | null;
+  details?: Record<string, unknown>;
+}): Promise<void> {
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) return;
+  try {
+    const sql = await ensureNeonSchema(neonUrl);
+    const detailsJson = JSON.stringify(params.details ?? {});
+    await sql`
+      INSERT INTO admin_activity_logs (actor, action, target_type, target_id, details)
+      VALUES (
+        ${params.actor.slice(0, 80)},
+        ${params.action.slice(0, 100)},
+        ${params.targetType.slice(0, 60)},
+        ${params.targetId ? params.targetId.slice(0, 100) : null},
+        ${detailsJson}::jsonb
+      )
+    `;
+  } catch {
+    // Non-fatal audit logging failure
+  }
+}
+
+export async function listAdminActivityLogs(
+  limit = 60
+): Promise<AdminActivityLogRecord[]> {
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) return [];
+  const sql = await ensureNeonSchema(neonUrl);
+  const safeLimit = Math.max(1, Math.min(200, limit));
+  const rows = (await sql`
+    SELECT id, actor, action, target_type, target_id, details, created_at
+    FROM admin_activity_logs
+    ORDER BY created_at DESC
+    LIMIT ${safeLimit}
+  `) as Record<string, unknown>[];
+
+  return rows.map((r) => {
+    let details: Record<string, unknown> = {};
+    if (typeof r.details === "string") {
+      try {
+        details = JSON.parse(r.details) as Record<string, unknown>;
+      } catch {
+        details = {};
+      }
+    } else if (
+      typeof r.details === "object" &&
+      r.details !== null &&
+      !Array.isArray(r.details)
+    ) {
+      details = r.details as Record<string, unknown>;
+    }
+    return {
+      id: Number(r.id),
+      actor: String(r.actor || "admin"),
+      action: String(r.action || ""),
+      targetType: String(r.target_type || ""),
+      targetId: typeof r.target_id === "string" ? r.target_id : null,
+      details,
+      createdAt: parseNeonTimestamp(r.created_at) ?? new Date().toISOString(),
+    };
+  });
 }

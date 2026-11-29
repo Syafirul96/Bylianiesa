@@ -105,7 +105,8 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       to_regclass('public.catalog_categories') AS catalog_categories_table,
       to_regclass('public.orders') AS orders_table,
       to_regclass('public.order_items') AS order_items_table,
-      to_regclass('public.payment_transactions') AS payment_transactions_table
+      to_regclass('public.payment_transactions') AS payment_transactions_table,
+      to_regclass('public.admin_activity_logs') AS admin_activity_logs_table
   `;
   const row = rows[0] as
     | {
@@ -120,6 +121,7 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
         orders_table?: unknown;
         order_items_table?: unknown;
         payment_transactions_table?: unknown;
+        admin_activity_logs_table?: unknown;
       }
     | undefined;
   return Boolean(
@@ -133,7 +135,8 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       row?.catalog_categories_table &&
       row?.orders_table &&
       row?.order_items_table &&
-      row?.payment_transactions_table
+      row?.payment_transactions_table &&
+      row?.admin_activity_logs_table
   );
 }
 
@@ -421,6 +424,31 @@ export async function ensureNeonSchema(connectionString: string): Promise<NeonSq
         )
       `,
       txn`CREATE INDEX IF NOT EXISTS payment_transactions_order_idx ON payment_transactions (order_number, created_at DESC)`,
+      txn`
+        ALTER TABLE orders
+          ADD COLUMN IF NOT EXISTS idempotency_key TEXT NULL,
+          ADD COLUMN IF NOT EXISTS payment_expires_at TIMESTAMPTZ NULL
+      `,
+      txn`CREATE UNIQUE INDEX IF NOT EXISTS orders_idempotency_key_uidx ON orders (idempotency_key) WHERE idempotency_key IS NOT NULL`,
+      txn`
+        ALTER TABLE payment_transactions
+          ADD COLUMN IF NOT EXISTS merchant_reference TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MYR'
+      `,
+      txn`CREATE INDEX IF NOT EXISTS payment_transactions_status_created_idx ON payment_transactions (status_code, created_at DESC)`,
+      txn`
+        CREATE TABLE IF NOT EXISTS admin_activity_logs (
+          id BIGSERIAL PRIMARY KEY,
+          actor TEXT NOT NULL,
+          action TEXT NOT NULL,
+          target_type TEXT NOT NULL,
+          target_id TEXT NULL,
+          details JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          CONSTRAINT admin_activity_details_is_object CHECK (jsonb_typeof(details) = 'object')
+        )
+      `,
+      txn`CREATE INDEX IF NOT EXISTS admin_activity_logs_created_idx ON admin_activity_logs (created_at DESC)`,
     ]);
   })().catch((err) => {
     schemaInitPromises.delete(connectionString);

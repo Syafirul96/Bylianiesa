@@ -103,7 +103,8 @@ async function main() {
         'catalog_categories',
         'orders',
         'order_items',
-        'payment_transactions'
+        'payment_transactions',
+        'admin_activity_logs'
       )
     ORDER BY table_name
   `;

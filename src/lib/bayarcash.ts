@@ -210,7 +210,29 @@ export type MappedOrderPaymentStatus =
   | "paid"
   | "failed"
   | "cancelled"
-  | "abandoned";
+  | "abandoned"
+  | "expired";
+
+export const DEFAULT_PAYMENT_EXPIRY_MINUTES = 30;
+
+export function isValidBayarcashCurrency(rawCurrency: unknown): boolean {
+  if (typeof rawCurrency !== "string") return false;
+  return rawCurrency.trim().toUpperCase() === "MYR";
+}
+
+export function isOrderPaymentExpired(
+  paymentExpiresAtIso: string | null | undefined,
+  paymentStatus: string,
+  nowMs: number = Date.now()
+): boolean {
+  if (paymentStatus === "paid" || paymentStatus === "failed" || paymentStatus === "cancelled") {
+    return false;
+  }
+  if (!paymentExpiresAtIso) return false;
+  const expiryMs = Date.parse(paymentExpiresAtIso);
+  if (Number.isNaN(expiryMs)) return false;
+  return nowMs > expiryMs;
+}
 
 /**
  * Bayarcash Transaction Status Codes:
@@ -397,7 +419,9 @@ export async function createBayarcashPaymentIntent(
 
 export interface VerifiedBayarcashApiTransaction {
   transactionId: string;
+  merchantReference: string;
   orderNumber: string;
+  currency: string;
   amountSen: number;
   statusCode: number;
   statusDescription: string;
@@ -441,7 +465,16 @@ export async function fetchBayarcashTransactionFromApi(
       typeof payload.order_number === "string" ? payload.order_number.trim() : "";
     const statusCode = Number(payload.status);
     const amountSen = parseBayarcashAmountToSen(payload.amount);
-    if (!orderNumber || !Number.isInteger(statusCode) || amountSen === null) {
+    const currency =
+      typeof payload.currency === "string" && payload.currency.trim()
+        ? payload.currency.trim().toUpperCase()
+        : "MYR";
+    if (
+      !orderNumber ||
+      !Number.isInteger(statusCode) ||
+      amountSen === null ||
+      !isValidBayarcashCurrency(currency)
+    ) {
       return null;
     }
 
@@ -449,7 +482,9 @@ export async function fetchBayarcashTransactionFromApi(
 
     return {
       transactionId: String(payload.id || payload.transaction_id || transactionId.trim()),
+      merchantReference: String(payload.exchange_reference_number || ""),
       orderNumber,
+      currency,
       amountSen,
       statusCode,
       statusDescription:
