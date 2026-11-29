@@ -427,7 +427,7 @@ export async function syncAndTranslateCmsBilingual(
   collectTextPair(next.siteCopy.footer.postageNote, prev.siteCopy.footer.postageNote, targets);
   collectTextPair(next.siteCopy.footer.copyright, prev.siteCopy.footer.copyright, targets);
 
-  // Products
+  // Products (including structured variants, custom options, and gallery alts)
   const prevProdMap = new Map(prev.products.map((p) => [p.id, p]));
   next.products.forEach((prod, idx) => {
     const prevProd = prevProdMap.get(prod.id) ?? prev.products[idx];
@@ -443,6 +443,74 @@ export async function syncAndTranslateCmsBilingual(
     collectTextPair(prod.specs.material, prevProd?.specs.material, targets);
     collectTextPair(prod.specs.minimumOrder, prevProd?.specs.minimumOrder, targets);
     collectTextPair(prod.specs.suitableFor, prevProd?.specs.suitableFor, targets);
+
+    const prevVariantMap = new Map(
+      (prevProd?.variants ?? []).map((v) => [v.variantId, v])
+    );
+    prod.variants.forEach((variant) => {
+      const prevVar = prevVariantMap.get(variant.variantId);
+      const pair: BilingualText = {
+        ms: variant.variantNameMs,
+        en: variant.variantNameEn,
+      };
+      const prevPair = prevVar
+        ? { ms: prevVar.variantNameMs, en: prevVar.variantNameEn }
+        : undefined;
+      const beforeVarCount = targets.length;
+      collectTextPair(pair, prevPair, targets);
+      if (targets.length > beforeVarCount) {
+        const lastTarget = targets[targets.length - 1];
+        const origApply = lastTarget.apply;
+        lastTarget.apply = (resolved) => {
+          origApply(resolved);
+          variant.variantNameEn = resolved.en;
+          variant.variantNameMs = resolved.ms;
+        };
+      }
+    });
+
+    const prevOptMap = new Map(
+      (prevProd?.customOptions ?? []).map((o) => [o.optionId, o])
+    );
+    prod.customOptions.forEach((opt) => {
+      const prevOpt = prevOptMap.get(opt.optionId);
+      const labelPair: BilingualText = { ms: opt.labelMs, en: opt.labelEn };
+      const prevLabel = prevOpt
+        ? { ms: prevOpt.labelMs, en: prevOpt.labelEn }
+        : undefined;
+      const beforeLabelCount = targets.length;
+      collectTextPair(labelPair, prevLabel, targets);
+      if (targets.length > beforeLabelCount) {
+        const t = targets[targets.length - 1];
+        const origApply = t.apply;
+        t.apply = (resolved) => {
+          origApply(resolved);
+          opt.labelEn = resolved.en;
+          opt.labelMs = resolved.ms;
+        };
+      }
+
+      if (opt.placeholderEn || opt.placeholderMs) {
+        const phPair: BilingualText = {
+          ms: opt.placeholderMs,
+          en: opt.placeholderEn,
+        };
+        const prevPh = prevOpt
+          ? { ms: prevOpt.placeholderMs, en: prevOpt.placeholderEn }
+          : undefined;
+        const beforePhCount = targets.length;
+        collectTextPair(phPair, prevPh, targets);
+        if (targets.length > beforePhCount) {
+          const t = targets[targets.length - 1];
+          const origApply = t.apply;
+          t.apply = (resolved) => {
+            origApply(resolved);
+            opt.placeholderEn = resolved.en;
+            opt.placeholderMs = resolved.ms;
+          };
+        }
+      }
+    });
   });
 
   // Payment QR slots
@@ -530,6 +598,18 @@ export async function syncAndTranslateCmsBilingual(
     } else {
       target.apply({ en: target.sourceText, ms: target.sourceText });
       fallbackCount += 1;
+    }
+  }
+
+  // Keep structured product fields synced with translated bilingual aliases
+  for (const prod of next.products) {
+    prod.nameMs = prod.name.ms;
+    prod.nameEn = prod.name.en;
+    prod.descriptionMs = prod.summary.ms;
+    prod.descriptionEn = prod.summary.en;
+    if (prod.images.length > 0) {
+      prod.images[0].altMs = prod.imageAlt.ms;
+      prod.images[0].altEn = prod.imageAlt.en;
     }
   }
 

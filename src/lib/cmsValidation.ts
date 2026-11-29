@@ -1,5 +1,5 @@
 import { buildDefaultCmsContent } from "@/data/defaultCms";
-import type { BilingualText, ProductCategory, ProductItem } from "@/data/products";
+import type { BilingualText } from "@/data/products";
 import type { PaymentChannelId, PaymentPurposeId, PaymentQrSlot } from "@/data/payment";
 import type {
   CmsContactChannel,
@@ -8,24 +8,10 @@ import type {
   CmsHighlightCard,
   CmsMaterialTab,
 } from "@/lib/cmsTypes";
-
-const VALID_CATEGORIES = new Set<ProductCategory>([
-  "charms",
-  "keychain",
-  "diy-hardware",
-  "custom",
-]);
+import { validateStructuredProductCatalog } from "@/lib/productEngine";
 
 const VALID_CHANNELS = new Set<PaymentChannelId>(["maybank", "tng"]);
 const VALID_PURPOSES = new Set<PaymentPurposeId>(["deposit", "pay-tepi", "live"]);
-
-const ALLOWED_IMAGE_POSITIONS = new Set([
-  "object-center",
-  "object-top",
-  "object-bottom",
-  "object-left",
-  "object-right",
-]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -184,98 +170,6 @@ function sanitizeId(raw: unknown, fallback: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 64);
   return normalized || fallback;
-}
-
-function sanitizeProduct(
-  raw: unknown,
-  fallbackIndex: number,
-  defaults: CmsContent
-): { ok: true; product: ProductItem } | { ok: false; error: string } | null {
-  if (!isRecord(raw)) return null;
-  const seed = defaults.products[fallbackIndex] ?? defaults.products[0];
-
-  const category: ProductCategory =
-    typeof raw.category === "string" &&
-    VALID_CATEGORIES.has(raw.category as ProductCategory)
-      ? (raw.category as ProductCategory)
-      : seed.category;
-
-  const id = sanitizeId(raw.id, `product-${fallbackIndex + 1}`);
-  const imageCheck = validateRequiredUrl(
-    raw.image,
-    seed.image,
-    `Product image #${fallbackIndex + 1}`
-  );
-  if (!imageCheck.ok) return imageCheck;
-  const image = imageCheck.value;
-  const imageWidth =
-    typeof raw.imageWidth === "number" &&
-    Number.isFinite(raw.imageWidth) &&
-    raw.imageWidth >= 100 &&
-    raw.imageWidth <= 4096
-      ? Math.round(raw.imageWidth)
-      : 1200;
-  const imageHeight =
-    typeof raw.imageHeight === "number" &&
-    Number.isFinite(raw.imageHeight) &&
-    raw.imageHeight >= 100 &&
-    raw.imageHeight <= 4096
-      ? Math.round(raw.imageHeight)
-      : 896;
-
-  const imagePosition =
-    typeof raw.imagePosition === "string" &&
-    ALLOWED_IMAGE_POSITIONS.has(raw.imagePosition)
-      ? raw.imagePosition
-      : undefined;
-
-  let launchTag: BilingualText | undefined;
-  if (isRecord(raw.launchTag)) {
-    const msTag = typeof raw.launchTag.ms === "string" ? raw.launchTag.ms.trim().slice(0, 80) : "";
-    const enTag = typeof raw.launchTag.en === "string" ? raw.launchTag.en.trim().slice(0, 80) : "";
-    if (msTag || enTag) {
-      launchTag = {
-        ms: msTag || enTag,
-        en: enTag || msTag,
-      };
-    }
-  }
-
-  const rawDetails = isRecord(raw.details) ? raw.details : {};
-  const rawSpecs = isRecord(raw.specs) ? raw.specs : {};
-
-  return {
-    ok: true,
-    product: {
-      id,
-      category,
-      featured: Boolean(raw.featured),
-      ...(launchTag ? { launchTag } : {}),
-      name: readBilingual(raw.name, seed.name, 180),
-      price: readBilingual(raw.price, seed.price, 120),
-      unit: readBilingual(raw.unit, seed.unit, 160),
-      image,
-      imageWidth,
-      imageHeight,
-      ...(imagePosition ? { imagePosition } : {}),
-      imageAlt: readBilingual(raw.imageAlt, seed.imageAlt, 400),
-      summary: readBilingual(raw.summary, seed.summary, 1200),
-      details: readBilingualStringArray(rawDetails, seed.details, 10, 400),
-      specs: {
-        material: readBilingual(rawSpecs.material, seed.specs.material, 240),
-        minimumOrder: readBilingual(
-          rawSpecs.minimumOrder,
-          seed.specs.minimumOrder,
-          240
-        ),
-        suitableFor: readBilingual(
-          rawSpecs.suitableFor,
-          seed.specs.suitableFor,
-          240
-        ),
-      },
-    },
-  };
 }
 
 /**
@@ -827,28 +721,16 @@ export function normalizeCmsContent(input: unknown): {
     copyright: readBilingual(rawFooter.copyright, base.siteCopy.footer.copyright, 160),
   };
 
-  // Products
-  if (Array.isArray(input.products)) {
-    if (input.products.length > 80) {
-      return { ok: false, error: "Maximum 80 products are allowed." };
+  // Products (strict server-side structured catalog validation)
+  if (input.products !== undefined) {
+    const validatedProducts = validateStructuredProductCatalog(
+      input.products,
+      base.products
+    );
+    if (!validatedProducts.ok) {
+      return validatedProducts;
     }
-    const sanitizedProducts: ProductItem[] = [];
-    const seenIds = new Set<string>();
-    for (let i = 0; i < input.products.length; i += 1) {
-      const res = sanitizeProduct(input.products[i], i, base);
-      if (res === null) continue;
-      if (!res.ok) return res;
-      const p = res.product;
-      let uniqueId = p.id;
-      let suffix = 2;
-      while (seenIds.has(uniqueId)) {
-        uniqueId = `${p.id}-${suffix}`;
-        suffix += 1;
-      }
-      seenIds.add(uniqueId);
-      sanitizedProducts.push({ ...p, id: uniqueId });
-    }
-    base.products = sanitizedProducts;
+    base.products = validatedProducts.products;
   }
 
   // Payment QR slots

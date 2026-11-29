@@ -7,13 +7,17 @@ import { normalizeCmsContent } from "@/lib/cmsValidation";
 
 const MAX_CONTENT_BODY_BYTES = 1_000_000;
 
-function revalidateStorefrontRoutes(): void {
+function revalidateStorefrontRoutes(slugs: string[] = []): void {
   try {
     revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/products");
     revalidatePath("/payment");
     revalidatePath("/contact");
+    revalidatePath("/sitemap.xml");
+    for (const slug of slugs) {
+      revalidatePath(`/products/${slug}`);
+    }
   } catch {
     // Ignore revalidation errors outside active Next server contexts.
   }
@@ -82,7 +86,13 @@ export async function PUT(req: Request) {
     return noStoreJson({ error: result.error }, result.status);
   }
 
-  revalidateStorefrontRoutes();
+  const affectedSlugs = Array.from(
+    new Set([
+      ...previousContent.products.map((p) => p.slug),
+      ...result.content.products.map((p) => p.slug),
+    ])
+  );
+  revalidateStorefrontRoutes(affectedSlugs);
 
   return noStoreJson(
     {

@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { buildDefaultCmsContent } from "@/data/defaultCms";
+import type { ProductItem } from "@/data/products";
 import type {
   CmsContent,
   CmsStorageBackend,
@@ -19,6 +20,11 @@ import {
   parseNeonBytea,
   parseNeonTimestamp,
 } from "@/lib/neonDb";
+import {
+  readProductsFromNeon,
+  resetProductsInNeon,
+  saveProductsToNeon,
+} from "@/lib/productStorage";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const CMS_FILE_PATH = path.join(DATA_DIR, "cms-content.json");
@@ -497,31 +503,47 @@ async function readCmsFromNeon(
   neonUrl: string
 ): Promise<{ found: true; content: CmsContent } | { found: false }> {
   const sql = await ensureNeonSchema(neonUrl);
-  const rows = await sql`
-    SELECT content, updated_at
-    FROM cms_documents
-    WHERE doc_key = ${CMS_LIVE_DOC_KEY}
-    LIMIT 1
-  `;
+  const [rows, relationalProducts] = await Promise.all([
+    sql`
+      SELECT content, updated_at
+      FROM cms_documents
+      WHERE doc_key = ${CMS_LIVE_DOC_KEY}
+      LIMIT 1
+    `,
+    readProductsFromNeon(neonUrl),
+  ]);
+
   const row = rows[0] as { content?: unknown; updated_at?: unknown } | undefined;
-  if (!row) {
+  if (!row && !relationalProducts.found) {
     return { found: false };
   }
-  const parsed =
-    typeof row.content === "string"
-      ? (JSON.parse(row.content) as unknown)
-      : row.content;
-  const normalized = normalizeCmsContent(parsed);
-  if (normalized.ok) {
-    return {
-      found: true,
-      content: {
-        ...normalized.data,
-        updatedAt: normalized.data.updatedAt ?? parseNeonTimestamp(row.updated_at),
-      },
+
+  let baseContent: CmsContent;
+  if (row) {
+    const parsed =
+      typeof row.content === "string"
+        ? (JSON.parse(row.content) as unknown)
+        : row.content;
+    const normalized = normalizeCmsContent(parsed);
+    baseContent = normalized.ok
+      ? {
+          ...normalized.data,
+          updatedAt: normalized.data.updatedAt ?? parseNeonTimestamp(row.updated_at),
+        }
+      : buildDefaultCmsContent();
+  } else {
+    baseContent = buildDefaultCmsContent();
+  }
+
+  // Relational PostgreSQL product tables are authoritative when populated.
+  if (relationalProducts.found) {
+    baseContent = {
+      ...baseContent,
+      products: relationalProducts.products,
     };
   }
-  return { found: false };
+
+  return { found: true, content: baseContent };
 }
 
 async function readCmsFromKv(
@@ -639,6 +661,7 @@ export async function saveCmsContent(
 
     try {
       const sql = await ensureNeonSchema(neonInfo.url);
+      await saveProductsToNeon(sql, contentToSave.products, contentToSave.updatedAt ?? new Date().toISOString());
       await sql`
         INSERT INTO cms_documents (doc_key, schema_version, content, updated_at)
         VALUES (${CMS_LIVE_DOC_KEY}, ${contentToSave.version}, ${payloadJson}::jsonb, ${contentToSave.updatedAt}::timestamptz)
@@ -832,6 +855,7 @@ export async function resetCmsContent(): Promise<
         DELETE FROM cms_documents
         WHERE doc_key = ${CMS_LIVE_DOC_KEY}
       `;
+      await resetProductsInNeon(neonInfo.url);
     } catch (err) {
       return {
         ok: false,
@@ -1097,7 +1121,8 @@ export async function initNeonTablesAction(): Promise<
     const storage = await getStorageStatus();
     return {
       ok: true,
-      message: "Verified Neon PostgreSQL tables (cms_documents, cms_media).",
+      message:
+        "Verified Neon PostgreSQL tables (cms_documents, cms_media, products, product_variants, product_custom_options).",
       storage,
     };
   } catch (err) {
@@ -1366,4 +1391,34 @@ export async function readUploadedMedia(
   } catch {
     return null;
   }
+}
+
+export async function getCatalogProducts(options?: {
+  includeInactive?: boolean;
+  preferPrimary?: boolean;
+}): Promise<ProductItem[]> {
+  const cms = await getCmsContent({ preferPrimary: options?.preferPrimary });
+  if (options?.includeInactive) {
+    return cms.products;
+  }
+  return cms.products.filter((item) => item.status === "active");
+}
+
+export async function getActiveProductBySlug(
+  slug: string,
+  options?: { preferPrimary?: boolean }
+): Promise<ProductItem | null> {
+  const normalized = slug.trim().toLowerCase();
+  if (!normalized) return null;
+  const products = await getCatalogProducts({
+    includeInactive: false,
+    preferPrimary: options?.preferPrimary,
+  });
+  return (
+    products.find(
+      (item) =>
+        item.slug.toLowerCase() === normalized ||
+        item.id.toLowerCase() === normalized
+    ) ?? null
+  );
 }
