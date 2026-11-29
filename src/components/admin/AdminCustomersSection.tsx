@@ -8,8 +8,13 @@ import { SectionCard } from "./AdminFieldPrimitives";
 export function AdminCustomersSection() {
   const [query, setQuery] = useState("");
   const [customers, setCustomers] = useState<AdminCustomerSummary[]>([]);
+  const [canEditNotes, setCanEditNotes] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
+  const [noteInput, setNoteInput] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteStatus, setNoteStatus] = useState<string | null>(null);
 
   const loadCustomers = useCallback(async (q: string) => {
     setLoading(true);
@@ -20,6 +25,7 @@ export function AdminCustomersSection() {
       const data = (await res.json()) as {
         ok?: boolean;
         customers?: AdminCustomerSummary[];
+        canEditNotes?: boolean;
         error?: string;
       };
       if (!res.ok || !data.ok) {
@@ -27,6 +33,7 @@ export function AdminCustomersSection() {
         return;
       }
       setCustomers(Array.isArray(data.customers) ? data.customers : []);
+      setCanEditNotes(Boolean(data.canEditNotes));
     } catch {
       setError("Network error while loading customers.");
     } finally {
@@ -38,76 +45,188 @@ export function AdminCustomersSection() {
     void loadCustomers(query);
   }, [query, loadCustomers]);
 
-  return (
-    <SectionCard
-      title="Customer Directory"
-      description="Role-protected customer profiles aggregated strictly from verified Neon PostgreSQL order records."
-      actions={
-        <input
-          type="search"
-          aria-label="Search customers"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name, email, phone, or state..."
-          className="search-input-clean min-h-[42px] w-full rounded-full border border-steel bg-gallery-white px-4 text-[13px] text-ink placeholder:text-slate sm:w-72"
-        />
-      }
-    >
-      {error && (
-        <p role="alert" className="text-[13px] font-medium text-launch-orange">
-          {error}
-        </p>
-      )}
+  const selected =
+    customers.find((c) => c.customerEmail === selectedEmail) ?? null;
 
-      {loading ? (
-        <p className="text-[13px] text-slate">Loading customer records...</p>
-      ) : customers.length === 0 ? (
-        <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-6 text-center text-[13px] text-slate">
-          No customer order records found.
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
-          <table className="w-full border-collapse text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Location</th>
-                <th className="px-4 py-3 text-right">Orders (Paid)</th>
-                <th className="px-4 py-3 text-right">Total Spent</th>
-                <th className="px-4 py-3">Recent Orders</th>
-                <th className="px-4 py-3">Last Activity</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline-silver bg-gallery-white">
-              {customers.map((c) => (
-                <tr key={c.customerEmail} className="hover:bg-paper-frost">
-                  <td className="px-4 py-3 font-semibold text-ink">{c.customerName}</td>
-                  <td className="px-4 py-3 text-slate">
-                    <div>{c.customerEmail}</div>
-                    <div className="text-[12px] tabular-nums">{c.customerPhone}</div>
-                  </td>
-                  <td className="px-4 py-3 text-slate">
-                    {`${c.shippingCity}, ${c.shippingState}`}
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ink">
-                    {`${c.orderCount} (${c.paidOrderCount})`}
-                  </td>
-                  <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink">
-                    {formatSenToMyr(c.totalSpentSen)}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[12px] text-slate">
-                    {c.recentOrderNumbers.join(", ")}
-                  </td>
-                  <td className="px-4 py-3 text-[12px] tabular-nums text-slate">
-                    {new Date(c.lastOrderAt).toLocaleDateString("en-MY")}
-                  </td>
+  useEffect(() => {
+    if (selected) {
+      setNoteInput(selected.note || "");
+      setNoteStatus(null);
+    }
+  }, [selected]);
+
+  const handleSaveNote = async () => {
+    if (!selected) return;
+    setSavingNote(true);
+    setNoteStatus(null);
+    try {
+      const res = await fetch("/api/admin/customers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerEmail: selected.customerEmail,
+          note: noteInput.trim(),
+        }),
+      });
+      if (!res.ok) {
+        setNoteStatus("Unable to save customer note.");
+        return;
+      }
+      setNoteStatus("Customer note saved.");
+      await loadCustomers(query);
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <SectionCard
+        title="Customer Directory"
+        description="Role-protected customer profiles combining registered customer accounts and verified Neon PostgreSQL order records."
+        actions={
+          <input
+            type="search"
+            aria-label="Search customers"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name, email, phone, or state..."
+            className="search-input-clean min-h-[42px] w-full rounded-full border border-steel bg-gallery-white px-4 text-[13px] text-ink placeholder:text-slate sm:w-72"
+          />
+        }
+      >
+        {error && (
+          <p role="alert" className="text-[13px] font-medium text-launch-orange">
+            {error}
+          </p>
+        )}
+
+        {loading ? (
+          <p className="text-[13px] text-slate">Loading customer records...</p>
+        ) : customers.length === 0 ? (
+          <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-6 text-center text-[13px] text-slate">
+            No customer records found yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
+            <table className="w-full border-collapse text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
+                  <th className="px-4 py-3">Customer</th>
+                  <th className="px-4 py-3">Contact</th>
+                  <th className="px-4 py-3">Location</th>
+                  <th className="px-4 py-3 text-right">Orders (Paid)</th>
+                  <th className="px-4 py-3 text-right">Total Spent</th>
+                  <th className="px-4 py-3 text-right">Details</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-hairline-silver bg-gallery-white">
+                {customers.map((c) => (
+                  <tr key={c.customerEmail} className="hover:bg-paper-frost">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-ink">{c.customerName}</p>
+                      <p className="text-[11px] text-slate">
+                        {c.hasAccount ? "Registered Account" : "Guest Checkout"}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-slate">
+                      <div>{c.customerEmail}</div>
+                      <div className="text-[12px] tabular-nums">{c.customerPhone || "-"}</div>
+                    </td>
+                    <td className="px-4 py-3 text-slate">
+                      {c.shippingCity || c.shippingState
+                        ? `${c.shippingCity}${c.shippingState ? `, ${c.shippingState}` : ""}`
+                        : "-"}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-ink">
+                      {`${c.orderCount} (${c.paidOrderCount})`}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink">
+                      {formatSenToMyr(c.totalSpentSen)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedEmail((prev) =>
+                            prev === c.customerEmail ? null : c.customerEmail
+                          )
+                        }
+                        className="min-h-[36px] rounded-full border border-hairline-silver px-3 text-[12px] font-medium text-ink hover:bg-studio-mist"
+                      >
+                        {selectedEmail === c.customerEmail ? "Hide" : "Notes"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+
+      {selected && (
+        <SectionCard
+          title={`Customer Profile: ${selected.customerName}`}
+          description={selected.customerEmail}
+          actions={
+            <button
+              type="button"
+              onClick={() => setSelectedEmail(null)}
+              className="min-h-[38px] rounded-full border border-steel bg-gallery-white px-4 text-[12px] font-medium text-ink"
+            >
+              Close
+            </button>
+          }
+        >
+          <div className="space-y-4 text-[13px]">
+            <div>
+              <p className="font-semibold text-ink">Recent Order Numbers</p>
+              <p className="mt-1 font-mono text-slate">
+                {selected.recentOrderNumbers.length > 0
+                  ? selected.recentOrderNumbers.join(", ")
+                  : "No orders placed yet"}
+              </p>
+            </div>
+
+            {canEditNotes ? (
+              <div className="space-y-2">
+                <label htmlFor="cust-note-input" className="block font-semibold text-ink">
+                  Internal Admin Note
+                </label>
+                <textarea
+                  id="cust-note-input"
+                  rows={3}
+                  maxLength={600}
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                  placeholder="Optional internal fulfillment or custom order note..."
+                  className="w-full rounded-[10px] border border-steel bg-gallery-white p-3 text-[13px] text-ink"
+                />
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={savingNote}
+                    onClick={() => void handleSaveNote()}
+                    className="min-h-[40px] rounded-full bg-ink px-4 text-[12px] font-medium text-gallery-white hover:opacity-85 disabled:opacity-50"
+                  >
+                    {savingNote ? "Saving..." : "Save Note"}
+                  </button>
+                  {noteStatus && (
+                    <span role="status" className="text-[12px] text-ink">
+                      {noteStatus}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[12px] text-slate">
+                Your current role has read-only access to customer summaries.
+              </p>
+            )}
+          </div>
+        </SectionCard>
       )}
-    </SectionCard>
+    </div>
   );
 }

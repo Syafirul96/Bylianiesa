@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export default async function AdminPage() {
   const session = await getAdminSession();
 
-  if (!session.authenticated || !session.username) {
+  if (!session.authenticated || !session.username || !session.role) {
     return <AdminLoginClient configured={session.configured} />;
   }
 
@@ -39,6 +39,7 @@ export default async function AdminPage() {
   return (
     <AdminDashboardClient
       username={session.username}
+      role={session.role}
       initialContent={content}
       initialStorage={storage}
       initialShipping={shipping}

@@ -42,6 +42,10 @@ export function AdminOrdersSection() {
   const [dateFilter, setDateFilter] = useState("");
   const [page, setPage] = useState(1);
   const [selectedOrderNumber, setSelectedOrderNumber] = useState<string | null>(null);
+  const [courierInput, setCourierInput] = useState("");
+  const [trackingInput, setTrackingInput] = useState("");
+  const [etaInput, setEtaInput] = useState("");
+  const [trackingNotice, setTrackingNotice] = useState<string | null>(null);
 
   const loadOrders = async () => {
     setLoading(true);
@@ -101,17 +105,68 @@ export function AdminOrdersSection() {
   const selectedOrder =
     orders.find((o) => o.orderNumber === selectedOrderNumber) ?? null;
 
+  useEffect(() => {
+    if (!selectedOrder) return;
+    setCourierInput(selectedOrder.courierName || "");
+    setTrackingInput(selectedOrder.trackingNumber || "");
+    setEtaInput(selectedOrder.estimatedDelivery || "");
+    setTrackingNotice(null);
+  }, [selectedOrder]);
+
+  const saveTrackingOnly = async (orderNumber: string) => {
+    setUpdatingOrder(orderNumber);
+    setError(null);
+    setTrackingNotice(null);
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderNumber,
+          courierName: courierInput.trim(),
+          trackingNumber: trackingInput.trim(),
+          estimatedDelivery: etaInput.trim(),
+        }),
+        cache: "no-store",
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        order?: SafeOrderRecord;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.order) {
+        setError(data.error || "Unable to save tracking details.");
+        return;
+      }
+      setOrders((prev) =>
+        prev.map((o) => (o.orderNumber === orderNumber ? data.order! : o))
+      );
+      setTrackingNotice("Tracking details saved to Neon PostgreSQL.");
+    } catch {
+      setError("Network error while saving tracking details.");
+    } finally {
+      setUpdatingOrder(null);
+    }
+  };
+
   const updateFulfillment = async (
     orderNumber: string,
     nextStatus: OrderLifecycleStatus
   ) => {
     setUpdatingOrder(orderNumber);
     setError(null);
+    setTrackingNotice(null);
     try {
       const res = await fetch("/api/admin/orders", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderNumber, status: nextStatus }),
+        body: JSON.stringify({
+          orderNumber,
+          status: nextStatus,
+          courierName: courierInput.trim(),
+          trackingNumber: trackingInput.trim(),
+          estimatedDelivery: etaInput.trim(),
+        }),
         cache: "no-store",
       });
       const data = (await res.json()) as {
@@ -381,6 +436,18 @@ export function AdminOrdersSection() {
                     {formatSenToMyr(selectedOrder.subtotalSen)}
                   </dd>
                 </div>
+                {selectedOrder.discountSen > 0 && (
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate">
+                      {selectedOrder.couponCode
+                        ? `Coupon (${selectedOrder.couponCode})`
+                        : "Discount"}
+                    </dt>
+                    <dd className="tabular-nums text-launch-orange">
+                      {`-${formatSenToMyr(selectedOrder.discountSen)}`}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2">
                   <dt className="text-slate">Shipping</dt>
                   <dd className="tabular-nums text-ink">
@@ -453,6 +520,69 @@ export function AdminOrdersSection() {
                 </li>
               ))}
             </ul>
+          </div>
+
+          {/* Courier & Tracking Number Editor */}
+          <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4 space-y-3">
+            <p className="text-[12px] font-semibold uppercase text-slate">
+              Shipping Fulfillment &amp; Tracking
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="ord-courier" className="mb-1 block text-[12px] font-medium text-ink">
+                  Courier Name
+                </label>
+                <input
+                  id="ord-courier"
+                  type="text"
+                  value={courierInput}
+                  onChange={(e) => setCourierInput(e.target.value)}
+                  placeholder="J&T Express / PosLaju / Ninja Van"
+                  className="min-h-[40px] w-full rounded-[8px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+                />
+              </div>
+              <div>
+                <label htmlFor="ord-tracking" className="mb-1 block text-[12px] font-medium text-ink">
+                  Tracking Number
+                </label>
+                <input
+                  id="ord-tracking"
+                  type="text"
+                  value={trackingInput}
+                  onChange={(e) => setTrackingInput(e.target.value)}
+                  placeholder="MY1234567890"
+                  className="min-h-[40px] w-full rounded-[8px] border border-steel bg-gallery-white px-3 font-mono text-[13px] text-ink"
+                />
+              </div>
+              <div>
+                <label htmlFor="ord-eta" className="mb-1 block text-[12px] font-medium text-ink">
+                  Estimated Delivery
+                </label>
+                <input
+                  id="ord-eta"
+                  type="text"
+                  value={etaInput}
+                  onChange={(e) => setEtaInput(e.target.value)}
+                  placeholder="2-4 working days"
+                  className="min-h-[40px] w-full rounded-[8px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={updatingOrder === selectedOrder.orderNumber}
+                onClick={() => void saveTrackingOnly(selectedOrder.orderNumber)}
+                className="min-h-[40px] rounded-full border border-ink bg-gallery-white px-4 text-[12px] font-medium text-ink hover:bg-control-gray"
+              >
+                Save Tracking Info
+              </button>
+              {trackingNotice && (
+                <span role="status" className="text-[12px] font-medium text-ink">
+                  {trackingNotice}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline-silver pt-4">

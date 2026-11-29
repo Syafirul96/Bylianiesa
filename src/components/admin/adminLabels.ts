@@ -11,6 +11,8 @@ export type AdminSectionId =
   | "promotions"
   | "website"
   | "payment"
+  | "users"
+  | "health"
   | "activity";
 
 export const ADMIN_LABELS = {
@@ -105,6 +107,18 @@ export const ADMIN_LABELS = {
       label: "Payment Settings",
       description:
         "Bayarcash API v3 configuration status, merchant-approved channels, and callback security.",
+    },
+    users: {
+      group: "System",
+      label: "Admin Users & Roles",
+      description:
+        "Manage role-based admin accounts (super_admin, operations, finance, content_editor).",
+    },
+    health: {
+      group: "System",
+      label: "System & API Health",
+      description:
+        "Live connectivity and row-count diagnostics for Neon PostgreSQL, Upstash Redis, Bayarcash, and storefront services.",
     },
     activity: {
       group: "System",

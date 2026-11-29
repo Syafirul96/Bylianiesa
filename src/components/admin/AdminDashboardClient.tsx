@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BylianiesaLogo } from "@/components/BylianiesaLogo";
 import { useCmsContext } from "@/context/CmsContext";
+import type { AdminPermission, AdminRole } from "@/lib/adminRbac";
+import { roleHasPermission } from "@/lib/adminRbac";
 import type { BayarcashChannelsDiscoveryResult } from "@/lib/bayarcashChannelsServer";
 import {
   buildDefaultCatalogCategories,
@@ -29,10 +31,31 @@ import { AdminPaymentSection } from "./AdminPaymentSection";
 import { AdminProductsSection } from "./AdminProductsSection";
 import { AdminPromotionsSection } from "./AdminPromotionsSection";
 import { AdminShippingSection } from "./AdminShippingSection";
+import { AdminSystemHealthSection } from "./AdminSystemHealthSection";
 import { AdminTransactionsSection } from "./AdminTransactionsSection";
+import { AdminUsersSection } from "./AdminUsersSection";
+
+const SECTION_REQUIRED_PERMISSION: Record<AdminSectionId, AdminPermission> = {
+  overview: "dashboard:read",
+  analytics: "analytics:read",
+  products: "products:write",
+  categories: "categories:write",
+  inventory: "inventory:write",
+  orders: "orders:read",
+  customers: "customers:read",
+  transactions: "transactions:read",
+  shipping: "shipping:write",
+  promotions: "promotions:write",
+  website: "content:write",
+  payment: "payment_settings:read",
+  users: "users:manage",
+  health: "system:read",
+  activity: "system:read",
+};
 
 export function AdminDashboardClient({
   username,
+  role,
   initialContent,
   initialStorage,
   initialShipping,
@@ -41,6 +64,7 @@ export function AdminDashboardClient({
   initialAnalytics,
 }: {
   username: string;
+  role: AdminRole;
   initialContent: CmsContent;
   initialStorage: CmsStorageStatus;
   initialShipping: ShippingConfig;
@@ -135,7 +159,7 @@ export function AdminDashboardClient({
     };
   }, [mobileMenuOpen]);
 
-  const navGroups: Array<{
+  const allNavGroups: Array<{
     title: string;
     items: AdminSectionId[];
   }> = [
@@ -157,11 +181,24 @@ export function AdminDashboardClient({
     },
     {
       title: ADMIN_LABELS.navGroups.system,
-      items: ["website", "payment", "activity"],
+      items: ["website", "payment", "users", "health", "activity"],
     },
   ];
 
+  const navGroups = allNavGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((sec) =>
+        roleHasPermission(role, SECTION_REQUIRED_PERMISSION[sec])
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const canAccessSection = (sec: AdminSectionId) =>
+    roleHasPermission(role, SECTION_REQUIRED_PERMISSION[sec]);
+
   const navigateSection = (sectionId: AdminSectionId) => {
+    if (!canAccessSection(sectionId)) return;
     setActiveSection(sectionId);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -357,7 +394,7 @@ export function AdminDashboardClient({
               </>
             ) : (
               <span className="hidden text-[12px] font-medium text-slate md:inline">
-                {`Signed in as ${username}`}
+                {`${username} (${role.replace("_", " ")})`}
               </span>
             )}
 
@@ -545,11 +582,19 @@ export function AdminDashboardClient({
             </div>
           )}
 
-          {activeSection === "payment" && (
+          {activeSection === "payment" && canAccessSection("payment") && (
             <AdminPaymentSection bayarcashStatus={initialBayarcash} />
           )}
 
-          {activeSection === "activity" && (
+          {activeSection === "users" && canAccessSection("users") && (
+            <AdminUsersSection />
+          )}
+
+          {activeSection === "health" && canAccessSection("health") && (
+            <AdminSystemHealthSection />
+          )}
+
+          {activeSection === "activity" && canAccessSection("activity") && (
             <div className="space-y-5">
               <div role="tablist" aria-label="System tabs" className="flex gap-2">
                 <button
