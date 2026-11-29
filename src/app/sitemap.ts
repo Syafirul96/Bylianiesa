@@ -1,13 +1,18 @@
 import type { MetadataRoute } from "next";
+import { getCatalogProducts } from "@/lib/cmsStorage";
 import { getSiteUrl } from "@/lib/siteUrl";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
   if (!siteUrl) {
     return [];
   }
 
-  return [
+  const activeProducts = await getCatalogProducts({ includeInactive: false });
+
+  const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: `${siteUrl}/`,
       changeFrequency: "weekly",
@@ -16,7 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: `${siteUrl}/products`,
       changeFrequency: "weekly",
-      priority: 0.8,
+      priority: 0.9,
     },
     {
       url: `${siteUrl}/payment`,
@@ -29,4 +34,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.6,
     },
   ];
+
+  const productRoutes: MetadataRoute.Sitemap = activeProducts.map((product) => ({
+    url: `${siteUrl}/products/${product.slug}`,
+    lastModified: product.updatedAt,
+    changeFrequency: "weekly",
+    priority: 0.8,
+  }));
+
+  return [...staticRoutes, ...productRoutes];
 }

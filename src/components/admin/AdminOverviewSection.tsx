@@ -3,6 +3,10 @@
 import Link from "next/link";
 import type { ProductCategory } from "@/data/products";
 import type { CmsContent, CmsStorageStatus } from "@/lib/cmsTypes";
+import {
+  isProductLowStockForAdmin,
+  isProductOutOfStockForAdmin,
+} from "@/lib/productEngine";
 import { ADMIN_LABELS, type AdminSectionId } from "./adminLabels";
 
 export function AdminOverviewSection({
@@ -15,6 +19,12 @@ export function AdminOverviewSection({
   onNavigate: (section: AdminSectionId) => void;
 }) {
   const activeQrCount = draft.paymentQrSlots.filter((s) => Boolean(s.qrImage)).length;
+  const activeCount = draft.products.filter((p) => p.status === "active").length;
+  const hiddenCount = draft.products.length - activeCount;
+  const lowStockCount = draft.products.filter((p) => isProductLowStockForAdmin(p)).length;
+  const outOfStockCount = draft.products.filter((p) =>
+    isProductOutOfStockForAdmin(p)
+  ).length;
   const featuredProduct = draft.products.find((p) => p.featured);
   const categoryBreakdown: Record<ProductCategory, number> = {
     charms: 0,
@@ -51,6 +61,19 @@ export function AdminOverviewSection({
             {draft.products.length}
           </p>
           <p className="mt-2 text-[13px] text-slate">
+            {`${activeCount} active${hiddenCount > 0 ? ` · ${hiddenCount} draft/inactive` : ""}`}
+          </p>
+          {(lowStockCount > 0 || outOfStockCount > 0) && (
+            <p className="mt-1 text-[12px] font-semibold text-launch-orange">
+              {[
+                lowStockCount > 0 ? `${lowStockCount} low stock` : null,
+                outOfStockCount > 0 ? `${outOfStockCount} out of stock` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
+          <p className="mt-1 text-[13px] text-slate">
             {featuredProduct
               ? `Spotlight: ${featuredProduct.name.en || featuredProduct.name.ms}`
               : "No spotlight product selected"}

@@ -7,6 +7,10 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
 import { pickText } from "@/data/content";
 import type { ProductCategory, ProductItem } from "@/data/products";
+import {
+  evaluateProductAvailability,
+  formatSenToMyr,
+} from "@/lib/productEngine";
 
 const CATEGORY_ORDER: Array<"all" | ProductCategory> = [
   "all",
@@ -43,7 +47,10 @@ function ProductsCategoryUrlSync({
 export function ProductsClient() {
   const { lang } = useLanguage();
   const cms = useCmsContent();
-  const products = cms.products;
+  const products = useMemo(
+    () => cms.products.filter((item) => item.status === "active"),
+    [cms.products]
+  );
   const copy = cms.siteCopy.productsPage;
   const tiktokUrl = cms.links.tiktokUrl;
   const navPrimaryCta = cms.siteCopy.nav.primaryCta;
@@ -381,11 +388,17 @@ export function ProductsClient() {
           ) : (
             <div className="mt-6 space-y-6">
               {/* Spotlight Featured Product Card (breaks uniform card monotony per R-14) */}
-              {spotlightProduct && (
+              {spotlightProduct && (() => {
+                const spotlightAvail = evaluateProductAvailability(spotlightProduct);
+                const spotlightHasPrice = spotlightAvail.effectivePriceSen !== null;
+                return (
                 <article className="overflow-hidden rounded-[28px] bg-gallery-white p-5 sm:p-6 lg:p-8">
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center lg:gap-8">
                     <div className="lg:col-span-6">
-                      <div className="overflow-hidden rounded-[10px] bg-studio-mist">
+                      <Link
+                        href={`/products/${spotlightProduct.slug}`}
+                        className="block overflow-hidden rounded-[10px] bg-studio-mist"
+                      >
                         <img
                           src={spotlightProduct.image}
                           alt={pickText(spotlightProduct.imageAlt, lang)}
@@ -396,7 +409,7 @@ export function ProductsClient() {
                             spotlightProduct.imagePosition ?? "object-center"
                           }`}
                         />
-                      </div>
+                      </Link>
                     </div>
 
                     <div className="flex flex-col justify-between lg:col-span-6 lg:py-2">
@@ -407,28 +420,56 @@ export function ProductsClient() {
                           </p>
                         )}
                         <h2 className="type-feature-heading mt-2 text-ink">
-                          {pickText(spotlightProduct.name, lang)}
+                          <Link
+                            href={`/products/${spotlightProduct.slug}`}
+                            className="transition-colors hover:text-apple-blue"
+                          >
+                            {pickText(spotlightProduct.name, lang)}
+                          </Link>
                         </h2>
-                        <p className="mt-3 text-[17px] font-semibold text-ink">
-                          {pickText(spotlightProduct.price, lang)}
-                        </p>
+                        <div className="mt-3 flex flex-wrap items-baseline gap-2.5">
+                          <p className="text-[17px] font-semibold text-ink tabular-nums">
+                            {spotlightHasPrice
+                              ? formatSenToMyr(spotlightAvail.effectivePriceSen!)
+                              : pickText(spotlightProduct.price, lang)}
+                          </p>
+                          {spotlightAvail.effectiveCompareAtPriceSen !== null && (
+                            <p className="text-[14px] text-slate line-through tabular-nums">
+                              {formatSenToMyr(spotlightAvail.effectiveCompareAtPriceSen)}
+                            </p>
+                          )}
+                        </div>
                         <p className="text-[13px] text-slate">
                           {pickText(spotlightProduct.unit, lang)}
                         </p>
+                        {spotlightAvail.state === "out_of_stock" && (
+                          <p className="mt-1 text-[12px] font-semibold text-launch-orange">
+                            {lang === "ms" ? "Stok habis" : "Out of stock"}
+                          </p>
+                        )}
                         <p className="type-feature-copy mt-4 text-slate">
                           {pickText(spotlightProduct.summary, lang)}
                         </p>
                       </div>
 
                       <div className="mt-7 flex flex-wrap gap-3">
-                        <a
-                          href={tiktokUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
-                        >
-                          {pickText(copy.buyLiveButton, lang)}
-                        </a>
+                        {spotlightProduct.purchaseMode === "direct_buy" ? (
+                          <Link
+                            href={`/products/${spotlightProduct.slug}`}
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                          >
+                            {lang === "ms" ? "Lihat Produk" : "View Product"}
+                          </Link>
+                        ) : (
+                          <a
+                            href={tiktokUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                          >
+                            {pickText(copy.buyLiveButton, lang)}
+                          </a>
+                        )}
                         <button
                           type="button"
                           onClick={(e) =>
@@ -442,16 +483,23 @@ export function ProductsClient() {
                     </div>
                   </div>
                 </article>
-              )}
+                );
+              })()}
 
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {gridProducts.map((product, idx) => (
+                {gridProducts.map((product, idx) => {
+                  const avail = evaluateProductAvailability(product);
+                  const hasPrice = avail.effectivePriceSen !== null;
+                  return (
                   <article
                     key={product.id}
                     className="flex flex-col justify-between overflow-hidden rounded-[28px] bg-gallery-white p-5 sm:p-6"
                   >
                     <div>
-                      <div className="overflow-hidden rounded-[10px] bg-studio-mist">
+                      <Link
+                        href={`/products/${product.slug}`}
+                        className="block overflow-hidden rounded-[10px] bg-studio-mist"
+                      >
                         <img
                           src={product.image}
                           alt={pickText(product.imageAlt, lang)}
@@ -465,7 +513,7 @@ export function ProductsClient() {
                             product.imagePosition ?? "object-center"
                           }`}
                         />
-                      </div>
+                      </Link>
 
                       <div className="mt-5">
                         {product.launchTag && (
@@ -474,14 +522,33 @@ export function ProductsClient() {
                           </p>
                         )}
                         <h2 className="mt-1 text-[21px] font-semibold leading-snug tracking-[-0.015em] text-ink">
-                          {pickText(product.name, lang)}
+                          <Link
+                            href={`/products/${product.slug}`}
+                            className="transition-colors hover:text-apple-blue"
+                          >
+                            {pickText(product.name, lang)}
+                          </Link>
                         </h2>
-                        <p className="mt-2 text-[15px] font-semibold text-ink">
-                          {pickText(product.price, lang)}
-                        </p>
+                        <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                          <p className="text-[15px] font-semibold text-ink tabular-nums">
+                            {hasPrice
+                              ? formatSenToMyr(avail.effectivePriceSen!)
+                              : pickText(product.price, lang)}
+                          </p>
+                          {avail.effectiveCompareAtPriceSen !== null && (
+                            <p className="text-[13px] text-slate line-through tabular-nums">
+                              {formatSenToMyr(avail.effectiveCompareAtPriceSen)}
+                            </p>
+                          )}
+                        </div>
                         <p className="text-[13px] text-slate">
                           {pickText(product.unit, lang)}
                         </p>
+                        {avail.state === "out_of_stock" && (
+                          <p className="mt-1 text-[12px] font-semibold text-launch-orange">
+                            {lang === "ms" ? "Stok habis" : "Out of stock"}
+                          </p>
+                        )}
                         <p className="type-body-small mt-3 text-slate">
                           {pickText(product.summary, lang)}
                         </p>
@@ -489,14 +556,23 @@ export function ProductsClient() {
                     </div>
 
                     <div className="mt-6 flex flex-wrap gap-2.5 border-t border-hairline-silver pt-5">
-                      <a
-                        href={tiktokUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
-                      >
-                        {pickText(copy.buyLiveButton, lang)}
-                      </a>
+                      {product.purchaseMode === "direct_buy" ? (
+                        <Link
+                          href={`/products/${product.slug}`}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
+                        >
+                          {lang === "ms" ? "Lihat Produk" : "View Product"}
+                        </Link>
+                      ) : (
+                        <a
+                          href={tiktokUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
+                        >
+                          {pickText(copy.buyLiveButton, lang)}
+                        </a>
+                      )}
                       <button
                         type="button"
                         onClick={(e) =>
@@ -508,7 +584,8 @@ export function ProductsClient() {
                       </button>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -584,9 +661,23 @@ export function ProductsClient() {
             </div>
 
             <div className="mt-5">
-              <p className="text-[18px] font-semibold text-ink">
-                {pickText(activeProduct.price, lang)}
-              </p>
+              {(() => {
+                const modalAvail = evaluateProductAvailability(activeProduct);
+                return (
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <p className="text-[18px] font-semibold text-ink tabular-nums">
+                      {modalAvail.effectivePriceSen !== null
+                        ? formatSenToMyr(modalAvail.effectivePriceSen)
+                        : pickText(activeProduct.price, lang)}
+                    </p>
+                    {modalAvail.effectiveCompareAtPriceSen !== null && (
+                      <p className="text-[14px] text-slate line-through tabular-nums">
+                        {formatSenToMyr(modalAvail.effectiveCompareAtPriceSen)}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
               <p className="text-[14px] text-slate">
                 {pickText(activeProduct.unit, lang)}
               </p>
@@ -638,25 +729,36 @@ export function ProductsClient() {
             </dl>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-hairline-silver pt-5">
-              <Link
-                href={`/contact?product=${encodeURIComponent(
-                  pickText(activeProduct.name, lang)
-                )}&topic=${
-                  activeProduct.category === "custom"
-                    ? "custom"
-                    : activeProduct.category === "charms"
-                      ? "bulk"
-                      : activeProduct.category === "diy-hardware"
-                        ? "diy"
-                        : "other"
-                }`}
-                onClick={() => setActiveProduct(null)}
-                className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
-              >
-                {lang === "ms"
-                  ? "Tanya tentang produk ini"
-                  : "Ask about this item"}
-              </Link>
+              <div className="flex flex-wrap items-center gap-4">
+                <Link
+                  href={`/products/${activeProduct.slug}`}
+                  onClick={() => setActiveProduct(null)}
+                  className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+                >
+                  {lang === "ms"
+                    ? "Halaman penuh produk"
+                    : "Full product page"}
+                </Link>
+                <Link
+                  href={`/contact?product=${encodeURIComponent(
+                    pickText(activeProduct.name, lang)
+                  )}&topic=${
+                    activeProduct.category === "custom"
+                      ? "custom"
+                      : activeProduct.category === "charms"
+                        ? "bulk"
+                        : activeProduct.category === "diy-hardware"
+                          ? "diy"
+                          : "other"
+                  }`}
+                  onClick={() => setActiveProduct(null)}
+                  className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-slate underline-offset-4 transition-colors hover:text-ink hover:underline"
+                >
+                  {lang === "ms"
+                    ? "Tanya tentang produk ini"
+                    : "Ask about this item"}
+                </Link>
+              </div>
               <div className="flex flex-wrap justify-end gap-3">
                 <button
                   type="button"
@@ -665,14 +767,24 @@ export function ProductsClient() {
                 >
                   {pickText(copy.closeModal, lang)}
                 </button>
-                <a
-                  href={tiktokUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
-                >
-                  {pickText(copy.buyLiveButton, lang)}
-                </a>
+                {activeProduct.purchaseMode === "direct_buy" ? (
+                  <Link
+                    href={`/products/${activeProduct.slug}`}
+                    onClick={() => setActiveProduct(null)}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                  >
+                    {lang === "ms" ? "Lihat Produk" : "View Product"}
+                  </Link>
+                ) : (
+                  <a
+                    href={tiktokUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                  >
+                    {pickText(copy.buyLiveButton, lang)}
+                  </a>
+                )}
               </div>
             </div>
           </div>
