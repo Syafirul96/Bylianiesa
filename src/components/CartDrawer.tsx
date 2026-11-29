@@ -622,17 +622,28 @@ export function CartDrawer() {
               </p>
             )}
 
-            {/* TODO: Phase 3 checkout and order creation replaces this upcoming disabled control. */}
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-control-gray px-5 text-[14px] font-medium text-disabled-ink"
-            >
-              {lang === "ms"
-                ? "Checkout Pesanan (Fasa 3 Akan Datang)"
-                : "Checkout (Coming in Phase 3)"}
-            </button>
+            {canEstimateShipping ? (
+              <Link
+                href="/checkout"
+                onClick={closeDrawer}
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-pricing-blue px-5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue"
+              >
+                {lang === "ms"
+                  ? "Teruskan ke Pembayaran Bayarcash"
+                  : "Proceed to Bayarcash Checkout"}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-control-gray px-5 text-[14px] font-medium text-disabled-ink"
+              >
+                {lang === "ms"
+                  ? "Selesaikan Troli untuk Pembayaran"
+                  : "Resolve Bag to Checkout"}
+              </button>
+            )}
           </div>
         )}
       </div>
