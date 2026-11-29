@@ -2,6 +2,7 @@ export type AdminSectionId =
   | "overview"
   | "landing"
   | "products"
+  | "shipping"
   | "payment"
   | "contact"
   | "backup";
@@ -37,7 +38,12 @@ export const ADMIN_LABELS = {
     products: {
       label: "Products & Gallery",
       description:
-        "Add, edit, reorder, or remove products in the TikTok Live catalog.",
+        "Add, edit, reorder, or remove products in the hybrid website and TikTok Live catalog.",
+    },
+    shipping: {
+      label: "Shipping Rates",
+      description:
+        "Configure Malaysian shipping zones (Semenanjung Malaysia, Sabah & Sarawak), postage rates, and free-shipping thresholds.",
     },
     payment: {
       label: "QR Payment",

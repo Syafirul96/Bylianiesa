@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { BylianiesaLogo } from "@/components/BylianiesaLogo";
 import { useCmsContext } from "@/context/CmsContext";
 import type { CmsContent, CmsStorageStatus } from "@/lib/cmsTypes";
+import type { ShippingConfig } from "@/lib/shippingEngine";
 import { ADMIN_LABELS, type AdminSectionId } from "./adminLabels";
 import { AdminBackupSection } from "./AdminBackupSection";
 import { AdminContactSection } from "./AdminContactSection";
@@ -14,6 +15,7 @@ import { AdminLandingSection } from "./AdminLandingSection";
 import { AdminOverviewSection } from "./AdminOverviewSection";
 import { AdminPaymentSection } from "./AdminPaymentSection";
 import { AdminProductsSection } from "./AdminProductsSection";
+import { AdminShippingSection } from "./AdminShippingSection";
 
 function SectionIcon({ id }: { id: AdminSectionId }) {
   switch (id) {
@@ -38,6 +40,15 @@ function SectionIcon({ id }: { id: AdminSectionId }) {
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M2.5 5.2L8 2.3L13.5 5.2V10.8L8 13.7L2.5 10.8V5.2Z" stroke="currentColor" strokeWidth="1.4" />
           <path d="M2.5 5.2L8 8.1L13.5 5.2M8 8.1V13.7" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
+      );
+    case "shipping":
+      return (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M1.75 4H10V11H1.75V4Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M10 6.2H12.6L14.25 8.4V11H10V6.2Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+          <circle cx="4.5" cy="11.5" r="1.4" stroke="currentColor" strokeWidth="1.3" />
+          <circle cx="12" cy="11.5" r="1.4" stroke="currentColor" strokeWidth="1.3" />
         </svg>
       );
     case "payment":
@@ -67,10 +78,12 @@ export function AdminDashboardClient({
   username,
   initialContent,
   initialStorage,
+  initialShipping,
 }: {
   username: string;
   initialContent: CmsContent;
   initialStorage: CmsStorageStatus;
+  initialShipping: ShippingConfig;
 }) {
   const router = useRouter();
   const { setContent: syncGlobalCms } = useCmsContext();
@@ -161,7 +174,7 @@ export function AdminDashboardClient({
   }> = [
     {
       title: ADMIN_LABELS.navGroups.storefront,
-      items: ["overview", "landing", "products", "payment", "contact"],
+      items: ["overview", "landing", "products", "shipping", "payment", "contact"],
     },
     {
       title: ADMIN_LABELS.navGroups.system,
@@ -593,6 +606,10 @@ export function AdminDashboardClient({
 
           {activeSection === "products" && (
             <AdminProductsSection draft={draft} onChange={setDraft} />
+          )}
+
+          {activeSection === "shipping" && (
+            <AdminShippingSection initialConfig={initialShipping} />
           )}
 
           {activeSection === "payment" && (

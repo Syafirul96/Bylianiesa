@@ -6,14 +6,45 @@ import { usePathname } from "next/navigation";
 import { BylianiesaLogo } from "./BylianiesaLogo";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
+import { useCart } from "@/context/CartContext";
 import { pickText } from "@/data/content";
+
+function BagIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M3.25 6.25H14.75L13.9 14.6A1.5 1.5 0 0 1 12.41 16H5.59A1.5 1.5 0 0 1 4.1 14.6L3.25 6.25Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6.25 6.25V4.75A2.75 2.75 0 0 1 11.75 4.75V6.25"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 export function SiteHeader() {
   const pathname = usePathname();
   const { lang } = useLanguage();
   const cms = useCmsContent();
+  const { hydrated, totalQuantity, openDrawer } = useCart();
   const navCopy = cms.siteCopy.nav;
   const tiktokUrl = cms.links.tiktokUrl;
+  const bagAriaLabel =
+    lang === "ms"
+      ? `Buka troli beli-belah (${hydrated ? totalQuantity : 0} item)`
+      : `Open shopping bag (${hydrated ? totalQuantity : 0} items)`;
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const mobilePanelRef = useRef<HTMLDivElement>(null);
@@ -156,7 +187,20 @@ export function SiteHeader() {
             })}
           </nav>
 
-          <div className="hidden items-center gap-3 justify-self-end lg:flex">
+          <div className="hidden items-center gap-2.5 justify-self-end lg:flex">
+            <button
+              type="button"
+              onClick={openDrawer}
+              aria-label={bagAriaLabel}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-hairline-silver bg-gallery-white px-3 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+            >
+              <BagIcon />
+              {hydrated && totalQuantity > 0 && (
+                <span className="tabular-nums text-[12px] font-semibold text-ink">
+                  {totalQuantity}
+                </span>
+              )}
+            </button>
             <a
               href={tiktokUrl}
               target="_blank"
@@ -167,7 +211,23 @@ export function SiteHeader() {
             </a>
           </div>
 
-          <div className="flex items-center lg:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                openDrawer();
+              }}
+              aria-label={bagAriaLabel}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-hairline-silver bg-gallery-white px-3 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+            >
+              <BagIcon />
+              {hydrated && totalQuantity > 0 && (
+                <span className="tabular-nums text-[12px] font-semibold text-ink">
+                  {totalQuantity}
+                </span>
+              )}
+            </button>
             <button
               ref={triggerRef}
               type="button"

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
+import { useCart } from "@/context/CartContext";
 import { pickText } from "@/data/content";
 import type { ProductItem } from "@/data/products";
 import {
@@ -22,6 +23,7 @@ export function ProductDetailClient({
 }) {
   const { lang } = useLanguage();
   const cms = useCmsContent();
+  const { addItem, openDrawer } = useCart();
   const productsCopy = cms.siteCopy.productsPage;
   const tiktokUrl = cms.links.tiktokUrl;
 
@@ -30,8 +32,10 @@ export function ProductDetailClient({
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     activeVariants[0]?.variantId ?? null
   );
+  const [quantity, setQuantity] = useState(1);
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const [touchedOptions, setTouchedOptions] = useState<Record<string, boolean>>({});
+  const [addFeedback, setAddFeedback] = useState<string | null>(null);
 
   const selectedVariant = useMemo(
     () =>
@@ -139,8 +143,48 @@ export function ProductDetailClient({
     }
   })();
 
-  // TODO: Phase 2 shopping cart persistence will enable Add to Cart action.
-  const upcomingCartButtonLabel = (() => {
+  const maxPurchaseQty = Math.max(
+    1,
+    Math.min(99, availability.effectiveStockQuantity || 1)
+  );
+  const clampedQuantity = Math.min(quantity, maxPurchaseQty);
+
+  const handleAddToCart = () => {
+    setAddFeedback(null);
+    if (!availability.websitePurchasable) return;
+
+    if (!customValidation.ok) {
+      const allTouched: Record<string, boolean> = {};
+      for (const opt of product.customOptions) {
+        allTouched[opt.optionId] = true;
+      }
+      setTouchedOptions(allTouched);
+      const firstErrId = Object.keys(customValidation.errors)[0];
+      if (firstErrId) {
+        document.getElementById(`custom-opt-${firstErrId}`)?.focus();
+      }
+      return;
+    }
+
+    const res = addItem({
+      productId: product.id,
+      variantId: selectedVariant?.variantId ?? null,
+      customOptions: customValidation.sanitized,
+      quantity: clampedQuantity,
+      maxStock: availability.effectiveStockQuantity,
+    });
+
+    if (res.clamped) {
+      setAddFeedback(
+        lang === "ms"
+          ? `Kuantiti troli dihadkan kepada stok tersedia (${availability.effectiveStockQuantity}).`
+          : `Bag quantity capped at available stock (${availability.effectiveStockQuantity}).`
+      );
+    }
+    openDrawer();
+  };
+
+  const cartButtonLabel = (() => {
     if (availability.state === "out_of_stock") {
       return lang === "ms" ? "Stok Habis" : "Out of Stock";
     }
@@ -149,9 +193,7 @@ export function ProductDetailClient({
         ? "Harga Belum Ditetapkan"
         : "Price Not Set Yet";
     }
-    return lang === "ms"
-      ? "Tambah ke Troli (Akan Datang)"
-      : "Add to Cart (Coming Soon)";
+    return lang === "ms" ? "Tambah ke Troli" : "Add to Bag";
   })();
 
   return (
@@ -497,21 +539,62 @@ export function ProductDetailClient({
                 </>
               ) : (
                 <>
-                  {/* TODO: Phase 2 shopping cart persistence replaces this upcoming disabled control. */}
+                  {availability.websitePurchasable && (
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-[14px] font-medium text-ink">
+                        {lang === "ms" ? "Kuantiti" : "Quantity"}
+                      </span>
+                      <div
+                        role="group"
+                        aria-label={lang === "ms" ? "Pilih kuantiti" : "Select quantity"}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          disabled={clampedQuantity <= 1}
+                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                          aria-label={lang === "ms" ? "Kurangkan kuantiti" : "Decrease quantity"}
+                          className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border border-steel bg-gallery-white text-[16px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray disabled:border-hairline-silver disabled:bg-control-gray disabled:text-disabled-ink"
+                        >
+                          -
+                        </button>
+                        <span className="min-w-[36px] text-center text-[15px] font-semibold tabular-nums text-ink">
+                          {clampedQuantity}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={clampedQuantity >= maxPurchaseQty}
+                          onClick={() =>
+                            setQuantity((q) => Math.min(maxPurchaseQty, q + 1))
+                          }
+                          aria-label={lang === "ms" ? "Tambah kuantiti" : "Increase quantity"}
+                          className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border border-steel bg-gallery-white text-[16px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray disabled:border-hairline-silver disabled:bg-control-gray disabled:text-disabled-ink"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <button
                     type="button"
-                    disabled
-                    aria-disabled="true"
-                    className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-control-gray px-6 py-3 text-[15px] font-medium text-disabled-ink"
+                    disabled={!availability.websitePurchasable}
+                    onClick={handleAddToCart}
+                    className={`inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-6 py-3 text-[15px] font-medium transition-colors ${
+                      availability.websitePurchasable
+                        ? "bg-pricing-blue text-gallery-white hover:bg-apple-blue active:opacity-90"
+                        : "bg-control-gray text-disabled-ink"
+                    }`}
                   >
-                    {upcomingCartButtonLabel}
+                    {cartButtonLabel}
                   </button>
 
-                  {availability.websitePurchasable && (
-                    <p className="text-[13px] leading-relaxed text-slate">
-                      {lang === "ms"
-                        ? "Troli beli-belah dan bayaran laman web akan dibuka dalam Fasa 2. Anda sudah boleh menyemak harga MYR, stok, dan pilihan variasi di halaman ini."
-                        : "Online cart and checkout will launch in Phase 2. You can inspect MYR pricing, stock, and options here now."}
+                  {addFeedback && (
+                    <p
+                      role="status"
+                      className="text-[13px] font-medium text-launch-orange"
+                    >
+                      {addFeedback}
                     </p>
                   )}
 
@@ -520,7 +603,7 @@ export function ProductDetailClient({
                       href={tiktokUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-pricing-blue px-6 py-3 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
+                      className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full border border-steel bg-gallery-white px-6 py-3 text-[15px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
                     >
                       {pickText(productsCopy.buyLiveButton, lang)}
                     </a>

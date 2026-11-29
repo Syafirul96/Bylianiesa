@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { CmsProvider } from "@/context/CmsContext";
+import { CartProvider } from "@/context/CartContext";
 import { StorefrontShell } from "@/components/StorefrontShell";
 import { getCmsContent } from "@/lib/cmsStorage";
 import { getSiteUrl } from "@/lib/siteUrl";
@@ -83,7 +84,9 @@ export default async function RootLayout({
       <body className="min-h-screen bg-gallery-white text-ink antialiased">
         <LanguageProvider>
           <CmsProvider initialContent={cms}>
-            <StorefrontShell>{children}</StorefrontShell>
+            <CartProvider>
+              <StorefrontShell>{children}</StorefrontShell>
+            </CartProvider>
           </CmsProvider>
         </LanguageProvider>
       </body>

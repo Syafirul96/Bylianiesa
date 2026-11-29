@@ -3,6 +3,7 @@ import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 import { AdminLoginClient } from "@/components/admin/AdminLoginClient";
 import { getAdminSession } from "@/lib/adminAuth";
 import { getCmsContent, getStorageStatus } from "@/lib/cmsStorage";
+import { getShippingConfig } from "@/lib/shippingStorage";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +23,10 @@ export default async function AdminPage() {
     return <AdminLoginClient configured={session.configured} />;
   }
 
-  const [content, storage] = await Promise.all([
+  const [content, storage, shipping] = await Promise.all([
     getCmsContent({ preferPrimary: true }),
     getStorageStatus(),
+    getShippingConfig({ preferPrimary: true }),
   ]);
 
   return (
@@ -32,6 +34,7 @@ export default async function AdminPage() {
       username={session.username}
       initialContent={content}
       initialStorage={storage}
+      initialShipping={shipping}
     />
   );
 }
