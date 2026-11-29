@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { noStoreJson } from "@/lib/adminAuth";
+import { getClientRateKey, noStoreJson } from "@/lib/adminAuth";
 import {
   fetchBayarcashTransactionFromApi,
   getBayarcashServerConfig,
@@ -8,6 +8,7 @@ import {
   applyVerifiedBayarcashTransaction,
   getOrderByNumber,
 } from "@/lib/orderStorage";
+import { consumeRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,20 @@ export async function GET(
   req: Request,
   context: { params: Promise<{ orderNumber: string }> }
 ) {
+  const rate = await consumeRateLimit({
+    namespace: "order_status_poll",
+    key: getClientRateKey(req),
+    limit: 60,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { ok: false, error: "Too many status checks. Please wait a moment." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
+  }
+
   const { orderNumber } = await context.params;
   const cleanedOrderNumber = (orderNumber || "").trim().toUpperCase();
   if (!/^[A-Z0-9-]{6,30}$/.test(cleanedOrderNumber)) {
@@ -42,8 +57,6 @@ export async function GET(
     return noStoreJson({ ok: false, error: "Order not found." }, 404);
   }
 
-  // If still pending and customer returned with a Bayarcash transaction_id,
-  // independently verify via Bayarcash API server-to-server (NEVER trusting query params).
   const candidateTxId = txIdHint || order.paymentTransactionId || "";
   if (order.paymentStatus !== "paid" && candidateTxId) {
     const config = getBayarcashServerConfig();
@@ -85,11 +98,16 @@ export async function GET(
         paymentExpiresAt: order.paymentExpiresAt,
         currency: order.currency,
         subtotalSen: order.subtotalSen,
+        discountSen: order.discountSen,
+        couponCode: order.couponCode,
         shippingSen: order.shippingSen,
         totalSen: order.totalSen,
         shippingMethodName: order.shippingMethodName,
         shippingState: order.shippingState,
         shippingPostcode: order.shippingPostcode,
+        trackingNumber: order.trackingNumber,
+        courierName: order.courierName,
+        estimatedDelivery: order.estimatedDelivery,
         paidAt: order.paidAt,
         createdAt: order.createdAt,
         items: order.items,

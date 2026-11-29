@@ -10,7 +10,7 @@ import {
 import { recordAdminActivity } from "@/lib/orderStorage";
 
 export async function GET() {
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("categories:write");
   if (!auth.ok) return auth.response;
 
   const categories = await getCatalogCategories({
@@ -26,7 +26,7 @@ export async function PUT(req: Request) {
     return noStoreJson({ ok: false, error: "Invalid request origin." }, 403);
   }
 
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("categories:write");
   if (!auth.ok) return auth.response;
 
   let body: unknown;

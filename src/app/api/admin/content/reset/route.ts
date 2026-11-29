@@ -7,7 +7,7 @@ export async function POST(req: Request) {
     return noStoreJson({ error: "Request origin is not allowed." }, 403);
   }
 
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("storage:manage");
   if (!auth.ok) return auth.response;
 
   const result = await resetCmsContent();

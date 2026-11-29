@@ -3,6 +3,52 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  async headers() {
+    const securityHeaders = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      {
+        key: "Permissions-Policy",
+        value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+      },
+    ];
+
+    const noStoreHeaders = [
+      ...securityHeaders,
+      {
+        key: "Cache-Control",
+        value: "private, no-store, no-cache, must-revalidate, max-age=0",
+      },
+    ];
+
+    return [
+      {
+        source: "/(.*)",
+        headers: securityHeaders,
+      },
+      {
+        source: "/admin/:path*",
+        headers: noStoreHeaders,
+      },
+      {
+        source: "/checkout/:path*",
+        headers: noStoreHeaders,
+      },
+      {
+        source: "/account/:path*",
+        headers: noStoreHeaders,
+      },
+      {
+        source: "/cart/:path*",
+        headers: noStoreHeaders,
+      },
+      {
+        source: "/api/payments/bayarcash/callback",
+        headers: noStoreHeaders,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

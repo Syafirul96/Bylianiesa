@@ -13,7 +13,8 @@
     "db:migrate:products": "node ./scripts/migrate-products.mjs",
     "db:migrate:shipping": "node ./scripts/migrate-shipping.mjs",
     "db:migrate:catalog2": "node ./scripts/migrate-catalog2.mjs",
-    "db:migrate:phase4": "node ./scripts/migrate-phase4.mjs"
+    "db:migrate:phase4": "node ./scripts/migrate-phase4.mjs",
+    "db:migrate:phase5": "node ./scripts/migrate-phase5.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

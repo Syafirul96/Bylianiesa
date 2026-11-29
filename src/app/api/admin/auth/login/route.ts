@@ -9,9 +9,10 @@ import {
   isHttpsRequest,
   noStoreJson,
   recordLoginFailure,
-  verifyAdminCredentials,
   verifySameOrigin,
 } from "@/lib/adminAuth";
+import { authenticateAdminAccount } from "@/lib/adminUsersStorage";
+import { recordAdminActivity } from "@/lib/orderStorage";
 import {
   checkDistributedLoginLockout,
   clearDistributedLoginFailures,
@@ -72,7 +73,8 @@ export async function POST(req: Request) {
     );
   }
 
-  if (!verifyAdminCredentials(username, password)) {
+  const authenticated = await authenticateAdminAccount(username, password);
+  if (!authenticated.ok) {
     await recordDistributedLoginFailure(rateKey, recordLoginFailure);
     return noStoreJson(
       { error: "Incorrect admin username or password." },
@@ -81,9 +83,18 @@ export async function POST(req: Request) {
   }
 
   await clearDistributedLoginFailures(rateKey, clearLoginFailures);
-  const cleanUser = username.trim();
-  const token = createSessionToken(cleanUser);
-  const response = noStoreJson({ ok: true, username: cleanUser }, 200);
+  const token = createSessionToken(authenticated.username, authenticated.role);
+  await recordAdminActivity({
+    actor: authenticated.username,
+    action: "admin.login",
+    targetType: "session",
+    details: { role: authenticated.role },
+  });
+
+  const response = noStoreJson(
+    { ok: true, username: authenticated.username, role: authenticated.role },
+    200
+  );
   response.cookies.set(ADMIN_SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",

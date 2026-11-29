@@ -6,7 +6,7 @@ import { getShippingConfig, saveShippingConfig } from "@/lib/shippingStorage";
 const MAX_SHIPPING_BODY_BYTES = 200_000;
 
 export async function GET() {
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("shipping:write");
   if (!auth.ok) return auth.response;
 
   const config = await getShippingConfig({ preferPrimary: true });
@@ -25,7 +25,7 @@ export async function PUT(req: Request) {
     return noStoreJson({ error: "Request origin is not allowed." }, 403);
   }
 
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("shipping:write");
   if (!auth.ok) return auth.response;
 
   const contentLength = Number(req.headers.get("content-length") || "0");

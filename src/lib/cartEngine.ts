@@ -368,7 +368,7 @@ export function validateCartAgainstCatalog(
       });
     }
 
-    if (product.status !== "active") {
+    if (product.status !== "active" || product.archivedAt) {
       issues.push({
         code: "PRODUCT_INACTIVE",
         messageMs: "Produk ini tidak aktif buat masa ini dan tidak boleh dibeli.",

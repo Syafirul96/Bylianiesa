@@ -24,7 +24,7 @@ function revalidateStorefrontRoutes(slugs: string[] = []): void {
 }
 
 export async function GET() {
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("dashboard:read");
   if (!auth.ok) return auth.response;
 
   const [content, storage] = await Promise.all([
@@ -47,7 +47,7 @@ export async function PUT(req: Request) {
     return noStoreJson({ error: "Request origin is not allowed." }, 403);
   }
 
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("products:write");
   if (!auth.ok) return auth.response;
 
   const contentLength = Number(req.headers.get("content-length") || "0");

@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     return noStoreJson({ ok: false, error: "Invalid request origin." }, 403);
   }
 
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("transactions:reconcile");
   if (!auth.ok) return auth.response;
 
   const config = getBayarcashServerConfig();

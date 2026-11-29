@@ -193,11 +193,18 @@ CREATE TABLE IF NOT EXISTS orders (
   payment_expires_at TIMESTAMPTZ NULL,
   currency TEXT NOT NULL DEFAULT 'MYR',
   subtotal_sen INTEGER NOT NULL,
+  discount_sen INTEGER NOT NULL DEFAULT 0,
+  coupon_code TEXT NULL,
   shipping_sen INTEGER NOT NULL,
   total_sen INTEGER NOT NULL,
+  customer_id TEXT NULL,
   shipping_zone_id TEXT NULL,
   shipping_rate_id TEXT NULL,
   shipping_method_name TEXT NOT NULL DEFAULT '',
+  tracking_number TEXT NOT NULL DEFAULT '',
+  courier_name TEXT NOT NULL DEFAULT '',
+  estimated_delivery TEXT NOT NULL DEFAULT '',
+  shipped_at TIMESTAMPTZ NULL,
   customer_name TEXT NOT NULL,
   customer_email TEXT NOT NULL,
   customer_phone TEXT NOT NULL,
@@ -217,13 +224,15 @@ CREATE TABLE IF NOT EXISTS orders (
   CONSTRAINT orders_channel_check CHECK (payment_channel IS NULL OR payment_channel IN (1, 5, 6)),
   CONSTRAINT orders_subtotal_check CHECK (subtotal_sen > 0 AND subtotal_sen <= 100000000),
   CONSTRAINT orders_shipping_check CHECK (shipping_sen >= 0 AND shipping_sen <= 10000000),
-  CONSTRAINT orders_total_check CHECK (total_sen = subtotal_sen + shipping_sen)
+  CONSTRAINT orders_total_check CHECK (discount_sen >= 0 AND discount_sen <= subtotal_sen AND total_sen = (subtotal_sen - discount_sen) + shipping_sen)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS orders_idempotency_key_uidx ON orders (idempotency_key) WHERE idempotency_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders (status, payment_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_payment_intent_idx ON orders (payment_intent_id);
+CREATE INDEX IF NOT EXISTS orders_customer_id_idx ON orders (customer_id, created_at DESC) WHERE customer_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS orders_customer_email_lower_idx ON orders (LOWER(customer_email), created_at DESC);
 
 CREATE TABLE IF NOT EXISTS order_items (
   id BIGSERIAL PRIMARY KEY,

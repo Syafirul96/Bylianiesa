@@ -3,8 +3,104 @@ import crypto from "node:crypto";
 export const ADMIN_SESSION_COOKIE = "bylianiesa_admin_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 
+export type AdminRole =
+  | "super_admin"
+  | "operations"
+  | "finance"
+  | "content_editor";
+
+export type AdminPermission =
+  | "dashboard:read"
+  | "analytics:read"
+  | "products:write"
+  | "categories:write"
+  | "inventory:write"
+  | "orders:read"
+  | "orders:write"
+  | "customers:read"
+  | "customers:write"
+  | "transactions:read"
+  | "transactions:reconcile"
+  | "shipping:write"
+  | "promotions:write"
+  | "content:write"
+  | "payment_settings:read"
+  | "system:read"
+  | "users:manage"
+  | "storage:manage";
+
+export const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
+  super_admin: [
+    "dashboard:read",
+    "analytics:read",
+    "products:write",
+    "categories:write",
+    "inventory:write",
+    "orders:read",
+    "orders:write",
+    "customers:read",
+    "customers:write",
+    "transactions:read",
+    "transactions:reconcile",
+    "shipping:write",
+    "promotions:write",
+    "content:write",
+    "payment_settings:read",
+    "system:read",
+    "users:manage",
+    "storage:manage",
+  ],
+  operations: [
+    "dashboard:read",
+    "analytics:read",
+    "products:write",
+    "categories:write",
+    "inventory:write",
+    "orders:read",
+    "orders:write",
+    "customers:read",
+    "customers:write",
+    "shipping:write",
+    "promotions:write",
+  ],
+  finance: [
+    "dashboard:read",
+    "analytics:read",
+    "orders:read",
+    "customers:read",
+    "transactions:read",
+    "transactions:reconcile",
+    "payment_settings:read",
+    "system:read",
+  ],
+  content_editor: [
+    "dashboard:read",
+    "products:write",
+    "categories:write",
+    "promotions:write",
+    "content:write",
+  ],
+};
+
+export function isAdminRole(raw: unknown): raw is AdminRole {
+  return (
+    raw === "super_admin" ||
+    raw === "operations" ||
+    raw === "finance" ||
+    raw === "content_editor"
+  );
+}
+
+export function roleHasPermission(
+  role: AdminRole,
+  permission: AdminPermission
+): boolean {
+  return ADMIN_ROLE_PERMISSIONS[role].includes(permission);
+}
+
 interface SessionPayload {
   sub: string;
+  role: AdminRole;
   iat: number;
   exp: number;
   jti: string;
@@ -28,6 +124,30 @@ function sha256Buffer(value: string): Buffer {
 
 function timingSafeEqualString(a: string, b: string): boolean {
   return crypto.timingSafeEqual(sha256Buffer(a), sha256Buffer(b));
+}
+
+export function hashPasswordScrypt(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, Buffer.from(salt, "hex"), 64);
+  return `scrypt$${salt}$${derived.toString("hex")}`;
+}
+
+export function verifyPasswordScrypt(
+  password: string,
+  encodedHash: string
+): boolean {
+  if (!password || !encodedHash.startsWith("scrypt$")) return false;
+  const parts = encodedHash.split("$");
+  if (parts.length !== 3 || !parts[1] || !parts[2]) return false;
+  try {
+    const salt = Buffer.from(parts[1], "hex");
+    const expectedDerived = Buffer.from(parts[2], "hex");
+    const actualDerived = crypto.scryptSync(password, salt, expectedDerived.length);
+    if (actualDerived.length !== expectedDerived.length) return false;
+    return crypto.timingSafeEqual(actualDerived, expectedDerived);
+  } catch {
+    return false;
+  }
 }
 
 function getSessionSecret(): string {
@@ -64,19 +184,7 @@ export function verifyAdminCredentials(
 
   let passwordMatches = false;
   if (hashEnv.startsWith("scrypt$")) {
-    const parts = hashEnv.split("$");
-    if (parts.length === 3 && parts[1] && parts[2]) {
-      try {
-        const salt = Buffer.from(parts[1], "hex");
-        const expectedDerived = Buffer.from(parts[2], "hex");
-        const actualDerived = crypto.scryptSync(password, salt, expectedDerived.length);
-        if (actualDerived.length === expectedDerived.length) {
-          passwordMatches = crypto.timingSafeEqual(actualDerived, expectedDerived);
-        }
-      } catch {
-        passwordMatches = false;
-      }
-    }
+    passwordMatches = verifyPasswordScrypt(password, hashEnv);
   } else if (plainEnv) {
     passwordMatches = timingSafeEqualString(password, plainEnv);
   }
@@ -84,7 +192,10 @@ export function verifyAdminCredentials(
   return userMatches && passwordMatches;
 }
 
-export function createSessionToken(username: string): string {
+export function createSessionToken(
+  username: string,
+  role: AdminRole = "super_admin"
+): string {
   const secret = getSessionSecret();
   if (secret.length < 16) {
     throw new Error("ADMIN_SESSION_SECRET is not configured");
@@ -92,6 +203,7 @@ export function createSessionToken(username: string): string {
   const nowSec = Math.floor(Date.now() / 1000);
   const payload: SessionPayload = {
     sub: username,
+    role,
     iat: nowSec,
     exp: nowSec + SESSION_TTL_SECONDS,
     jti: crypto.randomBytes(12).toString("hex"),
@@ -108,7 +220,9 @@ export function createSessionToken(username: string): string {
 
 export function verifySessionToken(
   token: string | undefined | null
-): { valid: true; username: string; exp: number } | { valid: false } {
+):
+  | { valid: true; username: string; role: AdminRole; exp: number; jti: string }
+  | { valid: false } {
   if (!token || !isAdminConfigured()) return { valid: false };
   const parts = token.split(".");
   if (parts.length !== 2) return { valid: false };
@@ -137,12 +251,23 @@ export function verifySessionToken(
       !decoded.sub ||
       typeof decoded.iat !== "number" ||
       typeof decoded.exp !== "number" ||
+      typeof decoded.jti !== "string" ||
+      !decoded.jti ||
       decoded.exp <= nowSec ||
       decoded.iat > nowSec + 60
     ) {
       return { valid: false };
     }
-    return { valid: true, username: decoded.sub, exp: decoded.exp };
+    const role: AdminRole = isAdminRole(decoded.role)
+      ? decoded.role
+      : "super_admin";
+    return {
+      valid: true,
+      username: decoded.sub,
+      role,
+      exp: decoded.exp,
+      jti: decoded.jti,
+    };
   } catch {
     return { valid: false };
   }
@@ -162,8 +287,11 @@ export function isHttpsRequest(req: Request): boolean {
 
 export function verifySameOrigin(req: Request): boolean {
   const secFetchSite = req.headers.get("sec-fetch-site");
-  if (secFetchSite && secFetchSite.toLowerCase() === "cross-site") {
-    return false;
+  if (secFetchSite) {
+    const lower = secFetchSite.toLowerCase();
+    if (lower === "cross-site") {
+      return false;
+    }
   }
 
   const host = (
@@ -193,6 +321,12 @@ export function verifySameOrigin(req: Request): boolean {
     } catch {
       return false;
     }
+  }
+
+  // When both Origin and Referer are omitted, only allow same-origin or direct non-browser calls
+  // without hostile Sec-Fetch-Site headers.
+  if (secFetchSite && secFetchSite.toLowerCase() !== "same-origin" && secFetchSite.toLowerCase() !== "none") {
+    return false;
   }
 
   return true;

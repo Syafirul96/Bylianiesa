@@ -7,17 +7,17 @@ import {
   listOrdersForAdmin,
   recordAdminActivity,
   updateOrderFulfillmentStatus,
+  updateOrderTrackingDetails,
   type OrderLifecycleStatus,
 } from "@/lib/orderStorage";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("orders:read");
   if (!auth.ok) return auth.response;
 
   const orders = await listOrdersForAdmin(100);
-  // Strip private customer polling access tokens before returning to admin UI
   const safeOrders = orders.map(({ accessToken: _token, ...rest }) => {
     void _token;
     return rest;
@@ -31,7 +31,7 @@ export async function PATCH(req: Request) {
     return noStoreJson({ ok: false, error: "Invalid request origin." }, 403);
   }
 
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("orders:write");
   if (!auth.ok) return auth.response;
 
   let body: unknown;
@@ -48,28 +48,78 @@ export async function PATCH(req: Request) {
   const rec = body as Record<string, unknown>;
   const orderNumber =
     typeof rec.orderNumber === "string" ? rec.orderNumber.trim().toUpperCase() : "";
-  const status = typeof rec.status === "string" ? (rec.status.trim() as OrderLifecycleStatus) : ("" as OrderLifecycleStatus);
+  const status =
+    typeof rec.status === "string"
+      ? (rec.status.trim() as OrderLifecycleStatus)
+      : "";
+  const trackingNumber =
+    typeof rec.trackingNumber === "string" ? rec.trackingNumber : undefined;
+  const courierName =
+    typeof rec.courierName === "string" ? rec.courierName : undefined;
+  const estimatedDelivery =
+    typeof rec.estimatedDelivery === "string" ? rec.estimatedDelivery : undefined;
 
-  if (!orderNumber || !status) {
-    return noStoreJson(
-      { ok: false, error: "orderNumber and status are required." },
-      400
+  if (!orderNumber) {
+    return noStoreJson({ ok: false, error: "orderNumber is required." }, 400);
+  }
+
+  if (status) {
+    const updated = await updateOrderFulfillmentStatus(
+      orderNumber,
+      status as OrderLifecycleStatus,
+      { trackingNumber, courierName, estimatedDelivery }
     );
+    if (!updated.ok) {
+      return noStoreJson({ ok: false, error: updated.error }, updated.status);
+    }
+
+    const { accessToken: _token, ...safeOrder } = updated.order;
+    void _token;
+    await recordAdminActivity({
+      actor: auth.username,
+      action: "order.status_updated",
+      targetType: "order",
+      targetId: orderNumber,
+      details: {
+        status,
+        ...(trackingNumber !== undefined ? { trackingNumber } : {}),
+        ...(courierName !== undefined ? { courierName } : {}),
+      },
+    });
+    return noStoreJson({ ok: true, order: safeOrder }, 200);
   }
 
-  const updated = await updateOrderFulfillmentStatus(orderNumber, status);
-  if (!updated.ok) {
-    return noStoreJson({ ok: false, error: updated.error }, updated.status);
+  if (
+    trackingNumber !== undefined ||
+    courierName !== undefined ||
+    estimatedDelivery !== undefined
+  ) {
+    const updated = await updateOrderTrackingDetails(orderNumber, {
+      trackingNumber: trackingNumber ?? "",
+      courierName: courierName ?? "",
+      estimatedDelivery: estimatedDelivery ?? "",
+    });
+    if (!updated.ok) {
+      return noStoreJson({ ok: false, error: updated.error }, updated.status);
+    }
+    const { accessToken: _token, ...safeOrder } = updated.order;
+    void _token;
+    await recordAdminActivity({
+      actor: auth.username,
+      action: "order.tracking_updated",
+      targetType: "order",
+      targetId: orderNumber,
+      details: {
+        trackingNumber: safeOrder.trackingNumber,
+        courierName: safeOrder.courierName,
+        estimatedDelivery: safeOrder.estimatedDelivery,
+      },
+    });
+    return noStoreJson({ ok: true, order: safeOrder }, 200);
   }
 
-  const { accessToken: _token, ...safeOrder } = updated.order;
-  void _token;
-  await recordAdminActivity({
-    actor: auth.username,
-    action: "order.status_updated",
-    targetType: "order",
-    targetId: orderNumber,
-    details: { status },
-  });
-  return noStoreJson({ ok: true, order: safeOrder }, 200);
+  return noStoreJson(
+    { ok: false, error: "status or tracking details are required." },
+    400
+  );
 }

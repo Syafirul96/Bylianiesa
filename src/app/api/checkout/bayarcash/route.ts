@@ -9,6 +9,13 @@ import { validateCartAgainstCatalog } from "@/lib/cartEngine";
 import { acquireShortLock, releaseShortLock } from "@/lib/catalogCache";
 import { getCatalogProducts } from "@/lib/cmsStorage";
 import {
+  COUPON_CODE_RE,
+  evaluateCouponAgainstSubtotal,
+  normalizeCouponCode,
+} from "@/lib/couponEngine";
+import { getDiscountCodeByCode } from "@/lib/couponStorage";
+import { getAuthenticatedCustomer } from "@/lib/customerAuth";
+import {
   attachBayarcashPaymentIntent,
   createPendingOrder,
   getOrderByIdempotencyKey,
@@ -99,6 +106,7 @@ export async function POST(req: Request) {
   const shippingState = cleanField(record.shippingState, 60);
   const shippingPostcode = cleanField(record.shippingPostcode, 12);
   const customerNotes = cleanField(record.customerNotes, 400);
+  const rawCouponCode = normalizeCouponCode(record.couponCode);
   const paymentChannel = Number(record.paymentChannel);
   const rawIdempotencyKey = cleanField(
     record.idempotencyKey ?? req.headers.get("x-idempotency-key") ?? "",
@@ -246,11 +254,52 @@ export async function POST(req: Request) {
     );
   }
 
+  let discountSen = 0;
+  let appliedCouponCode: string | null = null;
+  if (rawCouponCode) {
+    if (!COUPON_CODE_RE.test(rawCouponCode)) {
+      return noStoreJson(
+        {
+          ok: false,
+          code: "INVALID_COUPON",
+          error: "Invalid discount code format.",
+          messageMs: "Format kod diskaun tidak sah.",
+          messageEn: "Invalid discount code format.",
+        },
+        422
+      );
+    }
+    const couponRecord = await getDiscountCodeByCode(rawCouponCode);
+    const couponEval = evaluateCouponAgainstSubtotal(
+      couponRecord,
+      cartResult.cart.subtotalSen
+    );
+    if (!couponEval.ok) {
+      return noStoreJson(
+        {
+          ok: false,
+          code: couponEval.code,
+          error: couponEval.messageEn,
+          messageMs: couponEval.messageMs,
+          messageEn: couponEval.messageEn,
+        },
+        422
+      );
+    }
+    discountSen = couponEval.discountSen;
+    appliedCouponCode = couponEval.code;
+  }
+
+  const discountedSubtotalSen = Math.max(
+    0,
+    cartResult.cart.subtotalSen - discountSen
+  );
+
   const shippingQuoteRes = calculateShippingQuote({
     config: shippingConfig,
     state: shippingState || null,
     postcode: shippingPostcode || null,
-    subtotalSen: cartResult.cart.subtotalSen,
+    subtotalSen: discountedSubtotalSen,
   });
 
   if (!shippingQuoteRes.ok) {
@@ -266,9 +315,13 @@ export async function POST(req: Request) {
     );
   }
 
+  const loggedInCustomer = await getAuthenticatedCustomer().catch(() => null);
+
   const createdOrderRes = await createPendingOrder({
     items: cartResult.cart.items,
     subtotalSen: cartResult.cart.subtotalSen,
+    discountSen,
+    couponCode: appliedCouponCode,
     shippingQuote: shippingQuoteRes.quote,
     customer: {
       customerName,
@@ -282,6 +335,7 @@ export async function POST(req: Request) {
       customerNotes,
       paymentChannel,
       idempotencyKey,
+      customerId: loggedInCustomer?.id ?? null,
     },
   });
 
@@ -331,6 +385,8 @@ export async function POST(req: Request) {
       paymentIntentId: intentRes.paymentIntentId,
       paymentUrl: intentRes.paymentUrl,
       subtotalSen: order.subtotalSen,
+      discountSen: order.discountSen,
+      couponCode: order.couponCode,
       shippingSen: order.shippingSen,
       totalSen: order.totalSen,
       currency: "MYR",

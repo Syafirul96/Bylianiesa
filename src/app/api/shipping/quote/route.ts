@@ -1,6 +1,12 @@
 import { getClientRateKey, noStoreJson } from "@/lib/adminAuth";
 import { validateCartAgainstCatalog } from "@/lib/cartEngine";
 import { getCatalogProducts } from "@/lib/cmsStorage";
+import {
+  COUPON_CODE_RE,
+  evaluateCouponAgainstSubtotal,
+  normalizeCouponCode,
+} from "@/lib/couponEngine";
+import { getDiscountCodeByCode } from "@/lib/couponStorage";
 import { consumeRateLimit } from "@/lib/rateLimit";
 import { calculateShippingQuote } from "@/lib/shippingEngine";
 import { getShippingConfig } from "@/lib/shippingStorage";
@@ -58,6 +64,7 @@ export async function POST(req: Request) {
   const record = body as Record<string, unknown>;
   const state = typeof record.state === "string" ? record.state : null;
   const postcode = typeof record.postcode === "string" ? record.postcode : null;
+  const rawCouponCode = normalizeCouponCode(record.couponCode);
   const rawItems = record.items;
 
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
@@ -110,11 +117,28 @@ export async function POST(req: Request) {
     );
   }
 
+  let discountSen = 0;
+  if (rawCouponCode && COUPON_CODE_RE.test(rawCouponCode)) {
+    const couponRecord = await getDiscountCodeByCode(rawCouponCode);
+    const couponEval = evaluateCouponAgainstSubtotal(
+      couponRecord,
+      cartResult.cart.subtotalSen
+    );
+    if (couponEval.ok) {
+      discountSen = couponEval.discountSen;
+    }
+  }
+
+  const effectiveSubtotalSen = Math.max(
+    0,
+    cartResult.cart.subtotalSen - discountSen
+  );
+
   const quoteResult = calculateShippingQuote({
     config: shippingConfig,
     state,
     postcode,
-    subtotalSen: cartResult.cart.subtotalSen,
+    subtotalSen: effectiveSubtotalSen,
   });
 
   if (!quoteResult.ok) {

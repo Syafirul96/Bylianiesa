@@ -65,11 +65,18 @@ export interface OrderRecord {
   paymentExpiresAt: string | null;
   currency: string;
   subtotalSen: number;
+  discountSen: number;
+  couponCode: string | null;
   shippingSen: number;
   totalSen: number;
+  customerId: string | null;
   shippingZoneId: string | null;
   shippingRateId: string | null;
   shippingMethodName: string;
+  trackingNumber: string;
+  courierName: string;
+  estimatedDelivery: string;
+  shippedAt: string | null;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -119,6 +126,8 @@ export interface AdminCustomerSummary {
   totalSpentSen: number;
   lastOrderAt: string;
   recentOrderNumbers: string[];
+  hasAccount?: boolean;
+  note?: string;
 }
 
 export interface AdminActivityLogRecord {
@@ -175,6 +184,7 @@ export interface CreateOrderCustomerInput {
   customerNotes: string;
   paymentChannel: ApprovedBayarcashChannelId;
   idempotencyKey?: string | null;
+  customerId?: string | null;
 }
 
 export function generateOrderNumber(): string {
@@ -219,13 +229,20 @@ function hydrateOrderRow(
     paymentExpiresAt,
     currency: String(row.currency || "MYR"),
     subtotalSen: Number(row.subtotal_sen) || 0,
+    discountSen: Number(row.discount_sen) || 0,
+    couponCode: typeof row.coupon_code === "string" ? row.coupon_code : null,
     shippingSen: Number(row.shipping_sen) || 0,
     totalSen: Number(row.total_sen) || 0,
+    customerId: typeof row.customer_id === "string" ? row.customer_id : null,
     shippingZoneId:
       typeof row.shipping_zone_id === "string" ? row.shipping_zone_id : null,
     shippingRateId:
       typeof row.shipping_rate_id === "string" ? row.shipping_rate_id : null,
     shippingMethodName: String(row.shipping_method_name || ""),
+    trackingNumber: String(row.tracking_number || ""),
+    courierName: String(row.courier_name || ""),
+    estimatedDelivery: String(row.estimated_delivery || ""),
+    shippedAt: parseNeonTimestamp(row.shipped_at),
     customerName: String(row.customer_name || ""),
     customerEmail: String(row.customer_email || ""),
     customerPhone: String(row.customer_phone || ""),
@@ -318,6 +335,8 @@ export async function getOrderByIdempotencyKey(
 export async function createPendingOrder(params: {
   items: ValidatedCartLineItem[];
   subtotalSen: number;
+  discountSen?: number;
+  couponCode?: string | null;
   shippingQuote: ShippingQuoteResult;
   customer: CreateOrderCustomerInput;
 }): Promise<
@@ -335,8 +354,13 @@ export async function createPendingOrder(params: {
 
   const orderNumber = generateOrderNumber();
   const accessToken = crypto.randomBytes(20).toString("hex");
+  const discountSen = Math.max(
+    0,
+    Math.min(params.subtotalSen, Math.trunc(params.discountSen ?? 0))
+  );
+  const couponCode = params.couponCode ? params.couponCode.trim().toUpperCase() : null;
   const shippingSen = params.shippingQuote.shippingSen;
-  const totalSen = params.subtotalSen + shippingSen;
+  const totalSen = Math.max(0, params.subtotalSen - discountSen) + shippingSen;
   const now = new Date();
   const nowIso = now.toISOString();
   const expiresAtIso = new Date(
@@ -344,6 +368,7 @@ export async function createPendingOrder(params: {
   ).toISOString();
   const shippingMethodName = `${params.shippingQuote.zoneNameEn} (${params.shippingQuote.rateNameEn})`;
   const idempotencyKey = params.customer.idempotencyKey?.trim() || null;
+  const customerId = params.customer.customerId?.trim() || null;
 
   const sql = await ensureNeonSchema(neonUrl);
 
@@ -352,7 +377,8 @@ export async function createPendingOrder(params: {
       txn`
         INSERT INTO orders (
           order_number, access_token, idempotency_key, status, payment_status, payment_provider,
-          payment_channel, payment_expires_at, currency, subtotal_sen, shipping_sen, total_sen,
+          payment_channel, payment_expires_at, currency, subtotal_sen, discount_sen, coupon_code,
+          shipping_sen, total_sen, customer_id,
           shipping_zone_id, shipping_rate_id, shipping_method_name,
           customer_name, customer_email, customer_phone,
           shipping_address_line1, shipping_address_line2,
@@ -360,7 +386,9 @@ export async function createPendingOrder(params: {
           customer_notes, stock_deducted, created_at, updated_at
         ) VALUES (
           ${orderNumber}, ${accessToken}, ${idempotencyKey}, 'pending_payment', 'unpaid', 'bayarcash',
-          ${params.customer.paymentChannel}, ${expiresAtIso}::timestamptz, 'MYR', ${params.subtotalSen}, ${shippingSen}, ${totalSen},
+          ${params.customer.paymentChannel}, ${expiresAtIso}::timestamptz, 'MYR',
+          ${params.subtotalSen}, ${discountSen}, ${couponCode},
+          ${shippingSen}, ${totalSen}, ${customerId},
           ${params.shippingQuote.zoneId}, ${params.shippingQuote.rateId}, ${shippingMethodName},
           ${params.customer.customerName}, ${params.customer.customerEmail}, ${params.customer.customerPhone},
           ${params.customer.shippingAddressLine1}, ${params.customer.shippingAddressLine2},
@@ -581,36 +609,85 @@ export async function applyVerifiedBayarcashTransaction(params: {
           verified_checksum = payment_transactions.verified_checksum OR EXCLUDED.verified_checksum,
           verified_via_api = payment_transactions.verified_via_api OR EXCLUDED.verified_via_api
       `,
-      txn`
-        UPDATE orders
-        SET status = ${nextOrderStatus},
-            payment_status = ${nextPaymentStatus},
-            payment_transaction_id = ${params.transactionId},
-            paid_at = CASE WHEN ${shouldTransitionToPaid} THEN NOW() ELSE paid_at END,
-            stock_deducted = CASE WHEN ${shouldTransitionToPaid} THEN TRUE ELSE stock_deducted END,
-            updated_at = NOW()
-        WHERE order_number = ${order.orderNumber}
-      `,
     ];
 
-    if (shouldTransitionToPaid && !order.stockDeducted) {
+    // Atomic race-proof stock deduction, movement logging, popularity update, and coupon usage increment:
+    // Every side effect is guarded inside the locked transaction by `stock_deducted = FALSE` on the live DB row
+    // BEFORE `orders.stock_deducted` is flipped to TRUE at the end of the same transaction.
+    if (isSuccess) {
       for (const item of order.items) {
         if (item.variantId) {
+          queries.push(
+            txn`
+              INSERT INTO inventory_movements (
+                product_id, variant_id, sku, delta, previous_stock, new_stock,
+                reason, note, reference_id, actor
+              )
+              SELECT
+                pv.product_id,
+                pv.variant_id,
+                pv.sku,
+                -LEAST(pv.stock_quantity, ${item.quantity}),
+                pv.stock_quantity,
+                GREATEST(0, pv.stock_quantity - ${item.quantity}),
+                'order_paid',
+                'Verified Bayarcash settlement',
+                ${order.orderNumber},
+                'bayarcash'
+              FROM product_variants pv
+              INNER JOIN orders o ON o.order_number = ${order.orderNumber}
+              WHERE pv.variant_id = ${item.variantId}
+                AND o.stock_deducted = FALSE
+            `
+          );
           queries.push(
             txn`
               UPDATE product_variants
               SET stock_quantity = GREATEST(0, stock_quantity - ${item.quantity}),
                   updated_at = NOW()
               WHERE variant_id = ${item.variantId}
+                AND EXISTS (
+                  SELECT 1 FROM orders
+                  WHERE order_number = ${order.orderNumber}
+                    AND stock_deducted = FALSE
+                )
             `
           );
         } else {
+          queries.push(
+            txn`
+              INSERT INTO inventory_movements (
+                product_id, variant_id, sku, delta, previous_stock, new_stock,
+                reason, note, reference_id, actor
+              )
+              SELECT
+                p.id,
+                NULL,
+                p.sku,
+                -LEAST(p.stock_quantity, ${item.quantity}),
+                p.stock_quantity,
+                GREATEST(0, p.stock_quantity - ${item.quantity}),
+                'order_paid',
+                'Verified Bayarcash settlement',
+                ${order.orderNumber},
+                'bayarcash'
+              FROM products p
+              INNER JOIN orders o ON o.order_number = ${order.orderNumber}
+              WHERE p.id = ${item.productId}
+                AND o.stock_deducted = FALSE
+            `
+          );
           queries.push(
             txn`
               UPDATE products
               SET stock_quantity = GREATEST(0, stock_quantity - ${item.quantity}),
                   updated_at = NOW()
               WHERE id = ${item.productId}
+                AND EXISTS (
+                  SELECT 1 FROM orders
+                  WHERE order_number = ${order.orderNumber}
+                    AND stock_deducted = FALSE
+                )
             `
           );
         }
@@ -619,10 +696,43 @@ export async function applyVerifiedBayarcashTransaction(params: {
             UPDATE products
             SET popularity_score = popularity_score + ${item.quantity}
             WHERE id = ${item.productId}
+              AND EXISTS (
+                SELECT 1 FROM orders
+                WHERE order_number = ${order.orderNumber}
+                  AND stock_deducted = FALSE
+              )
+          `
+        );
+      }
+
+      if (order.couponCode) {
+        queries.push(
+          txn`
+            UPDATE discount_codes
+            SET used_count = used_count + 1, updated_at = NOW()
+            WHERE code = ${order.couponCode}
+              AND EXISTS (
+                SELECT 1 FROM orders
+                WHERE order_number = ${order.orderNumber}
+                  AND stock_deducted = FALSE
+              )
           `
         );
       }
     }
+
+    queries.push(
+      txn`
+        UPDATE orders
+        SET status = CASE WHEN payment_status = 'paid' THEN status ELSE ${nextOrderStatus} END,
+            payment_status = CASE WHEN payment_status = 'paid' THEN 'paid' ELSE ${nextPaymentStatus} END,
+            payment_transaction_id = ${params.transactionId},
+            paid_at = CASE WHEN ${isSuccess} AND paid_at IS NULL THEN NOW() ELSE paid_at END,
+            stock_deducted = CASE WHEN ${isSuccess} THEN TRUE ELSE stock_deducted END,
+            updated_at = NOW()
+        WHERE order_number = ${order.orderNumber}
+      `
+    );
 
     return queries;
   });
@@ -649,7 +759,12 @@ const ALLOWED_ADMIN_FULFILLMENT_STATUSES = new Set<OrderLifecycleStatus>([
 
 export async function updateOrderFulfillmentStatus(
   orderNumber: string,
-  nextStatus: OrderLifecycleStatus
+  nextStatus: OrderLifecycleStatus,
+  shippingMeta?: {
+    trackingNumber?: string;
+    courierName?: string;
+    estimatedDelivery?: string;
+  }
 ): Promise<
   | { ok: true; order: OrderRecord }
   | { ok: false; error: string; status: number }
@@ -682,15 +797,203 @@ export async function updateOrderFulfillmentStatus(
   if (!neonUrl) {
     return { ok: false, error: "Database unavailable.", status: 503 };
   }
+  const cleanStr = (v: string | undefined, fallback: string, max: number) =>
+    v !== undefined
+      ? v.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, max)
+      : fallback;
+
+  const trackingNumber = cleanStr(
+    shippingMeta?.trackingNumber,
+    existing.trackingNumber,
+    80
+  );
+  const courierName = cleanStr(
+    shippingMeta?.courierName,
+    existing.courierName,
+    80
+  );
+  const estimatedDelivery = cleanStr(
+    shippingMeta?.estimatedDelivery,
+    existing.estimatedDelivery,
+    80
+  );
+  const markShippedAt = nextStatus === "shipped" && !existing.shippedAt;
+
   const sql = await ensureNeonSchema(neonUrl);
   await sql`
     UPDATE orders
-    SET status = ${nextStatus}, updated_at = NOW()
+    SET status = ${nextStatus},
+        tracking_number = ${trackingNumber},
+        courier_name = ${courierName},
+        estimated_delivery = ${estimatedDelivery},
+        shipped_at = CASE WHEN ${markShippedAt} THEN NOW() ELSE shipped_at END,
+        updated_at = NOW()
     WHERE order_number = ${orderNumber}
   `;
 
   const updated = (await getOrderByNumber(orderNumber)) ?? existing;
   return { ok: true, order: updated };
+}
+
+export async function updateOrderTrackingDetails(
+  orderNumber: string,
+  details: {
+    trackingNumber: string;
+    courierName: string;
+    estimatedDelivery: string;
+  }
+): Promise<
+  | { ok: true; order: OrderRecord }
+  | { ok: false; error: string; status: number }
+> {
+  const existing = await getOrderByNumber(orderNumber);
+  if (!existing) {
+    return { ok: false, error: "Order not found.", status: 404 };
+  }
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) return { ok: false, error: "Database unavailable.", status: 503 };
+  const clean = (v: string, max: number) =>
+    v.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, max);
+
+  const sql = await ensureNeonSchema(neonUrl);
+  await sql`
+    UPDATE orders
+    SET tracking_number = ${clean(details.trackingNumber, 80)},
+        courier_name = ${clean(details.courierName, 80)},
+        estimated_delivery = ${clean(details.estimatedDelivery, 80)},
+        updated_at = NOW()
+    WHERE order_number = ${orderNumber}
+  `;
+  const updated = (await getOrderByNumber(orderNumber)) ?? existing;
+  return { ok: true, order: updated };
+}
+
+export async function listOrdersForCustomer(
+  customerId: string,
+  customerEmail: string
+): Promise<Array<Omit<OrderRecord, "accessToken">>> {
+  await syncExpiredPendingOrders();
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) return [];
+  const sql = await ensureNeonSchema(neonUrl);
+  const email = customerEmail.trim().toLowerCase();
+
+  const orderRows = (await sql`
+    SELECT * FROM orders
+    WHERE customer_id = ${customerId} OR LOWER(customer_email) = ${email}
+    ORDER BY created_at DESC
+    LIMIT 100
+  `) as Record<string, unknown>[];
+  if (orderRows.length === 0) return [];
+
+  const orderNumbers = orderRows.map((r) => String(r.order_number));
+  const itemRows = (await sql`
+    SELECT * FROM order_items
+    WHERE order_number = ANY(${orderNumbers}::text[])
+    ORDER BY id ASC
+  `) as Record<string, unknown>[];
+
+  const itemsByOrder = new Map<string, OrderItemRecord[]>();
+  for (const row of itemRows) {
+    const num = String(row.order_number);
+    const list = itemsByOrder.get(num) ?? [];
+    list.push(hydrateItemRow(row));
+    itemsByOrder.set(num, list);
+  }
+
+  return orderRows.map((r) => {
+    const hydrated = hydrateOrderRow(
+      r,
+      itemsByOrder.get(String(r.order_number)) ?? []
+    );
+    const { accessToken: _t, ...safe } = hydrated;
+    void _t;
+    return safe;
+  });
+}
+
+function normalizePhoneDigits(raw: string): string {
+  return raw.replace(/\D/g, "");
+}
+
+/**
+ * Verifies ownership of an order using Order Number + matching customer email OR phone number.
+ * Never reveals other customers' orders from an order number alone.
+ */
+export async function findVerifiedOrderForTracking(
+  rawOrderNumber: string,
+  rawContactVerification: string
+): Promise<{
+  orderNumber: string;
+  status: OrderLifecycleStatus;
+  paymentStatus: OrderPaymentStatus;
+  paymentChannel: number | null;
+  currency: string;
+  subtotalSen: number;
+  discountSen: number;
+  couponCode: string | null;
+  shippingSen: number;
+  totalSen: number;
+  shippingMethodName: string;
+  shippingCity: string;
+  shippingState: string;
+  trackingNumber: string;
+  courierName: string;
+  estimatedDelivery: string;
+  shippedAt: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: OrderItemRecord[];
+} | null> {
+  const orderNumber = rawOrderNumber.trim().toUpperCase();
+  const verification = rawContactVerification.trim();
+  if (!/^[A-Z0-9-]{6,30}$/.test(orderNumber) || verification.length < 4) {
+    return null;
+  }
+
+  const order = await getOrderByNumber(orderNumber);
+  if (!order) return null;
+
+  const emailMatch =
+    verification.includes("@") &&
+    verification.toLowerCase() === order.customerEmail.trim().toLowerCase();
+
+  const inputDigits = normalizePhoneDigits(verification);
+  const storedDigits = normalizePhoneDigits(order.customerPhone);
+  const phoneMatch =
+    inputDigits.length >= 8 &&
+    storedDigits.length >= 8 &&
+    (inputDigits === storedDigits ||
+      storedDigits.endsWith(inputDigits.slice(-8)));
+
+  if (!emailMatch && !phoneMatch) {
+    return null;
+  }
+
+  return {
+    orderNumber: order.orderNumber,
+    status: order.status,
+    paymentStatus: order.paymentStatus,
+    paymentChannel: order.paymentChannel,
+    currency: order.currency,
+    subtotalSen: order.subtotalSen,
+    discountSen: order.discountSen,
+    couponCode: order.couponCode,
+    shippingSen: order.shippingSen,
+    totalSen: order.totalSen,
+    shippingMethodName: order.shippingMethodName,
+    shippingCity: order.shippingCity,
+    shippingState: order.shippingState,
+    trackingNumber: order.trackingNumber,
+    courierName: order.courierName,
+    estimatedDelivery: order.estimatedDelivery,
+    shippedAt: order.shippedAt,
+    paidAt: order.paidAt,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    items: order.items,
+  };
 }
 
 function mapTransactionRowStatus(
@@ -789,7 +1092,7 @@ export async function listPaymentTransactionsForAdmin(options?: {
 export async function listAdminCustomers(
   search = ""
 ): Promise<AdminCustomerSummary[]> {
-  const orders = await listOrdersForAdmin(250);
+  const [orders, neonUrl] = [await listOrdersForAdmin(250), getNeonConnectionString()];
   const byEmail = new Map<string, AdminCustomerSummary>();
 
   for (const order of orders) {
@@ -809,12 +1112,17 @@ export async function listAdminCustomers(
         totalSpentSen: isPaid ? order.totalSen : 0,
         lastOrderAt: order.createdAt,
         recentOrderNumbers: [order.orderNumber],
+        hasAccount: Boolean(order.customerId),
+        note: "",
       });
     } else {
       existing.orderCount += 1;
       if (isPaid) {
         existing.paidOrderCount += 1;
         existing.totalSpentSen += order.totalSen;
+      }
+      if (order.customerId) {
+        existing.hasAccount = true;
       }
       if (order.createdAt > existing.lastOrderAt) {
         existing.lastOrderAt = order.createdAt;
@@ -824,6 +1132,54 @@ export async function listAdminCustomers(
       if (existing.recentOrderNumbers.length < 5) {
         existing.recentOrderNumbers.push(order.orderNumber);
       }
+    }
+  }
+
+  // Merge registered customers and admin notes from Neon
+  if (neonUrl) {
+    try {
+      const sql = await ensureNeonSchema(neonUrl);
+      const [regRows, noteRows] = (await Promise.all([
+        sql`SELECT email, full_name, phone, created_at FROM customers ORDER BY created_at DESC LIMIT 250`,
+        sql`SELECT customer_email, note FROM customer_notes`,
+      ])) as [Record<string, unknown>[], Record<string, unknown>[]];
+
+      for (const r of regRows) {
+        const key = String(r.email || "").trim().toLowerCase();
+        if (!key) continue;
+        const existing = byEmail.get(key);
+        if (existing) {
+          existing.hasAccount = true;
+          if (!existing.customerPhone && typeof r.phone === "string") {
+            existing.customerPhone = r.phone;
+          }
+        } else {
+          byEmail.set(key, {
+            customerEmail: key,
+            customerName: String(r.full_name || ""),
+            customerPhone: String(r.phone || ""),
+            shippingState: "",
+            shippingCity: "",
+            orderCount: 0,
+            paidOrderCount: 0,
+            totalSpentSen: 0,
+            lastOrderAt: parseNeonTimestamp(r.created_at) ?? new Date().toISOString(),
+            recentOrderNumbers: [],
+            hasAccount: true,
+            note: "",
+          });
+        }
+      }
+
+      for (const n of noteRows) {
+        const key = String(n.customer_email || "").trim().toLowerCase();
+        const existing = byEmail.get(key);
+        if (existing) {
+          existing.note = String(n.note || "");
+        }
+      }
+    } catch {
+      // Non-fatal fallback to order-derived customers
     }
   }
 

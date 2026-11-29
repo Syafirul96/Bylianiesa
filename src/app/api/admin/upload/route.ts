@@ -1,5 +1,11 @@
-import { noStoreJson, requireAdminApiAuth, verifySameOrigin } from "@/lib/adminAuth";
+import {
+  getClientRateKey,
+  noStoreJson,
+  requireAdminApiAuth,
+  verifySameOrigin,
+} from "@/lib/adminAuth";
 import { saveUploadedMedia } from "@/lib/cmsStorage";
+import { consumeRateLimit } from "@/lib/rateLimit";
 
 const MAX_UPLOAD_BYTES = 2_500_000; // 2.5 MB
 
@@ -8,8 +14,22 @@ export async function POST(req: Request) {
     return noStoreJson({ error: "Request origin is not allowed." }, 403);
   }
 
-  const auth = await requireAdminApiAuth();
+  const auth = await requireAdminApiAuth("products:write");
   if (!auth.ok) return auth.response;
+
+  const rate = await consumeRateLimit({
+    namespace: "admin_upload",
+    key: `${auth.username}:${getClientRateKey(req)}`,
+    limit: 30,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { error: "Too many uploads in a short period. Please wait a moment." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
+  }
 
   let formData: FormData;
   try {

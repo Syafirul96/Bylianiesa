@@ -106,24 +106,18 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       to_regclass('public.orders') AS orders_table,
       to_regclass('public.order_items') AS order_items_table,
       to_regclass('public.payment_transactions') AS payment_transactions_table,
-      to_regclass('public.admin_activity_logs') AS admin_activity_logs_table
+      to_regclass('public.admin_activity_logs') AS admin_activity_logs_table,
+      to_regclass('public.discount_codes') AS discount_codes_table,
+      to_regclass('public.inventory_movements') AS inventory_movements_table,
+      to_regclass('public.customers') AS customers_table,
+      to_regclass('public.customer_addresses') AS customer_addresses_table,
+      to_regclass('public.customer_sessions') AS customer_sessions_table,
+      to_regclass('public.customer_password_resets') AS customer_password_resets_table,
+      to_regclass('public.customer_notes') AS customer_notes_table,
+      to_regclass('public.admin_users') AS admin_users_table,
+      to_regclass('public.revoked_admin_tokens') AS revoked_admin_tokens_table
   `;
-  const row = rows[0] as
-    | {
-        doc_table?: unknown;
-        media_table?: unknown;
-        products_table?: unknown;
-        variants_table?: unknown;
-        options_table?: unknown;
-        shipping_zones_table?: unknown;
-        shipping_rates_table?: unknown;
-        catalog_categories_table?: unknown;
-        orders_table?: unknown;
-        order_items_table?: unknown;
-        payment_transactions_table?: unknown;
-        admin_activity_logs_table?: unknown;
-      }
-    | undefined;
+  const row = rows[0] as Record<string, unknown> | undefined;
   return Boolean(
     row?.doc_table &&
       row?.media_table &&
@@ -136,7 +130,16 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       row?.orders_table &&
       row?.order_items_table &&
       row?.payment_transactions_table &&
-      row?.admin_activity_logs_table
+      row?.admin_activity_logs_table &&
+      row?.discount_codes_table &&
+      row?.inventory_movements_table &&
+      row?.customers_table &&
+      row?.customer_addresses_table &&
+      row?.customer_sessions_table &&
+      row?.customer_password_resets_table &&
+      row?.customer_notes_table &&
+      row?.admin_users_table &&
+      row?.revoked_admin_tokens_table
   );
 }
 
@@ -211,7 +214,7 @@ export async function ensureNeonSchema(connectionString: string): Promise<NeonSq
           CONSTRAINT products_low_stock_check CHECK (low_stock_threshold >= 0 AND low_stock_threshold <= 1000000),
           CONSTRAINT products_purchase_mode_check CHECK (purchase_mode IN ('direct_buy', 'live_only', 'both')),
           CONSTRAINT products_status_check CHECK (status IN ('active', 'draft', 'inactive')),
-          CONSTRAINT products_category_check CHECK (category_id IN ('charms', 'keychain', 'diy-hardware', 'custom')),
+          CONSTRAINT products_category_check CHECK (category_id ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' AND length(category_id) <= 64),
           CONSTRAINT products_images_is_array CHECK (jsonb_typeof(images) = 'array'),
           CONSTRAINT products_editorial_meta_is_object CHECK (jsonb_typeof(editorial_meta) = 'object')
         )
@@ -368,12 +371,12 @@ export async function ensureNeonSchema(connectionString: string): Promise<NeonSq
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           CONSTRAINT orders_number_check CHECK (order_number ~ '^[A-Z0-9-]{6,30}$'),
-          CONSTRAINT orders_status_check CHECK (status IN ('pending_payment', 'paid', 'failed', 'cancelled', 'processing', 'shipped', 'completed', 'refunded')),
-          CONSTRAINT orders_payment_status_check CHECK (payment_status IN ('unpaid', 'pending', 'paid', 'failed', 'cancelled', 'abandoned')),
+          CONSTRAINT orders_status_check CHECK (status IN ('pending_payment', 'paid', 'failed', 'cancelled', 'expired', 'processing', 'shipped', 'completed', 'refunded')),
+          CONSTRAINT orders_payment_status_check CHECK (payment_status IN ('unpaid', 'pending', 'paid', 'failed', 'cancelled', 'abandoned', 'expired')),
           CONSTRAINT orders_channel_check CHECK (payment_channel IS NULL OR payment_channel IN (1, 5, 6)),
           CONSTRAINT orders_subtotal_check CHECK (subtotal_sen > 0 AND subtotal_sen <= 100000000),
           CONSTRAINT orders_shipping_check CHECK (shipping_sen >= 0 AND shipping_sen <= 10000000),
-          CONSTRAINT orders_total_check CHECK (total_sen = subtotal_sen + shipping_sen)
+          CONSTRAINT orders_total_check CHECK (total_sen >= 0)
         )
       `,
       txn`CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC)`,
@@ -449,6 +452,134 @@ export async function ensureNeonSchema(connectionString: string): Promise<NeonSq
         )
       `,
       txn`CREATE INDEX IF NOT EXISTS admin_activity_logs_created_idx ON admin_activity_logs (created_at DESC)`,
+      txn`
+        ALTER TABLE orders
+          ADD COLUMN IF NOT EXISTS discount_sen INTEGER NOT NULL DEFAULT 0,
+          ADD COLUMN IF NOT EXISTS coupon_code TEXT NULL,
+          ADD COLUMN IF NOT EXISTS customer_id TEXT NULL,
+          ADD COLUMN IF NOT EXISTS tracking_number TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS courier_name TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS estimated_delivery TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS shipped_at TIMESTAMPTZ NULL
+      `,
+      txn`CREATE INDEX IF NOT EXISTS orders_customer_id_idx ON orders (customer_id, created_at DESC) WHERE customer_id IS NOT NULL`,
+      txn`CREATE INDEX IF NOT EXISTS orders_customer_email_lower_idx ON orders (LOWER(customer_email), created_at DESC)`,
+      txn`
+        CREATE TABLE IF NOT EXISTS discount_codes (
+          code TEXT PRIMARY KEY,
+          description_ms TEXT NOT NULL DEFAULT '',
+          description_en TEXT NOT NULL DEFAULT '',
+          discount_type TEXT NOT NULL,
+          discount_value INTEGER NOT NULL,
+          min_order_sen INTEGER NOT NULL DEFAULT 0,
+          max_discount_sen INTEGER NULL,
+          usage_limit INTEGER NULL,
+          used_count INTEGER NOT NULL DEFAULT 0,
+          starts_at TIMESTAMPTZ NULL,
+          ends_at TIMESTAMPTZ NULL,
+          active BOOLEAN NOT NULL DEFAULT TRUE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`CREATE INDEX IF NOT EXISTS discount_codes_active_idx ON discount_codes (active, created_at DESC)`,
+      txn`
+        CREATE TABLE IF NOT EXISTS inventory_movements (
+          id BIGSERIAL PRIMARY KEY,
+          product_id TEXT NOT NULL,
+          variant_id TEXT NULL,
+          sku TEXT NOT NULL,
+          delta INTEGER NOT NULL,
+          previous_stock INTEGER NOT NULL,
+          new_stock INTEGER NOT NULL,
+          reason TEXT NOT NULL,
+          note TEXT NOT NULL DEFAULT '',
+          reference_id TEXT NULL,
+          actor TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`CREATE INDEX IF NOT EXISTS inventory_movements_created_idx ON inventory_movements (created_at DESC)`,
+      txn`CREATE INDEX IF NOT EXISTS inventory_movements_product_idx ON inventory_movements (product_id, created_at DESC)`,
+      txn`
+        CREATE TABLE IF NOT EXISTS customers (
+          id TEXT PRIMARY KEY,
+          email TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          full_name TEXT NOT NULL,
+          phone TEXT NOT NULL DEFAULT '',
+          wishlist_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`CREATE UNIQUE INDEX IF NOT EXISTS customers_email_lower_uidx ON customers (LOWER(email))`,
+      txn`
+        CREATE TABLE IF NOT EXISTS customer_addresses (
+          id TEXT PRIMARY KEY,
+          customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+          label TEXT NOT NULL DEFAULT 'Home',
+          recipient_name TEXT NOT NULL,
+          phone TEXT NOT NULL,
+          address_line1 TEXT NOT NULL,
+          address_line2 TEXT NOT NULL DEFAULT '',
+          city TEXT NOT NULL,
+          state TEXT NOT NULL,
+          postcode TEXT NOT NULL,
+          is_default BOOLEAN NOT NULL DEFAULT FALSE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`CREATE INDEX IF NOT EXISTS customer_addresses_customer_idx ON customer_addresses (customer_id, is_default DESC, created_at DESC)`,
+      txn`
+        CREATE TABLE IF NOT EXISTS customer_sessions (
+          session_id TEXT PRIMARY KEY,
+          customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+          expires_at TIMESTAMPTZ NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`CREATE INDEX IF NOT EXISTS customer_sessions_customer_idx ON customer_sessions (customer_id, expires_at DESC)`,
+      txn`
+        CREATE TABLE IF NOT EXISTS customer_password_resets (
+          token_hash TEXT PRIMARY KEY,
+          customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+          expires_at TIMESTAMPTZ NOT NULL,
+          used_at TIMESTAMPTZ NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`
+        CREATE TABLE IF NOT EXISTS customer_notes (
+          customer_email TEXT PRIMARY KEY,
+          note TEXT NOT NULL DEFAULT '',
+          updated_by TEXT NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`
+        CREATE TABLE IF NOT EXISTS admin_users (
+          id TEXT PRIMARY KEY,
+          username TEXT NOT NULL,
+          display_name TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL,
+          active BOOLEAN NOT NULL DEFAULT TRUE,
+          last_login_at TIMESTAMPTZ NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`CREATE UNIQUE INDEX IF NOT EXISTS admin_users_username_lower_uidx ON admin_users (LOWER(username))`,
+      txn`
+        CREATE TABLE IF NOT EXISTS revoked_admin_tokens (
+          jti TEXT PRIMARY KEY,
+          expires_at TIMESTAMPTZ NOT NULL,
+          revoked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`CREATE INDEX IF NOT EXISTS revoked_admin_tokens_exp_idx ON revoked_admin_tokens (expires_at)`,
     ]);
   })().catch((err) => {
     schemaInitPromises.delete(connectionString);
