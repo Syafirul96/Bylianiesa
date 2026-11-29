@@ -1,10 +1,11 @@
 # Storefront Timeline
 
-> Scope: Public routes (`/`, `/products`, `/payment`, `/contact`), visual token system, bilingual BM/EN state, media assets, and GSAP/Lenis scroll behavior.
-> Last verified: 2026-11-28
+> Scope: Public routes (`/`, `/products`, `/products/[slug]`, `/payment`, `/contact`), visual token system, bilingual BM/EN state, structured product engine, media assets, and GSAP/Lenis scroll behavior.
+> Last verified: 2026-11-29
 
 ## Records (Newest First)
 
+- [2026-11-29: Phase 1 structured product engine, Neon relational catalog, Admin CMS upgrade, and /products/[slug]](2026-11-29-phase1-product-engine-and-structured-catalog.md)
 - [2026-11-28: English Admin Panel, bidirectional BM/EN auto-translation, and combined Neon + Upstash cloud storage](2026-11-28-english-admin-bidirectional-translate-and-dual-neon-upstash.md)
 - [2026-11-28: Connect Upstash Redis REST persistence and harden KV error handling](2026-11-28-connect-upstash-redis-and-harden-kv-storage.md)
 - [2026-11-28: Audit storefront and admin, single-language BM admin UI, and auto-translation sync](2026-11-28-audit-fixes-and-single-language-admin-autotranslate.md)

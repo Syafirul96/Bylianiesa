@@ -1,14 +1,15 @@
 # Implementation Timeline
 
 > Scope: Chronological index of verified changes by feature domain.
-> Last verified: 2026-11-28
+> Last verified: 2026-11-29
 
 ## Domains
 
-- [storefront/](storefront/README.md): Public landing page, product catalog, contact flow, bilingual switcher, and motion shell.
+- [storefront/](storefront/README.md): Public landing page, structured product catalog, product detail pages, payment, contact flow, bilingual switcher, and motion shell.
 
 ## Recent Records
 
+- `2026-11-29` | [Phase 1 structured product engine, Neon relational catalog, Admin CMS upgrade, and /products/[slug]](storefront/2026-11-29-phase1-product-engine-and-structured-catalog.md)
 - `2026-11-28` | [English Admin Panel, bidirectional BM/EN auto-translation, and combined Neon + Upstash cloud storage](storefront/2026-11-28-english-admin-bidirectional-translate-and-dual-neon-upstash.md)
 - `2026-11-28` | [Connect Upstash Redis REST persistence and harden KV error handling](storefront/2026-11-28-connect-upstash-redis-and-harden-kv-storage.md)
 - `2026-11-28` | [Audit storefront and admin, single-language BM admin UI, and auto-translation sync](storefront/2026-11-28-audit-fixes-and-single-language-admin-autotranslate.md)
