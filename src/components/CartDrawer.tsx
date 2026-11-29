@@ -623,26 +623,44 @@ export function CartDrawer() {
             )}
 
             {canEstimateShipping ? (
-              <Link
-                href="/checkout"
-                onClick={closeDrawer}
-                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-pricing-blue px-5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue"
-              >
-                {lang === "ms"
-                  ? "Teruskan ke Pembayaran Bayarcash"
-                  : "Proceed to Bayarcash Checkout"}
-              </Link>
+              <div className="space-y-2">
+                <Link
+                  href="/checkout"
+                  onClick={closeDrawer}
+                  className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-pricing-blue px-5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue"
+                >
+                  {lang === "ms"
+                    ? "Teruskan ke Pembayaran Bayarcash"
+                    : "Proceed to Bayarcash Checkout"}
+                </Link>
+                <Link
+                  href="/cart"
+                  onClick={closeDrawer}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-steel bg-gallery-white px-5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist"
+                >
+                  {lang === "ms" ? "Lihat Halaman Troli Penuh" : "View Full Shopping Bag"}
+                </Link>
+              </div>
             ) : (
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-control-gray px-5 text-[14px] font-medium text-disabled-ink"
-              >
-                {lang === "ms"
-                  ? "Selesaikan Troli untuk Pembayaran"
-                  : "Resolve Bag to Checkout"}
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-control-gray px-5 text-[14px] font-medium text-disabled-ink"
+                >
+                  {lang === "ms"
+                    ? "Selesaikan Troli untuk Pembayaran"
+                    : "Resolve Bag to Checkout"}
+                </button>
+                <Link
+                  href="/cart"
+                  onClick={closeDrawer}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-steel bg-gallery-white px-5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist"
+                >
+                  {lang === "ms" ? "Buka Halaman Troli" : "Open Full Bag"}
+                </Link>
+              </div>
             )}
           </div>
         )}

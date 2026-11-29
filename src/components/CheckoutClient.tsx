@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import { useLanguage } from "@/context/LanguageContext";
 import type { BayarcashChannelInfo } from "@/lib/bayarcashChannels";
+import type { CouponEvaluationSuccess } from "@/lib/couponEngine";
+import type { CustomerAddressRecord, CustomerProfile } from "@/lib/customerAuth";
 import { formatSenToMyr } from "@/lib/productEngine";
 import {
   MALAYSIA_STATES,
@@ -93,6 +95,14 @@ export function CheckoutClient() {
   const [shippingPostcode, setShippingPostcode] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
 
+  const [couponInput, setCouponInput] = useState("");
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] =
+    useState<CouponEvaluationSuccess | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [accountAddresses, setAccountAddresses] = useState<CustomerAddressRecord[]>([]);
+  const [accountCustomer, setAccountCustomer] = useState<CustomerProfile | null>(null);
+
   const [quotingShipping, setQuotingShipping] = useState(false);
   const [shippingQuote, setShippingQuote] = useState<ShippingQuoteResult | null>(
     null
@@ -136,12 +146,102 @@ export function CheckoutClient() {
 
   const currentSubtotal = validatedCart?.subtotalSen ?? 0;
 
+  // Prefill from logged-in customer account & saved default address (guest checkout remains default)
+  useEffect(() => {
+    let active = true;
+    fetch("/api/account/me", { cache: "no-store" })
+      .then((r) => r.json())
+      .then(
+        (data: {
+          authenticated?: boolean;
+          customer?: CustomerProfile | null;
+          addresses?: CustomerAddressRecord[];
+        }) => {
+          if (!active || !data.authenticated || !data.customer) return;
+          setAccountCustomer(data.customer);
+          setCustomerName((prev) => prev || data.customer!.fullName);
+          setCustomerEmail((prev) => prev || data.customer!.email);
+          setCustomerPhone((prev) => prev || data.customer!.phone);
+          const list = Array.isArray(data.addresses) ? data.addresses : [];
+          setAccountAddresses(list);
+          const def = list.find((a) => a.isDefault) ?? list[0];
+          if (def) {
+            setShippingAddressLine1((prev) => prev || def.addressLine1);
+            setShippingAddressLine2((prev) => prev || def.addressLine2);
+            setShippingCity((prev) => prev || def.city);
+            setShippingState((prev) => prev || def.state);
+            setShippingPostcode((prev) => prev || def.postcode);
+          }
+        }
+      )
+      .catch(() => {});
+
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      const urlCoupon = qs.get("coupon");
+      if (urlCoupon) setCouponInput(urlCoupon.toUpperCase());
+    } catch {
+      // ignore
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Reset shipping quote and regenerate idempotency key when order payload meaningfully changes
   useEffect(() => {
     setShippingQuote(null);
     setShippingError(null);
     idempotencyKeyRef.current = generateClientIdempotencyKey();
-  }, [currentSubtotal, storedItems.length, shippingState, shippingPostcode, selectedChannelId]);
+  }, [
+    currentSubtotal,
+    storedItems.length,
+    shippingState,
+    shippingPostcode,
+    selectedChannelId,
+    appliedCoupon?.code,
+  ]);
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    setCouponLoading(true);
+    setCouponError(null);
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, items: storedItems }),
+        cache: "no-store",
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        coupon?: CouponEvaluationSuccess;
+        messageMs?: string;
+        messageEn?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.coupon) {
+        setAppliedCoupon(null);
+        setCouponError(
+          (lang === "ms" ? data.messageMs : data.messageEn) ||
+            data.error ||
+            (lang === "ms" ? "Kod diskaun tidak sah." : "Invalid discount code.")
+        );
+        return;
+      }
+      setAppliedCoupon(data.coupon);
+      setShippingQuote(null);
+    } catch {
+      setCouponError(
+        lang === "ms"
+          ? "Ralat rangkaian semasa menyemak kupon."
+          : "Network error while checking coupon."
+      );
+    } finally {
+      setCouponLoading(false);
+    }
+  };
 
   const totalDiscountSen = useMemo(() => {
     let discount = 0;
@@ -169,6 +269,7 @@ export function CheckoutClient() {
         body: JSON.stringify({
           state: shippingState || null,
           postcode: shippingPostcode.trim() || null,
+          couponCode: appliedCoupon?.code ?? null,
           items: storedItems,
         }),
         cache: "no-store",
@@ -248,6 +349,7 @@ export function CheckoutClient() {
           shippingState: shippingState || shippingQuote?.stateCode || "",
           shippingPostcode: shippingPostcode.trim(),
           customerNotes: customerNotes.trim(),
+          couponCode: appliedCoupon?.code ?? null,
           paymentChannel: selectedChannelId,
           idempotencyKey: idempotencyKeyRef.current,
         }),
@@ -389,14 +491,60 @@ export function CheckoutClient() {
 
               {/* Section B: Delivery Details */}
               <div className="rounded-[28px] border border-hairline-silver bg-studio-mist p-6 sm:p-7">
-                <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink">
-                  {lang === "ms" ? "Butiran Penghantaran" : "Delivery Details"}
-                </h2>
-                <p className="mt-1 text-[13px] text-slate">
-                  {lang === "ms"
-                    ? "Masukkan maklumat penerima dan alamat penghantaran di Malaysia."
-                    : "Enter recipient contact information and your Malaysian delivery address."}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink">
+                      {lang === "ms" ? "Butiran Penghantaran" : "Delivery Details"}
+                    </h2>
+                    <p className="mt-1 text-[13px] text-slate">
+                      {lang === "ms"
+                        ? "Masukkan maklumat penerima dan alamat penghantaran di Malaysia."
+                        : "Enter recipient contact information and your Malaysian delivery address."}
+                    </p>
+                  </div>
+                  {accountCustomer ? (
+                    <span className="rounded-full border border-hairline-silver bg-gallery-white px-3 py-1 text-[12px] font-medium text-ink">
+                      {lang === "ms"
+                        ? `Akaun: ${accountCustomer.email}`
+                        : `Signed in: ${accountCustomer.email}`}
+                    </span>
+                  ) : (
+                    <Link
+                      href="/account"
+                      className="text-[12px] font-medium text-apple-blue underline-offset-4 hover:underline"
+                    >
+                      {lang === "ms" ? "Log masuk akaun (pilihan)" : "Sign in (optional)"}
+                    </Link>
+                  )}
+                </div>
+
+                {accountAddresses.length > 0 && (
+                  <div className="mt-4 rounded-[16px] border border-hairline-silver bg-gallery-white p-3.5">
+                    <p className="text-[12px] font-semibold text-ink">
+                      {lang === "ms" ? "Pilih Alamat Tersimpan" : "Use a Saved Address"}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {accountAddresses.map((addr) => (
+                        <button
+                          key={addr.id}
+                          type="button"
+                          onClick={() => {
+                            setCustomerName(addr.recipientName);
+                            setCustomerPhone(addr.phone);
+                            setShippingAddressLine1(addr.addressLine1);
+                            setShippingAddressLine2(addr.addressLine2);
+                            setShippingCity(addr.city);
+                            setShippingState(addr.state);
+                            setShippingPostcode(addr.postcode);
+                          }}
+                          className="min-h-[40px] rounded-full border border-hairline-silver bg-studio-mist px-3.5 text-[12px] font-medium text-ink hover:border-steel"
+                        >
+                          {`${addr.label} (${addr.postcode} ${addr.city})`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
@@ -775,6 +923,56 @@ export function CheckoutClient() {
                 ))}
               </ul>
 
+              {/* Discount / Coupon Code Input */}
+              <div className="mt-4 space-y-2 border-t border-hairline-silver pt-4">
+                <label
+                  htmlFor="co-coupon"
+                  className="block text-[12px] font-semibold text-ink"
+                >
+                  {lang === "ms" ? "Kod Kupon / Diskaun" : "Promo / Coupon Code"}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="co-coupon"
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    placeholder="BYL10"
+                    className="min-h-[44px] flex-1 rounded-[10px] border border-steel bg-gallery-white px-3.5 font-mono text-[13px] uppercase text-ink placeholder:text-slate"
+                  />
+                  <button
+                    type="button"
+                    disabled={couponLoading || !couponInput.trim() || !hasValidCart}
+                    onClick={() => void handleApplyCoupon()}
+                    className="min-h-[44px] shrink-0 rounded-full border border-ink bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-control-gray disabled:opacity-45"
+                  >
+                    {couponLoading ? "..." : lang === "ms" ? "Guna" : "Apply"}
+                  </button>
+                </div>
+                {couponError && (
+                  <p role="alert" className="text-[12px] font-medium text-launch-orange">
+                    {couponError}
+                  </p>
+                )}
+                {appliedCoupon && (
+                  <div className="flex items-center justify-between gap-2 rounded-[10px] border border-hairline-silver bg-gallery-white px-3 py-2 text-[12px]">
+                    <span className="font-semibold text-ink">
+                      {`${appliedCoupon.code} (-${formatSenToMyr(appliedCoupon.discountSen)})`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedCoupon(null);
+                        setCouponInput("");
+                      }}
+                      className="text-slate hover:text-launch-orange"
+                    >
+                      {lang === "ms" ? "Buang" : "Remove"}
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div className="mt-4 space-y-2 border-t border-hairline-silver pt-4 text-[14px]">
                 <div className="flex justify-between">
                   <span className="text-slate">
@@ -788,10 +986,23 @@ export function CheckoutClient() {
                 {totalDiscountSen > 0 && (
                   <div className="flex justify-between">
                     <span className="text-slate">
-                      {lang === "ms" ? "Diskaun Promosi" : "Promotional Discount"}
+                      {lang === "ms" ? "Penjimatan Harga Jualan" : "Catalog Sale Savings"}
                     </span>
                     <span className="font-semibold tabular-nums text-launch-orange">
                       {`-${formatSenToMyr(totalDiscountSen)}`}
+                    </span>
+                  </div>
+                )}
+
+                {appliedCoupon && appliedCoupon.discountSen > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate">
+                      {lang === "ms"
+                        ? `Diskaun Kupon (${appliedCoupon.code})`
+                        : `Coupon (${appliedCoupon.code})`}
+                    </span>
+                    <span className="font-semibold tabular-nums text-launch-orange">
+                      {`-${formatSenToMyr(appliedCoupon.discountSen)}`}
                     </span>
                   </div>
                 )}
@@ -825,8 +1036,11 @@ export function CheckoutClient() {
                   </span>
                   <span className="font-semibold tabular-nums text-ink">
                     {formatSenToMyr(
-                      (validatedCart?.subtotalSen ?? 0) +
-                        (shippingQuote?.shippingSen ?? 0)
+                      Math.max(
+                        0,
+                        (validatedCart?.subtotalSen ?? 0) -
+                          (appliedCoupon?.discountSen ?? 0)
+                      ) + (shippingQuote?.shippingSen ?? 0)
                     )}
                   </span>
                 </div>

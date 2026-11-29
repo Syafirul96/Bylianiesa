@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BylianiesaLogo } from "@/components/BylianiesaLogo";
@@ -9,16 +9,11 @@ import { useCmsContent } from "@/context/CmsContext";
 import { useCart } from "@/context/CartContext";
 import { useStorefrontPrefs } from "@/context/StorefrontPrefsContext";
 import { pickText } from "@/data/content";
+import { computeDiscountPercentage } from "@/lib/productEngine";
 
 function BagIcon() {
   return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 18 18"
-      fill="none"
-      aria-hidden="true"
-    >
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
       <path
         d="M3.25 6.25H14.75L13.9 14.4C13.82 15.17 13.17 15.75 12.4 15.75H5.6C4.83 15.75 4.18 15.17 4.1 14.4L3.25 6.25Z"
         stroke="currentColor"
@@ -37,13 +32,7 @@ function BagIcon() {
 
 function SearchIcon() {
   return (
-    <svg
-      width="17"
-      height="17"
-      viewBox="0 0 18 18"
-      fill="none"
-      aria-hidden="true"
-    >
+    <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true">
       <circle cx="8.25" cy="8.25" r="5.25" stroke="currentColor" strokeWidth="1.4" />
       <path
         d="M12.25 12.25L15.75 15.75"
@@ -74,12 +63,26 @@ function HeartIcon({ filled = false }: { filled?: boolean }) {
   );
 }
 
-const QUICK_CATEGORIES = [
-  { id: "charms", ms: "Charm & Borong", en: "Charms & Bulk" },
-  { id: "keychain", ms: "Keychain", en: "Keychains" },
-  { id: "diy-hardware", ms: "Alat DIY", en: "DIY Hardware" },
-  { id: "custom", ms: "Custom", en: "Custom" },
-] as const;
+function UserIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <circle cx="9" cy="6" r="3" stroke="currentColor" strokeWidth="1.35" />
+      <path
+        d="M3.5 15C4.2 12.5 6.3 11 9 11C11.7 11 13.8 12.5 14.5 15"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+const DEFAULT_CATEGORY_LABELS: Record<string, { ms: string; en: string }> = {
+  charms: { ms: "Charm & Borong", en: "Charms & Bulk" },
+  keychain: { ms: "Keychain", en: "Keychains" },
+  "diy-hardware": { ms: "Alat DIY", en: "DIY Hardware" },
+  custom: { ms: "Tempahan Custom", en: "Custom Orders" },
+};
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -90,6 +93,36 @@ export function SiteHeader() {
   const { hydrated: prefsHydrated, wishlistIds } = useStorefrontPrefs();
   const navCopy = cms.siteCopy.nav;
   const tiktokUrl = cms.links.tiktokUrl;
+
+  const activeProducts = useMemo(
+    () => cms.products.filter((p) => p.status === "active" && !p.archivedAt),
+    [cms.products]
+  );
+
+  const hasPromotions = useMemo(
+    () =>
+      activeProducts.some(
+        (p) => computeDiscountPercentage(p.priceSen, p.compareAtPriceSen) !== null
+      ),
+    [activeProducts]
+  );
+
+  const quickCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ id: string; ms: string; en: string }> = [];
+    for (const p of activeProducts) {
+      if (!seen.has(p.categoryId)) {
+        seen.add(p.categoryId);
+        const mapped = DEFAULT_CATEGORY_LABELS[p.categoryId];
+        list.push({
+          id: p.categoryId,
+          ms: mapped?.ms ?? p.categoryId,
+          en: mapped?.en ?? p.categoryId,
+        });
+      }
+    }
+    return list;
+  }, [activeProducts]);
 
   const bagAriaLabel =
     lang === "ms"
@@ -109,12 +142,28 @@ export function SiteHeader() {
   const firstMobileLinkRef = useRef<HTMLAnchorElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const navItems = [
-    { href: "/", label: pickText(navCopy.home, lang) },
-    { href: "/products", label: pickText(navCopy.products, lang) },
-    { href: "/payment", label: pickText(navCopy.payment, lang) },
-    { href: "/contact", label: pickText(navCopy.contact, lang) },
-  ];
+  const navItems = useMemo(() => {
+    const items = [
+      { href: "/", label: pickText(navCopy.home, lang) },
+      { href: "/products", label: lang === "ms" ? "Kedai" : "Shop All" },
+      { href: "/collections", label: lang === "ms" ? "Koleksi" : "Collections" },
+    ];
+    if (hasPromotions) {
+      items.push({
+        href: "/promotions",
+        label: lang === "ms" ? "Promosi" : "Promotions",
+      });
+    }
+    items.push(
+      {
+        href: "/track-order",
+        label: lang === "ms" ? "Jejak Pesanan" : "Track Order",
+      },
+      { href: "/about", label: lang === "ms" ? "Tentang Kami" : "About" },
+      { href: "/contact", label: pickText(navCopy.contact, lang) }
+    );
+    return items;
+  }, [navCopy.home, navCopy.contact, lang, hasPromotions]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -165,7 +214,6 @@ export function SiteHeader() {
         triggerRef.current?.focus();
         return;
       }
-
       if (event.key !== "Tab") return;
 
       const panelFocusables = mobilePanelRef.current
@@ -210,7 +258,7 @@ export function SiteHeader() {
     setSearchOpen(false);
     setMenuOpen(false);
     router.push(
-      cleaned ? `/products?q=${encodeURIComponent(cleaned)}` : "/products"
+      cleaned ? `/search?q=${encodeURIComponent(cleaned)}` : "/search"
     );
   };
 
@@ -238,17 +286,17 @@ export function SiteHeader() {
       />
 
       <header className="sticky top-0 z-40 border-b border-control-gray bg-gallery-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-3 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8">
+        <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Link
             href="/"
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-self-start rounded-[10px] py-1 pr-2 transition-opacity hover:opacity-80 active:opacity-65"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-[10px] py-1 pr-2 transition-opacity hover:opacity-80 active:opacity-65"
           >
             <BylianiesaLogo compact />
           </Link>
 
           <nav
             aria-label={lang === "ms" ? "Navigasi utama" : "Primary navigation"}
-            className="hidden items-center gap-1 justify-self-center lg:flex"
+            className="hidden items-center gap-0.5 lg:flex"
           >
             {navItems.map((item) => {
               const isActive =
@@ -261,7 +309,7 @@ export function SiteHeader() {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center rounded-[10px] px-4 text-[14px] tracking-[-0.01em] transition-colors ${
+                  className={`inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center rounded-[10px] px-3 text-[13px] tracking-[-0.01em] transition-colors ${
                     isActive
                       ? "font-semibold text-ink underline decoration-ink/60 decoration-[1.5px] underline-offset-8"
                       : "font-normal text-ink/80 hover:text-apple-blue active:text-ink"
@@ -273,7 +321,7 @@ export function SiteHeader() {
             })}
           </nav>
 
-          <div className="hidden items-center gap-2 justify-self-end lg:flex">
+          <div className="hidden items-center gap-1.5 lg:flex">
             <button
               type="button"
               onClick={() => setSearchOpen((prev) => !prev)}
@@ -285,7 +333,7 @@ export function SiteHeader() {
             </button>
 
             <Link
-              href="/products?saved=1"
+              href="/wishlist"
               aria-label={wishlistAriaLabel}
               className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full border border-hairline-silver bg-gallery-white px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
             >
@@ -295,6 +343,14 @@ export function SiteHeader() {
                   {wishlistCount}
                 </span>
               )}
+            </Link>
+
+            <Link
+              href="/account"
+              aria-label={lang === "ms" ? "Akaun pelanggan" : "Customer account"}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-hairline-silver bg-gallery-white text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
+            >
+              <UserIcon />
             </Link>
 
             <button
@@ -323,7 +379,7 @@ export function SiteHeader() {
 
           <div className="flex items-center gap-1.5 lg:hidden">
             <Link
-              href="/products?saved=1"
+              href="/wishlist"
               aria-label={wishlistAriaLabel}
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-hairline-silver bg-gallery-white px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
             >
@@ -334,23 +390,6 @@ export function SiteHeader() {
                 </span>
               )}
             </Link>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                openDrawer();
-              }}
-              aria-label={bagAriaLabel}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-hairline-silver bg-gallery-white px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
-            >
-              <BagIcon />
-              {hydrated && totalQuantity > 0 && (
-                <span className="tabular-nums text-[12px] font-semibold text-ink">
-                  {totalQuantity}
-                </span>
-              )}
-            </button>
 
             <button
               ref={triggerRef}
@@ -393,7 +432,7 @@ export function SiteHeader() {
           <div className="hidden border-t border-hairline-silver bg-gallery-white lg:block">
             <form
               onSubmit={handleSearchSubmit}
-              className="mx-auto flex max-w-[1160px] items-center gap-3 px-8 py-3"
+              className="mx-auto flex max-w-[1200px] items-center gap-3 px-8 py-3"
             >
               <label htmlFor="header-search-input" className="sr-only">
                 {lang === "ms" ? "Cari produk Bylianiesa" : "Search Bylianiesa products"}
@@ -435,19 +474,17 @@ export function SiteHeader() {
           inert={!menuOpen}
           className={`grid overflow-hidden border-control-gray bg-paper-frost transition-[grid-template-rows,opacity,visibility,border-color] ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden ${
             menuOpen
-              ? "visible grid-rows-[1fr] border-t opacity-100 duration-[360ms]"
-              : "invisible pointer-events-none grid-rows-[0fr] border-t-0 opacity-0 duration-[260ms]"
+              ? "visible grid-rows-[1fr] border-t opacity-100 duration-[320ms]"
+              : "invisible pointer-events-none grid-rows-[0fr] border-t-0 opacity-0 duration-[220ms]"
           }`}
         >
-          <div className="min-h-0 overflow-hidden">
+          <div className="min-h-0 max-h-[calc(100dvh-120px)] overflow-y-auto">
             <nav
               aria-label={lang === "ms" ? "Navigasi mudah alih" : "Mobile navigation"}
-              className={`px-4 pb-6 pt-3 transition-transform duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                menuOpen ? "translate-y-0" : "-translate-y-2.5"
-              }`}
+              className="px-4 pb-8 pt-3"
             >
-              <div className="mx-auto flex max-w-[1160px] flex-col gap-2">
-                <form onSubmit={handleSearchSubmit} className="mb-1 flex gap-2">
+              <div className="mx-auto flex max-w-[1160px] flex-col gap-1.5">
+                <form onSubmit={handleSearchSubmit} className="mb-2 flex gap-2">
                   <label htmlFor="mobile-header-search" className="sr-only">
                     {lang === "ms" ? "Cari produk" : "Search products"}
                   </label>
@@ -471,7 +508,12 @@ export function SiteHeader() {
                   </button>
                 </form>
 
-                {navItems.map((item, idx) => {
+                {[
+                  ...navItems,
+                  { href: "/faq", label: "FAQ" },
+                  { href: "/payment", label: pickText(navCopy.payment, lang) },
+                  { href: "/cart", label: lang === "ms" ? "Troli Penuh" : "Shopping Bag" },
+                ].map((item, idx) => {
                   const isActive =
                     item.href === "/"
                       ? pathname === "/"
@@ -484,14 +526,7 @@ export function SiteHeader() {
                       href={item.href}
                       aria-current={isActive ? "page" : undefined}
                       onClick={() => setMenuOpen(false)}
-                      style={{
-                        transitionDelay: menuOpen ? `${45 + idx * 40}ms` : "0ms",
-                      }}
-                      className={`flex min-h-[48px] items-center justify-between rounded-[10px] px-4 text-[17px] tracking-[-0.02em] transition-[opacity,transform,background-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        menuOpen
-                          ? "translate-y-0 opacity-100"
-                          : "-translate-y-1.5 opacity-0"
-                      } ${
+                      className={`flex min-h-[46px] items-center justify-between rounded-[10px] px-4 text-[16px] tracking-[-0.015em] transition-colors ${
                         isActive
                           ? "bg-gallery-white font-semibold text-ink shadow-subtle"
                           : "font-normal text-ink hover:bg-gallery-white/80 active:bg-studio-mist"
@@ -507,39 +542,32 @@ export function SiteHeader() {
                   );
                 })}
 
-                <div className="mt-1 border-t border-hairline-silver pt-3">
-                  <p className="mb-2 px-1 text-[12px] font-medium text-slate">
-                    {lang === "ms" ? "Kategori Pantas" : "Browse Categories"}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {QUICK_CATEGORIES.map((cat) => (
-                      <Link
-                        key={cat.id}
-                        href={`/products?category=${cat.id}`}
-                        onClick={() => setMenuOpen(false)}
-                        className="inline-flex min-h-[44px] items-center rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist"
-                      >
-                        {lang === "ms" ? cat.ms : cat.en}
-                      </Link>
-                    ))}
+                {quickCategories.length > 0 && (
+                  <div className="mt-2 border-t border-hairline-silver pt-3">
+                    <p className="mb-2 px-1 text-[12px] font-medium text-slate">
+                      {lang === "ms" ? "Kategori Katalog" : "Catalog Categories"}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {quickCategories.map((cat) => (
+                        <Link
+                          key={cat.id}
+                          href={`/products?category=${encodeURIComponent(cat.id)}`}
+                          onClick={() => setMenuOpen(false)}
+                          className="inline-flex min-h-[44px] items-center rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist"
+                        >
+                          {lang === "ms" ? cat.ms : cat.en}
+                        </Link>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <a
                   href={tiktokUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setMenuOpen(false)}
-                  style={{
-                    transitionDelay: menuOpen
-                      ? `${45 + navItems.length * 40}ms`
-                      : "0ms",
-                  }}
-                  className={`mt-2 flex min-h-[48px] items-center justify-center rounded-full bg-pricing-blue px-5 text-[15px] font-medium text-gallery-white transition-[opacity,transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-apple-blue active:opacity-90 ${
-                    menuOpen
-                      ? "translate-y-0 opacity-100"
-                      : "-translate-y-1.5 opacity-0"
-                  }`}
+                  className="mt-3 flex min-h-[48px] items-center justify-center rounded-full bg-pricing-blue px-5 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
                 >
                   {pickText(navCopy.primaryCta, lang)}
                 </a>

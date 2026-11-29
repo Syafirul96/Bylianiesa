@@ -80,7 +80,7 @@ export function PaymentClient({
               </p>
             </div>
             {configured && sandbox && (
-              <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-1.5 text-[12px] font-semibold text-[#92400E]">
+              <span className="rounded-full border border-launch-orange bg-gallery-white px-3.5 py-1.5 text-[12px] font-semibold text-launch-orange">
                 Bayarcash Sandbox Mode
               </span>
             )}
@@ -123,7 +123,7 @@ export function PaymentClient({
                   className="flex flex-col justify-between rounded-[24px] border border-hairline-silver bg-gallery-white p-6"
                 >
                   <div>
-                    <span className="inline-flex rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-1 text-[11px] font-semibold text-[#166534]">
+                    <span className="inline-flex rounded-full border border-ink bg-ink px-3 py-1 text-[11px] font-semibold text-gallery-white">
                       {lang === "ms" ? "Aktif" : "Active"}
                     </span>
                     <h3 className="mt-3 text-[20px] font-semibold tracking-[-0.015em] text-ink">

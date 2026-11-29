@@ -19,6 +19,8 @@ interface OrderStatusPayload {
     paymentTransactionId: string | null;
     paymentExpiresAt: string | null;
     subtotalSen: number;
+    discountSen?: number;
+    couponCode?: string | null;
     shippingSen: number;
     totalSen: number;
     shippingMethodName: string;
@@ -351,6 +353,20 @@ export function CheckoutReturnClient() {
                       {formatSenToMyr(order.subtotalSen)}
                     </span>
                   </div>
+                  {(order.discountSen ?? 0) > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-slate">
+                        {order.couponCode
+                          ? `${lang === "ms" ? "Kupon" : "Coupon"} (${order.couponCode})`
+                          : lang === "ms"
+                            ? "Diskaun"
+                            : "Discount"}
+                      </span>
+                      <span className="tabular-nums text-launch-orange">
+                        {`-${formatSenToMyr(order.discountSen ?? 0)}`}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <span className="text-slate">
                       {lang === "ms" ? "Penghantaran" : "Shipping"}
@@ -380,6 +396,14 @@ export function CheckoutReturnClient() {
                 className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-pricing-blue px-6 text-[14px] font-medium text-gallery-white hover:bg-apple-blue"
               >
                 {lang === "ms" ? "Cuba Pembayaran Semula" : "Retry Checkout"}
+              </Link>
+            )}
+            {order && (
+              <Link
+                href={`/track-order?order=${encodeURIComponent(order.orderNumber)}`}
+                className="inline-flex min-h-[46px] items-center justify-center rounded-full border border-ink bg-gallery-white px-5 text-[14px] font-medium text-ink hover:bg-studio-mist"
+              >
+                {lang === "ms" ? "Jejak Pesanan" : "Track Order"}
               </Link>
             )}
             <Link

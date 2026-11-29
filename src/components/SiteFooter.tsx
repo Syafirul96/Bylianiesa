@@ -9,74 +9,27 @@ import { pickText } from "@/data/content";
 export function SiteFooter() {
   const { lang, setLang } = useLanguage();
   const cms = useCmsContent();
-  const navCopy = cms.siteCopy.nav;
   const footerCopy = cms.siteCopy.footer;
   const tiktokUrl = cms.links.tiktokUrl;
   const whatsappUrl = cms.links.whatsappUrl;
 
   return (
-    <footer className="border-t border-hairline-silver bg-studio-mist text-ink">
+    <footer className="border-t border-hairline-silver bg-studio-mist pb-20 text-ink lg:pb-0">
       <div className="mx-auto max-w-[1160px] px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-8">
-          <div className="md:col-span-6">
+          <div className="md:col-span-4">
             <Link href="/" className="inline-flex min-h-[44px] items-center">
               <BylianiesaLogo />
             </Link>
-            <p className="type-body-small mt-3 max-w-md text-slate">
+            <p className="type-body-small mt-3 max-w-sm text-slate">
               {pickText(footerCopy.tagline, lang)}
             </p>
-          </div>
-
-          <div className="md:col-span-3">
-            <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
-              {pickText(footerCopy.pagesHeading, lang)}
-            </h2>
-            <ul className="mt-3 flex flex-col gap-1">
-              <li>
-                <Link
-                  href="/"
-                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
-                >
-                  {pickText(navCopy.home, lang)}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/products"
-                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
-                >
-                  {pickText(navCopy.products, lang)}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/payment"
-                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
-                >
-                  {pickText(navCopy.payment, lang)}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/contact"
-                  className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue active:text-ink"
-                >
-                  {pickText(navCopy.contact, lang)}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="md:col-span-3">
-            <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
-              {pickText(footerCopy.studioHeading, lang)}
-            </h2>
-            <div className="mt-3 flex flex-col items-start gap-1 text-[14px] text-slate">
+            <div className="mt-4 flex flex-col items-start gap-1 text-[14px]">
               <a
                 href={tiktokUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+                className="inline-flex min-h-[44px] items-center font-medium text-apple-blue underline-offset-4 hover:underline"
               >
                 {pickText(footerCopy.liveNote, lang)}
               </a>
@@ -84,12 +37,103 @@ export function SiteFooter() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-ink underline-offset-4 transition-colors hover:text-apple-blue hover:underline active:opacity-75"
+                className="inline-flex min-h-[44px] items-center font-medium text-ink underline-offset-4 hover:text-apple-blue hover:underline"
               >
                 {pickText(footerCopy.whatsappNote, lang)}
               </a>
-              <p className="py-1">{pickText(footerCopy.postageNote, lang)}</p>
+              <p className="py-1 text-[13px] text-slate">
+                {pickText(footerCopy.postageNote, lang)}
+              </p>
             </div>
+          </div>
+
+          <div className="md:col-span-3">
+            <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
+              {lang === "ms" ? "Kedai & Katalog" : "Shop & Catalog"}
+            </h2>
+            <ul className="mt-3 flex flex-col gap-0.5">
+              {[
+                { href: "/products", ms: "Semua Produk", en: "Shop All" },
+                { href: "/collections", ms: "Koleksi", en: "Collections" },
+                { href: "/promotions", ms: "Promosi", en: "Promotions" },
+                { href: "/search", ms: "Carian Produk", en: "Search Products" },
+                { href: "/wishlist", ms: "Senarai Hajat", en: "Wishlist" },
+                { href: "/cart", ms: "Troli Beli-Belah", en: "Shopping Bag" },
+              ].map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue"
+                  >
+                    {lang === "ms" ? item.ms : item.en}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="md:col-span-2">
+            <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
+              {lang === "ms" ? "Pelanggan" : "Customer Care"}
+            </h2>
+            <ul className="mt-3 flex flex-col gap-0.5">
+              {[
+                { href: "/account", ms: "Akaun Saya", en: "My Account" },
+                { href: "/track-order", ms: "Jejak Pesanan", en: "Track Order" },
+                { href: "/payment", ms: "Maklumat Bayarcash", en: "Payment Info" },
+                { href: "/faq", ms: "Soalan Lazim (FAQ)", en: "FAQ" },
+                { href: "/about", ms: "Tentang Bylianiesa", en: "About Us" },
+                { href: "/contact", ms: "Hubungi Kami", en: "Contact Us" },
+              ].map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue"
+                  >
+                    {lang === "ms" ? item.ms : item.en}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="md:col-span-3">
+            <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
+              {lang === "ms" ? "Polisi & Panduan" : "Policies"}
+            </h2>
+            <ul className="mt-3 flex flex-col gap-0.5">
+              {[
+                {
+                  href: "/shipping-policy",
+                  ms: "Polisi Penghantaran",
+                  en: "Shipping & Delivery Policy",
+                },
+                {
+                  href: "/returns-policy",
+                  ms: "Polisi Pemulangan & Bayaran Balik",
+                  en: "Returns & Refund Policy",
+                },
+                {
+                  href: "/privacy-policy",
+                  ms: "Polisi Privasi",
+                  en: "Privacy Policy",
+                },
+                {
+                  href: "/terms",
+                  ms: "Terma & Syarat",
+                  en: "Terms & Conditions",
+                },
+              ].map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="inline-flex min-h-[44px] items-center text-[14px] text-slate transition-colors hover:text-apple-blue"
+                  >
+                    {lang === "ms" ? item.ms : item.en}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 

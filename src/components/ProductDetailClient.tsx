@@ -82,6 +82,53 @@ export function ProductDetailClient({
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const [touchedOptions, setTouchedOptions] = useState<Record<string, boolean>>({});
   const [addFeedback, setAddFeedback] = useState<string | null>(null);
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!zoomOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setZoomOpen(false);
+      if (e.key === "ArrowLeft" && product.images.length > 1) {
+        setSelectedImageIdx((prev) =>
+          prev === 0 ? product.images.length - 1 : prev - 1
+        );
+      }
+      if (e.key === "ArrowRight" && product.images.length > 1) {
+        setSelectedImageIdx((prev) => (prev + 1) % product.images.length);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [zoomOpen, product.images.length]);
+
+  const handleShareProduct = async () => {
+    const shareUrl =
+      typeof window !== "undefined" ? window.location.href : `/products/${product.slug}`;
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({
+          title: lang === "ms" ? product.nameMs : product.nameEn,
+          url: shareUrl,
+        });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareFeedback(
+          lang === "ms" ? "Pautan produk disalin." : "Product link copied."
+        );
+        window.setTimeout(() => setShareFeedback(null), 2600);
+      }
+    } catch {
+      // User dismissed share sheet or clipboard unavailable
+    }
+  };
 
   useEffect(() => {
     recordRecentlyViewed(product.id);
@@ -376,20 +423,34 @@ export function ProductDetailClient({
           <div className="space-y-4 lg:col-span-7">
             <div className="relative overflow-hidden rounded-[28px] bg-studio-mist">
               {activeImage && (
-                <img
-                  src={activeImage.url}
-                  alt={
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  aria-label={
                     lang === "ms"
-                      ? activeImage.altMs || product.nameMs
-                      : activeImage.altEn || product.nameEn
+                      ? `Besarkan gambar ${productName}`
+                      : `Zoom image of ${productName}`
                   }
-                  width={activeImage.width}
-                  height={activeImage.height}
-                  fetchPriority="high"
-                  className={`block aspect-[4/3] w-full object-cover ${
-                    activeImage.position ?? "object-center"
-                  }`}
-                />
+                  className="group block w-full border-0 bg-transparent p-0 text-left"
+                >
+                  <img
+                    src={activeImage.url}
+                    alt={
+                      lang === "ms"
+                        ? activeImage.altMs || product.nameMs
+                        : activeImage.altEn || product.nameEn
+                    }
+                    width={activeImage.width}
+                    height={activeImage.height}
+                    fetchPriority="high"
+                    className={`block aspect-[4/3] w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02] ${
+                      activeImage.position ?? "object-center"
+                    }`}
+                  />
+                  <span className="absolute left-3 top-3 rounded-full border border-hairline-silver bg-gallery-white/95 px-3 py-1 text-[11px] font-medium text-ink">
+                    {lang === "ms" ? "Tekan untuk zum" : "Click to zoom"}
+                  </span>
+                </button>
               )}
 
               {product.images.length > 1 && (
@@ -945,29 +1006,52 @@ export function ProductDetailClient({
                 </>
               )}
 
-              {/* Clear Shipping & Payment Info */}
-              <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4 text-[13px] text-slate">
+              {/* Clear Shipping & Return Policy Info */}
+              <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4 text-[13px] text-slate space-y-2">
                 <p className="font-semibold text-ink">
                   {lang === "ms"
-                    ? "Penghantaran Seluruh Malaysia"
-                    : "Malaysia-Wide Postage"}
+                    ? "Penghantaran & Polisi Pemulangan"
+                    : "Shipping & Return Policy"}
                 </p>
-                <p className="mt-1 leading-relaxed">
+                <p className="leading-relaxed">
                   {lang === "ms"
-                    ? "Penghantaran ke Semenanjung Malaysia serta Sabah & Sarawak. Kadar penghantaran dikira secara automatik mengikut poskod semasa semakan troli atau pembayaran."
-                    : "Delivering across Peninsular Malaysia and Sabah & Sarawak. Shipping rates are calculated automatically by postcode in your bag and at checkout."}
+                    ? "Penghantaran ke Semenanjung Malaysia serta Sabah & Sarawak. Kadar penghantaran dikira mengikut poskod semasa semakan troli atau pembayaran."
+                    : "Delivering across Peninsular Malaysia and Sabah & Sarawak. Shipping rates are calculated by postcode in your bag and at checkout."}
                 </p>
+                <div className="flex flex-wrap gap-4 pt-1">
+                  <Link
+                    href="/shipping-policy"
+                    className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-apple-blue underline-offset-4 hover:underline"
+                  >
+                    {lang === "ms" ? "Polisi Penghantaran" : "Shipping Policy"}
+                  </Link>
+                  <Link
+                    href="/returns-policy"
+                    className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-apple-blue underline-offset-4 hover:underline"
+                  >
+                    {lang === "ms" ? "Polisi Pemulangan" : "Returns Policy"}
+                  </Link>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <Link
-                  href={contactHref}
-                  className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
-                >
-                  {lang === "ms"
-                    ? "Tanya tentang produk ini"
-                    : "Ask about this item"}
-                </Link>
+                <div className="flex flex-wrap items-center gap-4">
+                  <Link
+                    href={contactHref}
+                    className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
+                  >
+                    {lang === "ms"
+                      ? "Tanya tentang produk ini"
+                      : "Ask about this item"}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void handleShareProduct()}
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-hairline-silver bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist"
+                  >
+                    {lang === "ms" ? "Kongsi Produk" : "Share Product"}
+                  </button>
+                </div>
                 <Link
                   href="/products"
                   className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-slate transition-colors hover:text-ink"
@@ -975,6 +1059,11 @@ export function ProductDetailClient({
                   {lang === "ms" ? "Kembali ke katalog" : "Back to catalog"}
                 </Link>
               </div>
+              {shareFeedback && (
+                <p role="status" className="text-[12px] font-medium text-ink">
+                  {shareFeedback}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -1195,6 +1284,65 @@ export function ProductDetailClient({
             </div>
           </div>
         </section>
+      )}
+      {/* Full-Screen Accessible Lightbox Zoom Modal */}
+      {zoomOpen && activeImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === "ms" ? "Zum gambar produk" : "Product image zoom"}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink/85 p-4 sm:p-8"
+        >
+          <div className="flex w-full max-w-[960px] items-center justify-between pb-3 text-gallery-white">
+            <p className="text-[14px] font-medium">
+              {`${productName}${product.images.length > 1 ? ` (${safeImageIdx + 1}/${product.images.length})` : ""}`}
+            </p>
+            <button
+              type="button"
+              onClick={() => setZoomOpen(false)}
+              className="inline-flex min-h-[44px] items-center rounded-full border border-gallery-white/40 bg-ink px-4 text-[13px] font-medium text-gallery-white hover:bg-gallery-white hover:text-ink"
+            >
+              {lang === "ms" ? "Tutup (Esc)" : "Close (Esc)"}
+            </button>
+          </div>
+          <div className="relative max-h-[78dvh] w-full max-w-[960px] overflow-hidden rounded-[20px] bg-gallery-white">
+            <img
+              src={activeImage.url}
+              alt={
+                lang === "ms"
+                  ? activeImage.altMs || product.nameMs
+                  : activeImage.altEn || product.nameEn
+              }
+              width={activeImage.width}
+              height={activeImage.height}
+              className="max-h-[78dvh] w-full object-contain"
+            />
+          </div>
+          {product.images.length > 1 && (
+            <div className="mt-4 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedImageIdx((prev) =>
+                    prev === 0 ? product.images.length - 1 : prev - 1
+                  )
+                }
+                className="min-h-[44px] rounded-full border border-gallery-white/40 bg-ink px-5 text-[13px] font-medium text-gallery-white hover:bg-gallery-white hover:text-ink"
+              >
+                {lang === "ms" ? "Sebelumnya" : "Previous"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedImageIdx((prev) => (prev + 1) % product.images.length)
+                }
+                className="min-h-[44px] rounded-full border border-gallery-white/40 bg-ink px-5 text-[13px] font-medium text-gallery-white hover:bg-gallery-white hover:text-ink"
+              >
+                {lang === "ms" ? "Seterusnya" : "Next"}
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
