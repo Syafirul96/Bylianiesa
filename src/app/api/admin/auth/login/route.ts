@@ -12,6 +12,11 @@ import {
   verifyAdminCredentials,
   verifySameOrigin,
 } from "@/lib/adminAuth";
+import {
+  checkDistributedLoginLockout,
+  clearDistributedLoginFailures,
+  recordDistributedLoginFailure,
+} from "@/lib/rateLimit";
 
 export async function POST(req: Request) {
   if (!verifySameOrigin(req)) {
@@ -29,7 +34,7 @@ export async function POST(req: Request) {
   }
 
   const rateKey = getClientRateKey(req);
-  const rate = checkLoginRateLimit(rateKey);
+  const rate = await checkDistributedLoginLockout(rateKey, checkLoginRateLimit);
   if (!rate.allowed) {
     return noStoreJson(
       {
@@ -68,14 +73,14 @@ export async function POST(req: Request) {
   }
 
   if (!verifyAdminCredentials(username, password)) {
-    recordLoginFailure(rateKey);
+    await recordDistributedLoginFailure(rateKey, recordLoginFailure);
     return noStoreJson(
       { error: "Incorrect admin username or password." },
       401
     );
   }
 
-  clearLoginFailures(rateKey);
+  await clearDistributedLoginFailures(rateKey, clearLoginFailures);
   const cleanUser = username.trim();
   const token = createSessionToken(cleanUser);
   const response = noStoreJson({ ok: true, username: cleanUser }, 200);
