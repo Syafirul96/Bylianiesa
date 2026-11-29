@@ -6,83 +6,30 @@ import { useRouter } from "next/navigation";
 import { BylianiesaLogo } from "@/components/BylianiesaLogo";
 import { useCmsContext } from "@/context/CmsContext";
 import type { BayarcashChannelsDiscoveryResult } from "@/lib/bayarcashChannelsServer";
-import type { CatalogCategoryRecord } from "@/lib/categoryEngine";
+import {
+  buildDefaultCatalogCategories,
+  type CatalogCategoryRecord,
+} from "@/lib/categoryEngine";
 import type { CmsContent, CmsStorageStatus } from "@/lib/cmsTypes";
+import type { AdminAnalyticsOverview } from "@/lib/orderStorage";
 import type { ShippingConfig } from "@/lib/shippingEngine";
 import { ADMIN_LABELS, type AdminSectionId } from "./adminLabels";
+import { AdminActivitySection } from "./AdminActivitySection";
+import { AdminAnalyticsSection } from "./AdminAnalyticsSection";
 import { AdminBackupSection } from "./AdminBackupSection";
+import { AdminCategoriesPanel } from "./AdminCategoriesPanel";
 import { AdminContactSection } from "./AdminContactSection";
+import { AdminCustomersSection } from "./AdminCustomersSection";
 import { ConfirmDialog } from "./AdminFieldPrimitives";
+import { AdminInventorySection } from "./AdminInventorySection";
 import { AdminLandingSection } from "./AdminLandingSection";
 import { AdminOrdersSection } from "./AdminOrdersSection";
 import { AdminOverviewSection } from "./AdminOverviewSection";
 import { AdminPaymentSection } from "./AdminPaymentSection";
 import { AdminProductsSection } from "./AdminProductsSection";
+import { AdminPromotionsSection } from "./AdminPromotionsSection";
 import { AdminShippingSection } from "./AdminShippingSection";
-
-function SectionIcon({ id }: { id: AdminSectionId }) {
-  switch (id) {
-    case "overview":
-      return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
-          <rect x="9" y="2" width="5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
-          <rect x="2" y="9" width="5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
-          <rect x="9" y="9" width="5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
-      );
-    case "landing":
-      return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M2 6H14" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
-      );
-    case "products":
-      return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M2.5 5.2L8 2.3L13.5 5.2V10.8L8 13.7L2.5 10.8V5.2Z" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M2.5 5.2L8 8.1L13.5 5.2M8 8.1V13.7" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
-      );
-    case "orders":
-      return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <rect x="2.5" y="2" width="11" height="12" rx="1.8" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M5 5.5H11M5 8.5H11M5 11.5H8.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-      );
-    case "shipping":
-      return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M1.75 4H10V11H1.75V4Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-          <path d="M10 6.2H12.6L14.25 8.4V11H10V6.2Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-          <circle cx="4.5" cy="11.5" r="1.4" stroke="currentColor" strokeWidth="1.3" />
-          <circle cx="12" cy="11.5" r="1.4" stroke="currentColor" strokeWidth="1.3" />
-        </svg>
-      );
-    case "payment":
-      return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <rect x="2" y="3.5" width="12" height="9" rx="1.8" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M2 6.8H14" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
-      );
-    case "contact":
-      return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M3 3.5H13A1.5 1.5 0 0 1 14.5 5V10.5A1.5 1.5 0 0 1 13 12H6.5L3.5 14V12H3A1.5 1.5 0 0 1 1.5 10.5V5A1.5 1.5 0 0 1 3 3.5Z" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
-      );
-    case "backup":
-      return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M8 2.5V9.5M8 9.5L5.2 6.8M8 9.5L10.8 6.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M3 11.5V12.5A1.5 1.5 0 0 0 4.5 14H11.5A1.5 1.5 0 0 0 13 12.5V11.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-      );
-  }
-}
+import { AdminTransactionsSection } from "./AdminTransactionsSection";
 
 export function AdminDashboardClient({
   username,
@@ -91,6 +38,7 @@ export function AdminDashboardClient({
   initialShipping,
   initialCategories,
   initialBayarcash,
+  initialAnalytics,
 }: {
   username: string;
   initialContent: CmsContent;
@@ -98,6 +46,7 @@ export function AdminDashboardClient({
   initialShipping: ShippingConfig;
   initialCategories?: CatalogCategoryRecord[];
   initialBayarcash?: BayarcashChannelsDiscoveryResult;
+  initialAnalytics?: AdminAnalyticsOverview;
 }) {
   const router = useRouter();
   const { setContent: syncGlobalCms } = useCmsContext();
@@ -105,8 +54,14 @@ export function AdminDashboardClient({
   const [savedSnapshot, setSavedSnapshot] = useState<CmsContent>(initialContent);
   const [draft, setDraft] = useState<CmsContent>(initialContent);
   const [storage, setStorage] = useState<CmsStorageStatus>(initialStorage);
+  const [categories, setCategories] = useState<CatalogCategoryRecord[]>(() =>
+    initialCategories && initialCategories.length > 0
+      ? initialCategories
+      : buildDefaultCatalogCategories()
+  );
   const [activeSection, setActiveSection] = useState<AdminSectionId>("overview");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [websiteSubTab, setWebsiteSubTab] = useState<"home" | "contact">("home");
+  const [activitySubTab, setActivitySubTab] = useState<"logs" | "backup">("logs");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -131,7 +86,6 @@ export function AdminDashboardClient({
     [draft, savedSnapshot]
   );
 
-  // Warn before leaving tab with unsaved edits
   useEffect(() => {
     if (!isDirty) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -142,7 +96,6 @@ export function AdminDashboardClient({
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [isDirty]);
 
-  // Mobile sheet drawer accessibility (Escape, focus movement, scroll lock)
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -187,17 +140,30 @@ export function AdminDashboardClient({
     items: AdminSectionId[];
   }> = [
     {
-      title: ADMIN_LABELS.navGroups.storefront,
-      items: ["overview", "landing", "products", "orders", "shipping", "payment", "contact"],
+      title: ADMIN_LABELS.navGroups.overview,
+      items: ["overview", "analytics"],
+    },
+    {
+      title: ADMIN_LABELS.navGroups.commerce,
+      items: ["products", "categories", "inventory", "orders", "customers"],
+    },
+    {
+      title: ADMIN_LABELS.navGroups.payments,
+      items: ["transactions"],
+    },
+    {
+      title: ADMIN_LABELS.navGroups.operations,
+      items: ["shipping", "promotions"],
     },
     {
       title: ADMIN_LABELS.navGroups.system,
-      items: ["backup"],
+      items: ["website", "payment", "activity"],
     },
   ];
 
   const navigateSection = (sectionId: AdminSectionId) => {
     setActiveSection(sectionId);
+    setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "auto" });
   };
 
@@ -214,12 +180,6 @@ export function AdminDashboardClient({
         ok?: boolean;
         content?: CmsContent;
         storage?: CmsStorageStatus;
-        translation?: {
-          translatedCount: number;
-          toEnglishCount?: number;
-          toMalayCount?: number;
-          fallbackCount: number;
-        };
         error?: string;
       };
 
@@ -245,29 +205,10 @@ export function AdminDashboardClient({
       setStorage(payload.storage);
       syncGlobalCms(payload.content);
       router.refresh();
-
-      const storageNote = payload.storage.syncWarning
-        ? ` Saved to Neon PostgreSQL, but Upstash Redis sync warning: ${payload.storage.syncWarning}`
-        : payload.storage.backend === "neon+kv"
-          ? " Synced to Neon PostgreSQL and Upstash Redis."
-          : "";
-
-      if (payload.translation && payload.translation.fallbackCount > 0) {
-        setStatusNotice({
-          type: "ok",
-          message: `Changes published.${storageNote} Some auto-translations used the original text as a temporary fallback.`,
-        });
-      } else if (payload.translation && payload.translation.translatedCount > 0) {
-        setStatusNotice({
-          type: "ok",
-          message: `Changes published and auto-synced ${payload.translation.translatedCount} field(s) between English and Bahasa Malaysia.${storageNote}`,
-        });
-      } else {
-        setStatusNotice({
-          type: "ok",
-          message: `Changes saved and published to the storefront.${storageNote}`,
-        });
-      }
+      setStatusNotice({
+        type: "ok",
+        message: "Changes saved and synced to Neon PostgreSQL.",
+      });
     } catch {
       setStatusNotice({
         type: "error",
@@ -291,16 +232,6 @@ export function AdminDashboardClient({
         storage?: CmsStorageStatus;
         error?: string;
       };
-
-      if (response.status === 401) {
-        setStatusNotice({
-          type: "error",
-          message: "Your session expired. Please sign in again.",
-        });
-        router.refresh();
-        return;
-      }
-
       if (!response.ok || !payload.content || !payload.storage) {
         setStatusNotice({
           type: "error",
@@ -308,7 +239,6 @@ export function AdminDashboardClient({
         });
         return;
       }
-
       setSavedSnapshot(payload.content);
       setDraft(payload.content);
       setStorage(payload.storage);
@@ -316,14 +246,12 @@ export function AdminDashboardClient({
       router.refresh();
       setStatusNotice({
         type: "ok",
-        message: payload.storage.syncWarning
-          ? `Content restored to defaults in Neon PostgreSQL. Upstash Redis warning: ${payload.storage.syncWarning}`
-          : "Content has been restored to repository defaults.",
+        message: "Content restored to repository defaults.",
       });
     } catch {
       setStatusNotice({
         type: "error",
-        message: "Network error while restoring default content.",
+        message: "Network error while restoring defaults.",
       });
     } finally {
       setResetting(false);
@@ -339,43 +267,34 @@ export function AdminDashboardClient({
     }
   };
 
-  const renderSidebarLinks = (isMobileDrawer: boolean) => (
+  const activeMeta = ADMIN_LABELS.sections[activeSection];
+
+  const renderSidebarNav = (isMobileDrawer: boolean) => (
     <div className="space-y-5">
-      {navGroups.map((group, groupIdx) => (
+      {navGroups.map((group, gIdx) => (
         <div key={group.title}>
-          {(!sidebarCollapsed || isMobileDrawer) && (
-            <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.02em] text-slate uppercase">
-              {group.title}
-            </p>
-          )}
-          <div className="space-y-1">
-            {group.items.map((sectionId, itemIdx) => {
+          <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.04em] text-slate">
+            {group.title}
+          </p>
+          <div className="space-y-0.5">
+            {group.items.map((sectionId, iIdx) => {
               const meta = ADMIN_LABELS.sections[sectionId];
               const isActive = activeSection === sectionId;
-              const isFirstItem = isMobileDrawer && groupIdx === 0 && itemIdx === 0;
+              const isFirst = isMobileDrawer && gIdx === 0 && iIdx === 0;
               return (
                 <button
                   key={sectionId}
-                  ref={isFirstItem ? firstMobileNavBtnRef : undefined}
+                  ref={isFirst ? firstMobileNavBtnRef : undefined}
                   type="button"
                   aria-current={isActive ? "page" : undefined}
-                  aria-label={meta.label}
-                  onClick={() => {
-                    navigateSection(sectionId);
-                    if (isMobileDrawer) {
-                      setMobileMenuOpen(false);
-                    }
-                  }}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-[10px] px-3 text-left text-[14px] transition-colors ${
+                  onClick={() => navigateSection(sectionId)}
+                  className={`flex min-h-[42px] w-full items-center justify-between rounded-[10px] px-3 text-left text-[13px] transition-colors ${
                     isActive
-                      ? "border border-hairline-silver bg-gallery-white font-semibold text-ink"
-                      : "border border-transparent font-normal text-ink/80 hover:bg-gallery-white/75 hover:text-ink active:bg-control-gray"
-                  } ${sidebarCollapsed && !isMobileDrawer ? "justify-center px-2" : ""}`}
+                      ? "bg-ink font-semibold text-gallery-white"
+                      : "font-medium text-ink hover:bg-studio-mist"
+                  }`}
                 >
-                  <SectionIcon id={sectionId} />
-                  {(!sidebarCollapsed || isMobileDrawer) && (
-                    <span className="truncate">{meta.label}</span>
-                  )}
+                  <span>{meta.label}</span>
                 </button>
               );
             })}
@@ -385,79 +304,77 @@ export function AdminDashboardClient({
     </div>
   );
 
-  const currentMeta = ADMIN_LABELS.sections[activeSection];
-
   return (
     <div className="min-h-screen bg-studio-mist text-ink">
-      <a href="#admin-main" className="skip-link">
+      <a href="#admin-workspace" className="skip-link">
         {ADMIN_LABELS.skipToContent}
       </a>
 
-      {/* Top workspace header */}
-      <header className="sticky top-0 z-40 border-b border-hairline-silver bg-gallery-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+      {/* Sticky Top Header */}
+      <header className="sticky top-0 z-30 border-b border-hairline-silver bg-gallery-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               ref={mobileMenuTriggerRef}
               type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-controls="admin-mobile-drawer"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-steel bg-gallery-white px-3 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist sm:px-3.5 lg:hidden"
+              className="inline-flex min-h-[40px] items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[13px] font-medium text-ink lg:hidden"
             >
-              <span>Menu</span>
+              {mobileMenuOpen ? "Close" : "Menu"}
             </button>
 
             <Link
               href="/admin"
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[10px] pr-1"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2.5"
             >
               <BylianiesaLogo compact />
+              <span className="hidden border-l border-hairline-silver pl-2.5 text-[13px] font-semibold text-slate sm:inline">
+                {ADMIN_LABELS.brandTitle}
+              </span>
             </Link>
-            <span className="hidden border-l border-hairline-silver pl-3 text-[13px] font-medium text-slate sm:inline">
-              {`${ADMIN_LABELS.brandTitle} · ${username}`}
-            </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <span
-              className={`hidden text-[12px] font-medium md:inline ${
-                isDirty ? "text-launch-orange" : "text-slate"
-              }`}
-            >
-              {isDirty ? ADMIN_LABELS.unsavedBadge : ADMIN_LABELS.savedBadge}
-            </span>
+          <div className="flex items-center gap-2">
+            {isDirty ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setDiscardConfirmOpen(true)}
+                  className="hidden min-h-[40px] items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist sm:inline-flex"
+                >
+                  {ADMIN_LABELS.discardChanges}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleSave()}
+                  className="inline-flex min-h-[40px] items-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium text-gallery-white hover:bg-apple-blue disabled:opacity-50"
+                >
+                  {saving ? ADMIN_LABELS.saving : ADMIN_LABELS.saveChanges}
+                </button>
+              </>
+            ) : (
+              <span className="hidden text-[12px] font-medium text-slate md:inline">
+                {`Signed in as ${username}`}
+              </span>
+            )}
 
             <Link
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden min-h-[44px] items-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist sm:inline-flex"
+              className="hidden min-h-[40px] items-center rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist sm:inline-flex"
             >
               {ADMIN_LABELS.viewStorefront}
             </Link>
 
             <button
               type="button"
-              disabled={saving || !isDirty}
-              onClick={handleSave}
-              className="min-h-[44px] whitespace-nowrap rounded-full bg-pricing-blue px-4 text-[13px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 disabled:bg-control-gray disabled:text-disabled-ink sm:px-5"
-            >
-              {saving ? (
-                ADMIN_LABELS.saving
-              ) : (
-                <>
-                  <span className="sm:hidden">{ADMIN_LABELS.saveShort}</span>
-                  <span className="hidden sm:inline">{ADMIN_LABELS.saveChanges}</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
               disabled={signingOut}
-              onClick={handleLogout}
-              className="hidden min-h-[44px] items-center whitespace-nowrap rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist lg:inline-flex"
+              onClick={() => void handleLogout()}
+              className="inline-flex min-h-[40px] items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist"
             >
               {ADMIN_LABELS.logout}
             </button>
@@ -465,133 +382,70 @@ export function AdminDashboardClient({
         </div>
       </header>
 
-      {/* Mobile slide-over navigation sheet */}
+      {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-40 flex lg:hidden">
           <button
             type="button"
             tabIndex={-1}
             aria-label="Close admin menu"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              mobileMenuTriggerRef.current?.focus();
-            }}
+            onClick={() => setMobileMenuOpen(false)}
             className="fixed inset-0 border-0 bg-ink/40 p-0"
           />
-          <div
-            ref={mobileDrawerRef}
+          <aside
             id="admin-mobile-drawer"
-            role="dialog"
-            aria-modal="true"
+            ref={mobileDrawerRef}
             aria-label="Admin navigation"
-            className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col justify-between overflow-y-auto bg-paper-frost p-4"
+            className="relative z-10 h-full w-72 overflow-y-auto border-r border-hairline-silver bg-gallery-white p-4"
           >
-            <div>
-              <div className="mb-4 flex items-center justify-between border-b border-hairline-silver pb-3">
-                <span className="text-[14px] font-semibold text-ink">
-                  {ADMIN_LABELS.brandTitle}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    mobileMenuTriggerRef.current?.focus();
-                  }}
-                  className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink"
-                >
-                  Close
-                </button>
-              </div>
-              {renderSidebarLinks(true)}
-            </div>
-
-            <div className="mt-6 space-y-2 border-t border-hairline-silver pt-4">
-              <Link
-                href="/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-[44px] items-center justify-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink"
-              >
-                {ADMIN_LABELS.viewStorefront}
-              </Link>
-              <button
-                type="button"
-                disabled={signingOut}
-                onClick={handleLogout}
-                className="min-h-[44px] w-full rounded-full border border-hairline-silver bg-gallery-white px-4 text-[13px] font-medium text-launch-orange"
-              >
-                {ADMIN_LABELS.logout}
-              </button>
-            </div>
-          </div>
+            {renderSidebarNav(true)}
+          </aside>
         </div>
       )}
 
-      <div className="mx-auto flex max-w-[1400px] gap-6 px-4 py-6 sm:px-6 lg:px-8">
-        {/* Desktop navigation rail */}
+      {/* Desktop Layout: Persistent Flat Sidebar + Main Workspace */}
+      <div className="mx-auto flex max-w-[1440px]">
         <aside
-          aria-label="Admin menu"
-          className={`hidden shrink-0 flex-col justify-between lg:flex ${
-            sidebarCollapsed ? "w-16" : "w-64"
-          }`}
+          aria-label="Admin navigation"
+          className="hidden w-60 shrink-0 border-r border-hairline-silver bg-gallery-white px-3 py-5 lg:block"
         >
-          <div className="sticky top-20 space-y-4">
-            <div className="flex items-center justify-between px-1">
-              {!sidebarCollapsed && (
-                <span className="text-[12px] font-medium text-slate">
-                  {username}
-                </span>
-              )}
-              <button
-                type="button"
-                aria-expanded={!sidebarCollapsed}
-                aria-label={
-                  sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-                }
-                onClick={() => setSidebarCollapsed((prev) => !prev)}
-                className="min-h-[44px] rounded-[10px] border border-hairline-silver bg-gallery-white px-3 text-[12px] font-medium text-ink transition-colors hover:bg-paper-frost"
-              >
-                {sidebarCollapsed ? ">>" : "Collapse"}
-              </button>
-            </div>
-
-            {renderSidebarLinks(false)}
-          </div>
+          <div className="sticky top-[76px]">{renderSidebarNav(false)}</div>
         </aside>
 
-        {/* Main admin workspace */}
-        <main id="admin-main" tabIndex={-1} className="min-w-0 flex-1 space-y-6 pb-16">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[34px]">
-                {currentMeta.label}
-              </h1>
-              <p className="mt-1 text-[14px] text-slate">
-                {currentMeta.description}
-              </p>
-            </div>
-
-            {isDirty && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDiscardConfirmOpen(true)}
-                  className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-paper-frost"
-                >
-                  {ADMIN_LABELS.discardChanges}
-                </button>
-              </div>
-            )}
+        <main
+          id="admin-workspace"
+          className="min-w-0 flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8"
+        >
+          {/* Breadcrumb & Page Title */}
+          <div className="border-b border-hairline-silver pb-4">
+            <nav
+              aria-label="Admin breadcrumb"
+              className="flex flex-wrap items-center gap-1.5 text-[12px] text-slate"
+            >
+              <button
+                type="button"
+                onClick={() => navigateSection("overview")}
+                className="hover:text-ink hover:underline"
+              >
+                Admin
+              </button>
+              <span aria-hidden="true">/</span>
+              <span>{activeMeta.group}</span>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page" className="font-medium text-ink">
+                {activeMeta.label}
+              </span>
+            </nav>
+            <h1 className="mt-1.5 text-[24px] font-semibold tracking-[-0.02em] text-ink sm:text-[28px]">
+              {activeMeta.label}
+            </h1>
+            <p className="mt-1 text-[14px] text-slate">{activeMeta.description}</p>
           </div>
-
-          <p className="rounded-[20px] border border-hairline-silver bg-paper-frost px-4 py-3 text-[13px] leading-relaxed text-slate">
-            {ADMIN_LABELS.autoSyncNotice}
-          </p>
 
           {statusNotice && (
             <div
               role={statusNotice.type === "error" ? "alert" : "status"}
-              className={`break-words rounded-[20px] border px-5 py-3.5 text-[14px] font-medium ${
+              className={`rounded-[16px] border px-4 py-3 text-[13px] font-medium ${
                 statusNotice.type === "error"
                   ? "border-launch-orange bg-gallery-white text-launch-orange"
                   : "border-hairline-silver bg-gallery-white text-ink"
@@ -605,61 +459,147 @@ export function AdminDashboardClient({
             <AdminOverviewSection
               draft={draft}
               storage={storage}
+              initialAnalytics={initialAnalytics}
               onNavigate={navigateSection}
             />
           )}
 
-          {activeSection === "landing" && (
-            <AdminLandingSection
-              draft={draft}
-              previousSavedTiktokUrl={savedSnapshot.links.tiktokUrl}
-              previousSavedWhatsappUrl={savedSnapshot.links.whatsappUrl}
-              onChange={setDraft}
-            />
+          {activeSection === "analytics" && (
+            <AdminAnalyticsSection initialAnalytics={initialAnalytics} />
           )}
 
           {activeSection === "products" && (
             <AdminProductsSection
               draft={draft}
               onChange={setDraft}
-              initialCategories={initialCategories}
+              initialCategories={categories}
             />
           )}
 
+          {activeSection === "categories" && (
+            <AdminCategoriesPanel
+              categories={categories}
+              onCategoriesSaved={setCategories}
+            />
+          )}
+
+          {activeSection === "inventory" && (
+            <AdminInventorySection draft={draft} onChange={setDraft} />
+          )}
+
           {activeSection === "orders" && <AdminOrdersSection />}
+
+          {activeSection === "customers" && <AdminCustomersSection />}
+
+          {activeSection === "transactions" && <AdminTransactionsSection />}
 
           {activeSection === "shipping" && (
             <AdminShippingSection initialConfig={initialShipping} />
           )}
 
+          {activeSection === "promotions" && (
+            <AdminPromotionsSection draft={draft} onChange={setDraft} />
+          )}
+
+          {activeSection === "website" && (
+            <div className="space-y-5">
+              <div role="tablist" aria-label="Website settings tabs" className="flex gap-2">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={websiteSubTab === "home"}
+                  onClick={() => setWebsiteSubTab("home")}
+                  className={`min-h-[42px] rounded-full px-4 text-[13px] font-medium ${
+                    websiteSubTab === "home"
+                      ? "bg-ink text-gallery-white"
+                      : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+                  }`}
+                >
+                  Home &amp; SEO
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={websiteSubTab === "contact"}
+                  onClick={() => setWebsiteSubTab("contact")}
+                  className={`min-h-[42px] rounded-full px-4 text-[13px] font-medium ${
+                    websiteSubTab === "contact"
+                      ? "bg-ink text-gallery-white"
+                      : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+                  }`}
+                >
+                  Contact &amp; Channels
+                </button>
+              </div>
+
+              {websiteSubTab === "home" ? (
+                <AdminLandingSection
+                  draft={draft}
+                  previousSavedTiktokUrl={savedSnapshot.links.tiktokUrl}
+                  previousSavedWhatsappUrl={savedSnapshot.links.whatsappUrl}
+                  onChange={setDraft}
+                />
+              ) : (
+                <AdminContactSection draft={draft} onChange={setDraft} />
+              )}
+            </div>
+          )}
+
           {activeSection === "payment" && (
-            <AdminPaymentSection
-              draft={draft}
-              onChange={setDraft}
-              bayarcashStatus={initialBayarcash}
-            />
+            <AdminPaymentSection bayarcashStatus={initialBayarcash} />
           )}
 
-          {activeSection === "contact" && (
-            <AdminContactSection draft={draft} onChange={setDraft} />
-          )}
+          {activeSection === "activity" && (
+            <div className="space-y-5">
+              <div role="tablist" aria-label="System tabs" className="flex gap-2">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activitySubTab === "logs"}
+                  onClick={() => setActivitySubTab("logs")}
+                  className={`min-h-[42px] rounded-full px-4 text-[13px] font-medium ${
+                    activitySubTab === "logs"
+                      ? "bg-ink text-gallery-white"
+                      : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+                  }`}
+                >
+                  Activity Logs
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activitySubTab === "backup"}
+                  onClick={() => setActivitySubTab("backup")}
+                  className={`min-h-[42px] rounded-full px-4 text-[13px] font-medium ${
+                    activitySubTab === "backup"
+                      ? "bg-ink text-gallery-white"
+                      : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+                  }`}
+                >
+                  Storage &amp; Backup
+                </button>
+              </div>
 
-          {activeSection === "backup" && (
-            <AdminBackupSection
-              draft={draft}
-              storage={storage}
-              onStorageChange={setStorage}
-              onImportDraft={(next) => {
-                setDraft(next);
-                setStatusNotice({
-                  type: "ok",
-                  message:
-                    "JSON backup loaded into draft. Click Save Changes to publish.",
-                });
-              }}
-              onResetToDefaults={handleResetToDefaults}
-              resetting={resetting}
-            />
+              {activitySubTab === "logs" ? (
+                <AdminActivitySection />
+              ) : (
+                <AdminBackupSection
+                  draft={draft}
+                  storage={storage}
+                  onStorageChange={setStorage}
+                  onImportDraft={(next) => {
+                    setDraft(next);
+                    setStatusNotice({
+                      type: "ok",
+                      message:
+                        "JSON backup loaded into draft. Click Save Changes to publish.",
+                    });
+                  }}
+                  onResetToDefaults={handleResetToDefaults}
+                  resetting={resetting}
+                />
+              )}
+            </div>
           )}
         </main>
       </div>

@@ -5,6 +5,7 @@ import {
 } from "@/lib/adminAuth";
 import {
   listOrdersForAdmin,
+  recordAdminActivity,
   updateOrderFulfillmentStatus,
   type OrderLifecycleStatus,
 } from "@/lib/orderStorage";
@@ -63,5 +64,12 @@ export async function PATCH(req: Request) {
 
   const { accessToken: _token, ...safeOrder } = updated.order;
   void _token;
+  await recordAdminActivity({
+    actor: auth.username,
+    action: "order.status_updated",
+    targetType: "order",
+    targetId: orderNumber,
+    details: { status },
+  });
   return noStoreJson({ ok: true, order: safeOrder }, 200);
 }

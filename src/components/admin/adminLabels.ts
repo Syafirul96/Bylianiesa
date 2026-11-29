@@ -1,18 +1,23 @@
 export type AdminSectionId =
   | "overview"
-  | "landing"
+  | "analytics"
   | "products"
+  | "categories"
+  | "inventory"
   | "orders"
+  | "customers"
+  | "transactions"
   | "shipping"
+  | "promotions"
+  | "website"
   | "payment"
-  | "contact"
-  | "backup";
+  | "activity";
 
 export const ADMIN_LABELS = {
   brandTitle: "Admin Panel",
   skipToContent: "Skip to admin workspace",
   autoSyncNotice:
-    "Admin Panel runs in English. You can type storefront copy in either English or Bahasa Malaysia. When you save, changed fields are auto-detected and synced into both English and Bahasa Malaysia for visitors.",
+    "Admin Panel runs in English. Storefront copy changes are auto-synced into both Bahasa Melayu and English on save.",
   viewStorefront: "View Site",
   logout: "Sign Out",
   saveChanges: "Save Changes",
@@ -22,56 +27,97 @@ export const ADMIN_LABELS = {
   unsavedBadge: "Unsaved changes",
   savedBadge: "All changes saved",
   navGroups: {
-    storefront: "Content Management",
-    system: "Storage & Backup",
+    overview: "Overview",
+    commerce: "Commerce",
+    payments: "Payments",
+    operations: "Operations",
+    system: "System",
   },
   sections: {
     overview: {
-      label: "Overview",
+      group: "Overview",
+      label: "Dashboard",
       description:
-        "Live storefront status, product inventory, cloud storage health, and quick links.",
+        "Real-time revenue, orders, payment health, best sellers, and recent Bayarcash transactions.",
     },
-    landing: {
-      label: "Home & SEO",
+    analytics: {
+      group: "Overview",
+      label: "Analytics",
       description:
-        "Edit Hero, TikTok Live Highlights, Studio Story, Material Tabs, Global Links, and SEO.",
+        "Verified revenue trends, average order value, payment success rate, and product performance.",
     },
     products: {
-      label: "Products & Categories",
+      group: "Commerce",
+      label: "Products",
       description:
-        "Manage products, categories, subcategories, variants, promotional prices, badges, and stock.",
+        "Add, edit, archive, and manage pricing, variants, images, and badges across the catalog.",
+    },
+    categories: {
+      group: "Commerce",
+      label: "Categories",
+      description:
+        "Manage storefront top-level categories and subcategories persisted in Neon PostgreSQL.",
+    },
+    inventory: {
+      group: "Commerce",
+      label: "Inventory",
+      description:
+        "Monitor product and variant stock levels, low-stock alerts, and out-of-stock SKUs.",
     },
     orders: {
+      group: "Commerce",
       label: "Orders",
       description:
-        "Track Bayarcash orders, verified payment transactions, delivery addresses, and fulfillment progress.",
+        "Search and filter orders, inspect timelines, and manage fulfillment for verified paid orders.",
+    },
+    customers: {
+      group: "Commerce",
+      label: "Customers",
+      description:
+        "Role-protected customer directory aggregated from Neon PostgreSQL order history.",
+    },
+    transactions: {
+      group: "Payments",
+      label: "Bayarcash Transactions",
+      description:
+        "Inspect Bayarcash transaction references, HMAC/API verification proof, and reconcile pending records.",
     },
     shipping: {
-      label: "Shipping Rates",
+      group: "Operations",
+      label: "Shipping",
       description:
-        "Configure Malaysian shipping zones (Semenanjung Malaysia, Sabah & Sarawak), postage rates, and free-shipping thresholds.",
+        "Configure Semenanjung Malaysia and Sabah & Sarawak zones, rates, and free-shipping thresholds.",
+    },
+    promotions: {
+      group: "Operations",
+      label: "Promotions",
+      description:
+        "Manage promotional MYR pricing and compare-at discount percentages across products.",
+    },
+    website: {
+      group: "System",
+      label: "Website Settings",
+      description:
+        "Edit Home & SEO content, TikTok Live links, WhatsApp channels, and Contact settings.",
     },
     payment: {
-      label: "Bayarcash Payment",
+      group: "System",
+      label: "Payment Settings",
       description:
-        "Monitor Bayarcash gateway configuration (FPX Personal Banking, DuitNow Online Banking/Wallets, DuitNow QR) and payment reference info.",
+        "Bayarcash API v3 configuration status, merchant-approved channels, and callback security.",
     },
-    contact: {
-      label: "Contact & Channels",
+    activity: {
+      group: "System",
+      label: "Activity Logs & Backup",
       description:
-        "Edit TikTok Live, WhatsApp, postage channel cards, and inquiry form labels.",
-    },
-    backup: {
-      label: "Storage & Backup",
-      description:
-        "Monitor Neon PostgreSQL and Upstash Redis sync, export or import JSON, and restore defaults.",
+        "Admin audit trail, Neon PostgreSQL and Upstash Redis health, and JSON backup/restore.",
     },
   },
   login: {
     kicker: "Administrator Access",
     heading: "Sign in to Bylianiesa Admin.",
     subtitle:
-      "Manage products, payment QR codes, TikTok Live links, and storefront copy without editing source code.",
+      "Manage products, Bayarcash orders, shipping rates, and storefront settings.",
     notConfiguredTitle: "Admin environment setup required",
     notConfiguredBody:
       "Set ADMIN_PASSWORD (or ADMIN_PASSWORD_HASH) and ADMIN_SESSION_SECRET in .env.local or Vercel Project Settings before signing in.",

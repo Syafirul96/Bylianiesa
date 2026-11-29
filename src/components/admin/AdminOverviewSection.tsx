@@ -1,217 +1,405 @@
 "use client";
 
-import Link from "next/link";
-import type { ProductCategory } from "@/data/products";
+import { useCallback, useEffect, useState } from "react";
 import type { CmsContent, CmsStorageStatus } from "@/lib/cmsTypes";
+import type { AdminAnalyticsOverview } from "@/lib/orderStorage";
 import {
+  formatSenToMyr,
   isProductLowStockForAdmin,
   isProductOutOfStockForAdmin,
 } from "@/lib/productEngine";
-import { ADMIN_LABELS, type AdminSectionId } from "./adminLabels";
+import type { AdminSectionId } from "./adminLabels";
+
+type DateRangeKey = "today" | "7d" | "30d" | "month" | "custom";
 
 export function AdminOverviewSection({
   draft,
   storage,
+  initialAnalytics,
   onNavigate,
 }: {
   draft: CmsContent;
   storage: CmsStorageStatus;
+  initialAnalytics?: AdminAnalyticsOverview;
   onNavigate: (section: AdminSectionId) => void;
 }) {
-  const activeQrCount = draft.paymentQrSlots.filter((s) => Boolean(s.qrImage)).length;
-  const activeCount = draft.products.filter((p) => p.status === "active").length;
-  const hiddenCount = draft.products.length - activeCount;
-  const lowStockCount = draft.products.filter((p) => isProductLowStockForAdmin(p)).length;
+  const [range, setRange] = useState<DateRangeKey>("30d");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const [analytics, setAnalytics] = useState<AdminAnalyticsOverview | null>(
+    initialAnalytics ?? null
+  );
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchAnalytics = useCallback(
+    async (nextRange: DateRangeKey, from?: string, to?: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const sp = new URLSearchParams({ range: nextRange });
+        if (nextRange === "custom") {
+          if (from) sp.set("from", from);
+          if (to) sp.set("to", to);
+        }
+        const res = await fetch(`/api/admin/analytics?${sp.toString()}`, {
+          cache: "no-store",
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          analytics?: AdminAnalyticsOverview;
+          error?: string;
+        };
+        if (!res.ok || !data.ok || !data.analytics) {
+          setError(data.error || "Unable to load overview data.");
+          return;
+        }
+        setAnalytics(data.analytics);
+      } catch {
+        setError("Network error while loading overview metrics.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!initialAnalytics) {
+      void fetchAnalytics("30d");
+    }
+  }, [initialAnalytics, fetchAnalytics]);
+
+  const handleRangeSelect = (next: DateRangeKey) => {
+    setRange(next);
+    if (next !== "custom") {
+      void fetchAnalytics(next);
+    }
+  };
+
+  const activeProducts = draft.products.filter(
+    (p) => p.status === "active" && !p.archivedAt
+  ).length;
+  const lowStockCount = draft.products.filter((p) =>
+    isProductLowStockForAdmin(p)
+  ).length;
   const outOfStockCount = draft.products.filter((p) =>
     isProductOutOfStockForAdmin(p)
   ).length;
-  const featuredProduct = draft.products.find((p) => p.featured);
-  const categoryBreakdown: Record<string, number> = {
-    charms: 0,
-    keychain: 0,
-    "diy-hardware": 0,
-    custom: 0,
+
+  const kpis = analytics?.kpis ?? {
+    totalRevenueSen: 0,
+    totalOrders: 0,
+    pendingOrders: 0,
+    paidOrders: 0,
+    failedPayments: 0,
+    expiredPayments: 0,
+    totalCustomers: 0,
+    averageOrderValueSen: 0,
+    paymentSuccessRatePct: 0,
   };
-  for (const product of draft.products) {
-    categoryBreakdown[product.category] =
-      (categoryBreakdown[product.category] ?? 0) + 1;
-  }
-
-  const formattedUpdatedAt = storage.updatedAt
-    ? new Date(storage.updatedAt).toLocaleString("en-MY", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
-    : "Using default source content";
-
-  const cloudHealthSummary =
-    storage.backend === "neon+kv"
-      ? `Neon: ${storage.neon.connected ? "Connected" : "Error"} · Upstash: ${
-          storage.upstash.connected ? "Connected" : "Error"
-        } · ${storage.inSync ? "In sync" : "Needs sync"}`
-      : null;
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6">
-          <p className="text-[12px] font-semibold text-launch-orange">
-            Product Catalog
-          </p>
-          <p className="mt-2 text-[32px] font-semibold leading-none tracking-[-0.02em] text-ink tabular-nums">
-            {draft.products.length}
-          </p>
-          <p className="mt-2 text-[13px] text-slate">
-            {`${activeCount} active${hiddenCount > 0 ? ` · ${hiddenCount} draft/inactive` : ""}`}
-          </p>
-          {(lowStockCount > 0 || outOfStockCount > 0) && (
-            <p className="mt-1 text-[12px] font-semibold text-launch-orange">
-              {[
-                lowStockCount > 0 ? `${lowStockCount} low stock` : null,
-                outOfStockCount > 0 ? `${outOfStockCount} out of stock` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          )}
-          <p className="mt-1 text-[13px] text-slate">
-            {featuredProduct
-              ? `Spotlight: ${featuredProduct.name.en || featuredProduct.name.ms}`
-              : "No spotlight product selected"}
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigate("products")}
-            className="mt-4 inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
-          >
-            Manage products
-          </button>
+      {/* Date Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-hairline-silver bg-gallery-white p-4">
+        <div
+          role="group"
+          aria-label="Dashboard date range"
+          className="flex flex-wrap gap-1.5"
+        >
+          {(
+            [
+              { id: "today", label: "Today" },
+              { id: "7d", label: "Last 7 Days" },
+              { id: "30d", label: "Last 30 Days" },
+              { id: "month", label: "This Month" },
+              { id: "custom", label: "Custom Range" },
+            ] as Array<{ id: DateRangeKey; label: string }>
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={range === item.id}
+              onClick={() => handleRangeSelect(item.id)}
+              className={`min-h-[40px] rounded-full px-3.5 text-[13px] font-medium transition-colors ${
+                range === item.id
+                  ? "bg-ink text-gallery-white"
+                  : "border border-hairline-silver bg-studio-mist text-ink hover:bg-control-gray"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
 
-        <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6">
-          <p className="text-[12px] font-semibold text-launch-orange">
-            Payment QR Channels
+        {range === "custom" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="dash-from" className="sr-only">
+              Start date
+            </label>
+            <input
+              id="dash-from"
+              type="date"
+              value={customFrom}
+              onChange={(e) => setCustomFrom(e.target.value)}
+              className="min-h-[40px] rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+            />
+            <span className="text-[12px] text-slate">to</span>
+            <label htmlFor="dash-to" className="sr-only">
+              End date
+            </label>
+            <input
+              id="dash-to"
+              type="date"
+              value={customTo}
+              onChange={(e) => setCustomTo(e.target.value)}
+              className="min-h-[40px] rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+            />
+            <button
+              type="button"
+              onClick={() => void fetchAnalytics("custom", customFrom, customTo)}
+              className="min-h-[40px] rounded-full bg-pricing-blue px-4 text-[13px] font-medium text-gallery-white hover:bg-apple-blue"
+            >
+              Apply
+            </button>
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-[16px] border border-launch-orange bg-gallery-white px-4 py-3 text-[13px] font-medium text-launch-orange"
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Compact, Restrained Real-Data KPI Row (DESIGN.md flat hairline grid) */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+        <div className="rounded-[20px] border border-hairline-silver bg-gallery-white p-4">
+          <p className="text-[12px] font-medium text-slate">Total Revenue</p>
+          <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-ink">
+            {loading ? "..." : formatSenToMyr(kpis.totalRevenueSen)}
           </p>
-          <p className="mt-2 text-[32px] font-semibold leading-none tracking-[-0.02em] text-ink tabular-nums">
-            {activeQrCount} / {draft.paymentQrSlots.length}
-          </p>
-          <p className="mt-2 text-[13px] text-slate">
-            {draft.paymentQrSlots
-              .map(
-                (slot) =>
-                  `${slot.name.en || slot.name.ms}: ${
-                    slot.qrImage ? "Active" : "WhatsApp only"
-                  }`
-              )
-              .join(" · ")}
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigate("payment")}
-            className="mt-4 inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
-          >
-            Manage payment QR
-          </button>
         </div>
 
-        <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6">
-          <p className="text-[12px] font-semibold text-launch-orange">
-            Cloud Storage
+        <div className="rounded-[20px] border border-hairline-silver bg-gallery-white p-4">
+          <p className="text-[12px] font-medium text-slate">Total Orders</p>
+          <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-ink">
+            {loading ? "..." : kpis.totalOrders}
           </p>
-          <p className="mt-2 text-[17px] font-semibold text-ink">
-            {ADMIN_LABELS.storageLabel[storage.backend]}
+        </div>
+
+        <div className="rounded-[20px] border border-hairline-silver bg-gallery-white p-4">
+          <p className="text-[12px] font-medium text-slate">Paid Orders</p>
+          <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-ink">
+            {loading ? "..." : kpis.paidOrders}
           </p>
-          {cloudHealthSummary && (
-            <p className="mt-1.5 text-[12px] font-medium text-ink">
-              {cloudHealthSummary}
-            </p>
-          )}
-          <p
-            className={`mt-1.5 break-words text-[13px] ${
-              storage.connectionError || storage.syncWarning
-                ? "font-medium text-launch-orange"
-                : "text-slate"
+        </div>
+
+        <div className="rounded-[20px] border border-hairline-silver bg-gallery-white p-4">
+          <p className="text-[12px] font-medium text-slate">Pending Orders</p>
+          <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-ink">
+            {loading ? "..." : kpis.pendingOrders}
+          </p>
+        </div>
+
+        <div className="rounded-[20px] border border-hairline-silver bg-gallery-white p-4">
+          <p className="text-[12px] font-medium text-slate">Failed / Expired</p>
+          <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-launch-orange">
+            {loading ? "..." : kpis.failedPayments + kpis.expiredPayments}
+          </p>
+        </div>
+
+        <div className="rounded-[20px] border border-hairline-silver bg-gallery-white p-4">
+          <p className="text-[12px] font-medium text-slate">Total Customers</p>
+          <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.02em] tabular-nums text-ink">
+            {loading ? "..." : kpis.totalCustomers}
+          </p>
+        </div>
+      </div>
+
+      {/* Catalog & Cloud Health Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-hairline-silver bg-studio-mist px-5 py-3.5 text-[13px]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span className="text-ink">
+            <strong className="font-semibold tabular-nums">{activeProducts}</strong> active products
+          </span>
+          <span className={lowStockCount > 0 ? "font-medium text-launch-orange" : "text-slate"}>
+            <strong className="tabular-nums">{lowStockCount}</strong> low stock
+          </span>
+          <span className={outOfStockCount > 0 ? "font-medium text-launch-orange" : "text-slate"}>
+            <strong className="tabular-nums">{outOfStockCount}</strong> out of stock
+          </span>
+          <span className="text-slate">
+            {`Storage: ${storage.neon.connected ? "Neon OK" : "Neon Check"} · ${
+              storage.upstash.connected ? "Upstash OK" : "Upstash Fallback"
             }`}
-          >
-            {storage.connectionError ?? storage.syncWarning ?? formattedUpdatedAt}
-          </p>
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() => onNavigate("backup")}
-            className="mt-4 inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
+            onClick={() => onNavigate("inventory")}
+            className="text-[13px] font-medium text-apple-blue hover:underline"
           >
-            Storage settings &amp; backup
+            Manage Inventory
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("analytics")}
+            className="text-[13px] font-medium text-apple-blue hover:underline"
+          >
+            View Analytics
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6 lg:col-span-7">
-          <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink">
-            Product Category Breakdown
+      {/* Recent Orders & Best-Selling Products */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <section className="rounded-[24px] border border-hairline-silver bg-gallery-white p-5 xl:col-span-7">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[17px] font-semibold text-ink">Recent Orders</h2>
+            <button
+              type="button"
+              onClick={() => onNavigate("orders")}
+              className="text-[13px] font-medium text-apple-blue hover:underline"
+            >
+              All orders
+            </button>
+          </div>
+
+          {!analytics || analytics.recentOrders.length === 0 ? (
+            <p className="mt-4 text-[13px] text-slate">
+              No orders recorded in this date range yet.
+            </p>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-hairline-silver text-[12px] font-semibold text-slate">
+                    <th className="pb-2.5 pr-3">Order</th>
+                    <th className="pb-2.5 pr-3">Customer</th>
+                    <th className="pb-2.5 pr-3">Payment</th>
+                    <th className="pb-2.5 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline-silver">
+                  {analytics.recentOrders.map((ord) => (
+                    <tr key={ord.orderNumber}>
+                      <td className="py-2.5 pr-3 font-medium tabular-nums text-ink">
+                        {ord.orderNumber}
+                      </td>
+                      <td className="py-2.5 pr-3 text-slate">{ord.customerName}</td>
+                      <td className="py-2.5 pr-3 capitalize text-ink">
+                        {ord.paymentStatus}
+                      </td>
+                      <td className="py-2.5 text-right font-semibold tabular-nums text-ink">
+                        {formatSenToMyr(ord.totalSen)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-[24px] border border-hairline-silver bg-gallery-white p-5 xl:col-span-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[17px] font-semibold text-ink">Best-Selling Products</h2>
+            <button
+              type="button"
+              onClick={() => onNavigate("products")}
+              className="text-[13px] font-medium text-apple-blue hover:underline"
+            >
+              Manage products
+            </button>
+          </div>
+
+          {!analytics || analytics.bestSellingProducts.length === 0 ? (
+            <p className="mt-4 text-[13px] text-slate">
+              Best-selling rankings populate automatically from verified PAID orders.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-hairline-silver text-[13px]">
+              {analytics.bestSellingProducts.map((prod) => (
+                <li
+                  key={prod.productId}
+                  className="flex items-center justify-between gap-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-ink">{prod.nameEn}</p>
+                    <p className="text-[12px] tabular-nums text-slate">
+                      {`${prod.sku} · ${prod.unitsSold} sold`}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-semibold tabular-nums text-ink">
+                    {formatSenToMyr(prod.revenueSen)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* Recent Bayarcash Transactions */}
+      <section className="rounded-[24px] border border-hairline-silver bg-gallery-white p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[17px] font-semibold text-ink">
+            Recent Bayarcash Transactions
           </h2>
-          <dl className="mt-4 divide-y divide-hairline-silver">
-            {(Object.keys(categoryBreakdown) as ProductCategory[]).map((cat) => (
-              <div
-                key={cat}
-                className="flex items-center justify-between py-3 text-[14px]"
-              >
-                <dt className="text-ink">
-                  {draft.siteCopy.productsPage.categories[cat].en ||
-                    draft.siteCopy.productsPage.categories[cat].ms}
-                </dt>
-                <dd className="font-semibold text-ink tabular-nums">
-                  {categoryBreakdown[cat]}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <button
+            type="button"
+            onClick={() => onNavigate("transactions")}
+            className="text-[13px] font-medium text-apple-blue hover:underline"
+          >
+            All transactions
+          </button>
         </div>
 
-        <div className="rounded-[28px] border border-hairline-silver bg-gallery-white p-6 lg:col-span-5">
-          <h2 className="text-[20px] font-semibold tracking-[-0.015em] text-ink">
-            Public Page Previews
-          </h2>
-          <p className="mt-1.5 text-[14px] text-slate">
-            Open public storefront pages in a new tab after saving changes.
+        {!analytics || analytics.recentTransactions.length === 0 ? (
+          <p className="mt-4 text-[13px] text-slate">
+            No Bayarcash transactions recorded in this date range yet.
           </p>
-          <ul className="mt-4 space-y-1">
-            {[
-              {
-                href: "/",
-                label: draft.siteCopy.nav.home.en || draft.siteCopy.nav.home.ms,
-              },
-              {
-                href: "/products",
-                label:
-                  draft.siteCopy.nav.products.en || draft.siteCopy.nav.products.ms,
-              },
-              {
-                href: "/payment",
-                label:
-                  draft.siteCopy.nav.payment.en || draft.siteCopy.nav.payment.ms,
-              },
-              {
-                href: "/contact",
-                label:
-                  draft.siteCopy.nav.contact.en || draft.siteCopy.nav.contact.ms,
-              },
-            ].map((route) => (
-              <li key={route.href}>
-                <Link
-                  href={route.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex min-h-[44px] items-center justify-between rounded-[10px] px-3 text-[14px] font-medium text-apple-blue transition-colors hover:bg-studio-mist"
-                >
-                  <span>{route.label}</span>
-                  <span className="text-[12px] text-slate">{route.href}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full border-collapse text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-hairline-silver text-[12px] font-semibold text-slate">
+                  <th className="pb-2.5 pr-3">Transaction ID</th>
+                  <th className="pb-2.5 pr-3">Order</th>
+                  <th className="pb-2.5 pr-3">Customer</th>
+                  <th className="pb-2.5 pr-3">Status</th>
+                  <th className="pb-2.5 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline-silver">
+                {analytics.recentTransactions.map((tx) => (
+                  <tr key={tx.id}>
+                    <td className="py-2.5 pr-3 font-mono text-[12px] text-ink">
+                      {tx.transactionId}
+                    </td>
+                    <td className="py-2.5 pr-3 tabular-nums text-ink">
+                      {tx.orderNumber}
+                    </td>
+                    <td className="py-2.5 pr-3 text-slate">{tx.customerName}</td>
+                    <td className="py-2.5 pr-3 capitalize text-ink">
+                      {tx.mappedStatus}
+                    </td>
+                    <td className="py-2.5 text-right font-semibold tabular-nums text-ink">
+                      {formatSenToMyr(tx.amountSen)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

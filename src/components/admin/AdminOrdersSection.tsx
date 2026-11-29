@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { APPROVED_BAYARCASH_CHANNELS } from "@/lib/bayarcashChannels";
 import type { OrderLifecycleStatus, OrderRecord } from "@/lib/orderStorage";
 import { formatSenToMyr } from "@/lib/productEngine";
 import { SectionCard } from "./AdminFieldPrimitives";
 
 type SafeOrderRecord = Omit<OrderRecord, "accessToken">;
+const ORDERS_PER_PAGE = 10;
 
 function channelLabel(id: number | null): string {
   if (id === 1) return APPROVED_BAYARCASH_CHANNELS[1].nameEn;
@@ -15,14 +16,17 @@ function channelLabel(id: number | null): string {
   return "Bayarcash";
 }
 
-function statusPillClasses(paymentStatus: string): string {
-  if (paymentStatus === "paid") {
-    return "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]";
+function paymentStatusClass(paymentStatus: string): string {
+  if (paymentStatus === "paid") return "border-ink bg-ink text-gallery-white";
+  if (
+    paymentStatus === "failed" ||
+    paymentStatus === "expired" ||
+    paymentStatus === "cancelled" ||
+    paymentStatus === "abandoned"
+  ) {
+    return "border-launch-orange bg-gallery-white text-launch-orange";
   }
-  if (paymentStatus === "failed" || paymentStatus === "cancelled" || paymentStatus === "abandoned") {
-    return "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]";
-  }
-  return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
+  return "border-hairline-silver bg-studio-mist text-ink";
 }
 
 export function AdminOrdersSection() {
@@ -30,6 +34,14 @@ export function AdminOrdersSection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
+
+  // Filters & pagination
+  const [search, setSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [selectedOrderNumber, setSelectedOrderNumber] = useState<string | null>(null);
 
   const loadOrders = async () => {
     setLoading(true);
@@ -56,6 +68,38 @@ export function AdminOrdersSection() {
   useEffect(() => {
     void loadOrders();
   }, []);
+
+  const filteredOrders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (orderStatusFilter !== "all" && o.status !== orderStatusFilter) {
+        return false;
+      }
+      if (paymentStatusFilter !== "all" && o.paymentStatus !== paymentStatusFilter) {
+        return false;
+      }
+      if (dateFilter && !o.createdAt.startsWith(dateFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        o.orderNumber.toLowerCase().includes(q) ||
+        o.customerName.toLowerCase().includes(q) ||
+        o.customerEmail.toLowerCase().includes(q) ||
+        (o.paymentTransactionId || "").toLowerCase().includes(q)
+      );
+    });
+  }, [orders, search, orderStatusFilter, paymentStatusFilter, dateFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const pagedOrders = filteredOrders.slice(
+    (safePage - 1) * ORDERS_PER_PAGE,
+    safePage * ORDERS_PER_PAGE
+  );
+
+  const selectedOrder =
+    orders.find((o) => o.orderNumber === selectedOrderNumber) ?? null;
 
   const updateFulfillment = async (
     orderNumber: string,
@@ -90,172 +134,374 @@ export function AdminOrdersSection() {
   };
 
   return (
-    <SectionCard
-      title="Bayarcash Orders & Fulfillment"
-      description="Monitor website orders created via Bayarcash checkout. Orders transition to PAID automatically only after verified Bayarcash callbacks or transaction verification."
-      actions={
-        <button
-          type="button"
-          onClick={() => void loadOrders()}
-          disabled={loading}
-          className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-studio-mist"
-        >
-          {loading ? "Refreshing..." : "Refresh Orders"}
-        </button>
-      }
-    >
-      {error && (
-        <div
-          role="alert"
-          className="rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] font-medium text-[#991B1B]"
-        >
-          {error}
-        </div>
-      )}
+    <div className="space-y-6">
+      <SectionCard
+        title="Orders"
+        description="Search and filter Bayarcash orders, inspect customer/shipping/payment details, and manage fulfillment strictly for verified PAID orders."
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadOrders()}
+            disabled={loading}
+            className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-studio-mist"
+          >
+            {loading ? "Refreshing..." : "Refresh"}
+          </button>
+        }
+      >
+        {/* Filter Controls */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <input
+            type="search"
+            aria-label="Search by order number or customer"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search order #, customer, or tx ID..."
+            className="search-input-clean min-h-[42px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[13px] text-ink placeholder:text-slate"
+          />
 
-      {loading ? (
-        <p className="text-[14px] text-slate">Loading orders from Neon PostgreSQL...</p>
-      ) : orders.length === 0 ? (
-        <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-6 text-center">
-          <p className="text-[16px] font-semibold text-ink">No online orders yet</p>
-          <p className="mt-1 text-[13px] text-slate">
-            Orders placed through Bayarcash checkout will appear here with verified transaction IDs and delivery addresses.
+          <select
+            aria-label="Filter by order status"
+            value={orderStatusFilter}
+            onChange={(e) => {
+              setOrderStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="min-h-[42px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[13px] text-ink"
+          >
+            <option value="all">All Order Statuses</option>
+            <option value="pending_payment">Pending Payment</option>
+            <option value="paid">Paid</option>
+            <option value="processing">Processing</option>
+            <option value="shipped">Shipped</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed</option>
+            <option value="expired">Expired</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+
+          <select
+            aria-label="Filter by payment status"
+            value={paymentStatusFilter}
+            onChange={(e) => {
+              setPaymentStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="min-h-[42px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[13px] text-ink"
+          >
+            <option value="all">All Payment Statuses</option>
+            <option value="paid">Paid</option>
+            <option value="pending">Pending</option>
+            <option value="unpaid">Unpaid</option>
+            <option value="failed">Failed</option>
+            <option value="expired">Expired</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+
+          <input
+            type="date"
+            aria-label="Filter by order date"
+            value={dateFilter}
+            onChange={(e) => {
+              setDateFilter(e.target.value);
+              setPage(1);
+            }}
+            className="min-h-[42px] w-full rounded-[10px] border border-steel bg-gallery-white px-3.5 text-[13px] text-ink"
+          />
+        </div>
+
+        {error && (
+          <p role="alert" className="text-[13px] font-medium text-launch-orange">
+            {error}
           </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {orders.map((order) => (
-            <article
-              key={order.orderNumber}
-              className="rounded-[20px] border border-hairline-silver bg-studio-mist p-5 space-y-4"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[16px] font-semibold tabular-nums text-ink">
-                      {order.orderNumber}
-                    </h3>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase ${statusPillClasses(
-                        order.paymentStatus
-                      )}`}
-                    >
-                      {`Payment: ${order.paymentStatus}`}
-                    </span>
-                    <span className="rounded-full border border-hairline-silver bg-gallery-white px-2.5 py-0.5 text-[11px] font-medium text-ink">
-                      {`Order: ${order.status}`}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[12px] text-slate">
-                    {`${channelLabel(order.paymentChannel)}${
-                      order.paymentTransactionId
-                        ? ` · Tx: ${order.paymentTransactionId}`
-                        : ""
-                    } · ${new Date(order.createdAt).toLocaleString("en-MY")}`}
-                  </p>
-                </div>
+        )}
 
-                <div className="text-right">
-                  <p className="text-[18px] font-semibold tabular-nums text-ink">
-                    {formatSenToMyr(order.totalSen)}
-                  </p>
-                  <p className="text-[12px] tabular-nums text-slate">
-                    {`Subtotal ${formatSenToMyr(order.subtotalSen)} + Ship ${formatSenToMyr(order.shippingSen)}`}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 border-t border-hairline-silver pt-3 text-[13px] md:grid-cols-2">
-                <div>
-                  <p className="font-semibold text-ink">Customer &amp; Delivery</p>
-                  <p className="mt-1 text-ink">{order.customerName}</p>
-                  <p className="text-slate">{`${order.customerEmail} · ${order.customerPhone}`}</p>
-                  <p className="mt-1 text-slate">
-                    {[
-                      order.shippingAddressLine1,
-                      order.shippingAddressLine2,
-                      `${order.shippingPostcode} ${order.shippingCity}`,
-                      order.shippingState,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </p>
-                  {order.customerNotes && (
-                    <p className="mt-1 text-ink">{`Notes: ${order.customerNotes}`}</p>
-                  )}
-                </div>
-
-                <div>
-                  <p className="font-semibold text-ink">Items</p>
-                  <ul className="mt-1 space-y-1">
-                    {order.items.map((item, idx) => (
-                      <li key={`${order.orderNumber}-item-${idx}`} className="flex justify-between gap-2">
-                        <span className="text-ink">
-                          {`${item.quantity}x ${item.nameEn}${
-                            item.variantNameEn ? ` (${item.variantNameEn})` : ""
-                          }`}
+        {loading ? (
+          <p className="text-[13px] text-slate">Loading orders...</p>
+        ) : pagedOrders.length === 0 ? (
+          <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-6 text-center text-[13px] text-slate">
+            No orders match the current filters.
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
+              <table className="w-full border-collapse text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
+                    <th className="px-4 py-3">Order #</th>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Channel</th>
+                    <th className="px-4 py-3">Payment</th>
+                    <th className="px-4 py-3">Order Status</th>
+                    <th className="px-4 py-3 text-right">Total</th>
+                    <th className="px-4 py-3 text-right">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline-silver bg-gallery-white">
+                  {pagedOrders.map((o) => (
+                    <tr key={o.orderNumber} className="hover:bg-paper-frost">
+                      <td className="px-4 py-3 font-semibold tabular-nums text-ink">
+                        {o.orderNumber}
+                      </td>
+                      <td className="px-4 py-3 text-[12px] tabular-nums text-slate">
+                        {new Date(o.createdAt).toLocaleString("en-MY")}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-ink">{o.customerName}</div>
+                        <div className="text-[12px] text-slate">{o.customerEmail}</div>
+                      </td>
+                      <td className="px-4 py-3 text-slate">
+                        {channelLabel(o.paymentChannel)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${paymentStatusClass(
+                            o.paymentStatus
+                          )}`}
+                        >
+                          {o.paymentStatus}
                         </span>
-                        <span className="shrink-0 tabular-nums text-slate">
-                          {formatSenToMyr(item.lineTotalSen)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
+                      </td>
+                      <td className="px-4 py-3 capitalize text-ink">
+                        {o.status.replace("_", " ")}
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink">
+                        {formatSenToMyr(o.totalSen)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedOrderNumber((prev) =>
+                              prev === o.orderNumber ? null : o.orderNumber
+                            )
+                          }
+                          className="min-h-[36px] rounded-full border border-hairline-silver px-3 text-[12px] font-medium text-ink hover:bg-studio-mist"
+                        >
+                          {selectedOrderNumber === o.orderNumber ? "Hide" : "Inspect"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline-silver pt-3">
-                <span className="text-[12px] text-slate">
-                  {order.paymentStatus === "paid"
-                    ? "Verified PAID via Bayarcash. Update fulfillment status:"
-                    : "Awaiting verified Bayarcash payment before fulfillment."}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between pt-2 text-[13px]">
+                <span className="tabular-nums text-slate">
+                  {`Page ${safePage} of ${totalPages} (${filteredOrders.length} orders)`}
                 </span>
-
-                <div className="flex flex-wrap gap-2">
-                  {order.paymentStatus === "paid" && (
-                    <>
-                      {(["processing", "shipped", "completed"] as OrderLifecycleStatus[]).map(
-                        (nextSt) => (
-                          <button
-                            key={nextSt}
-                            type="button"
-                            disabled={
-                              updatingOrder === order.orderNumber ||
-                              order.status === nextSt
-                            }
-                            onClick={() =>
-                              void updateFulfillment(order.orderNumber, nextSt)
-                            }
-                            className={`min-h-[40px] rounded-full px-3.5 text-[12px] font-medium capitalize transition-colors ${
-                              order.status === nextSt
-                                ? "bg-ink text-gallery-white"
-                                : "border border-steel bg-gallery-white text-ink hover:bg-control-gray/70"
-                            }`}
-                          >
-                            {nextSt}
-                          </button>
-                        )
-                      )}
-                    </>
-                  )}
-                  {order.status !== "cancelled" && order.status !== "completed" && (
-                    <button
-                      type="button"
-                      disabled={updatingOrder === order.orderNumber}
-                      onClick={() =>
-                        void updateFulfillment(order.orderNumber, "cancelled")
-                      }
-                      className="min-h-[40px] rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[12px] font-medium text-launch-orange hover:bg-studio-mist"
-                    >
-                      Cancel
-                    </button>
-                  )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[40px] rounded-full border border-steel px-4 text-[12px] font-medium text-ink disabled:opacity-45"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="min-h-[40px] rounded-full border border-steel px-4 text-[12px] font-medium text-ink disabled:opacity-45"
+                  >
+                    Next
+                  </button>
                 </div>
               </div>
-            </article>
-          ))}
-        </div>
+            )}
+          </>
+        )}
+      </SectionCard>
+
+      {/* Selected Order Inspector & Timeline */}
+      {selectedOrder && (
+        <SectionCard
+          title={`Order ${selectedOrder.orderNumber}`}
+          description={`Created ${new Date(selectedOrder.createdAt).toLocaleString("en-MY")} · ${channelLabel(selectedOrder.paymentChannel)}`}
+          actions={
+            <button
+              type="button"
+              onClick={() => setSelectedOrderNumber(null)}
+              className="min-h-[40px] rounded-full border border-steel bg-gallery-white px-4 text-[12px] font-medium text-ink"
+            >
+              Close Inspector
+            </button>
+          }
+        >
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 text-[13px]">
+            <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4">
+              <p className="text-[12px] font-semibold uppercase text-slate">
+                Customer &amp; Shipping
+              </p>
+              <p className="mt-2 font-semibold text-ink">{selectedOrder.customerName}</p>
+              <p className="text-slate">{selectedOrder.customerEmail}</p>
+              <p className="tabular-nums text-slate">{selectedOrder.customerPhone}</p>
+              <p className="mt-2 text-ink">
+                {[
+                  selectedOrder.shippingAddressLine1,
+                  selectedOrder.shippingAddressLine2,
+                  `${selectedOrder.shippingPostcode} ${selectedOrder.shippingCity}`,
+                  selectedOrder.shippingState,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+              <p className="mt-1.5 text-[12px] text-slate">
+                {`Method: ${selectedOrder.shippingMethodName || "Standard"}`}
+              </p>
+            </div>
+
+            <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4">
+              <p className="text-[12px] font-semibold uppercase text-slate">
+                Bayarcash Payment
+              </p>
+              <dl className="mt-2 space-y-1.5">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate">Status</dt>
+                  <dd className="font-semibold capitalize text-ink">
+                    {selectedOrder.paymentStatus}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate">Transaction ID</dt>
+                  <dd className="font-mono text-[12px] text-ink">
+                    {selectedOrder.paymentTransactionId || "-"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate">Subtotal</dt>
+                  <dd className="tabular-nums text-ink">
+                    {formatSenToMyr(selectedOrder.subtotalSen)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate">Shipping</dt>
+                  <dd className="tabular-nums text-ink">
+                    {formatSenToMyr(selectedOrder.shippingSen)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2 border-t border-hairline-silver pt-1.5 font-semibold">
+                  <dt className="text-ink">Total</dt>
+                  <dd className="tabular-nums text-ink">
+                    {formatSenToMyr(selectedOrder.totalSen)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4">
+              <p className="text-[12px] font-semibold uppercase text-slate">
+                Order Timeline
+              </p>
+              <ol className="mt-2 space-y-2 text-[12px]">
+                <li className="text-ink">
+                  <span className="font-semibold">Created:</span>{" "}
+                  {new Date(selectedOrder.createdAt).toLocaleString("en-MY")}
+                </li>
+                {selectedOrder.paymentIntentId && (
+                  <li className="text-ink">
+                    <span className="font-semibold">Bayarcash Intent:</span>{" "}
+                    <span className="font-mono">{selectedOrder.paymentIntentId}</span>
+                  </li>
+                )}
+                {selectedOrder.paidAt && (
+                  <li className="text-ink">
+                    <span className="font-semibold">Verified Paid:</span>{" "}
+                    {new Date(selectedOrder.paidAt).toLocaleString("en-MY")}
+                  </li>
+                )}
+                {selectedOrder.paymentExpiresAt && !selectedOrder.paidAt && (
+                  <li className="text-slate">
+                    <span className="font-semibold">Payment Expiry:</span>{" "}
+                    {new Date(selectedOrder.paymentExpiresAt).toLocaleString("en-MY")}
+                  </li>
+                )}
+                <li className="text-slate">
+                  <span className="font-semibold">Last Updated:</span>{" "}
+                  {new Date(selectedOrder.updatedAt).toLocaleString("en-MY")}
+                </li>
+              </ol>
+            </div>
+          </div>
+
+          <div className="rounded-[18px] border border-hairline-silver bg-gallery-white p-4">
+            <p className="text-[12px] font-semibold uppercase text-slate">Line Items</p>
+            <ul className="mt-2 divide-y divide-hairline-silver text-[13px]">
+              {selectedOrder.items.map((item, idx) => (
+                <li
+                  key={`${selectedOrder.orderNumber}-li-${idx}`}
+                  className="flex justify-between gap-3 py-2"
+                >
+                  <div>
+                    <p className="font-medium text-ink">
+                      {`${item.quantity}x ${item.nameEn}${
+                        item.variantNameEn ? ` (${item.variantNameEn})` : ""
+                      }`}
+                    </p>
+                    <p className="font-mono text-[11px] text-slate">{item.sku}</p>
+                  </div>
+                  <span className="font-semibold tabular-nums text-ink">
+                    {formatSenToMyr(item.lineTotalSen)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline-silver pt-4">
+            <p className="text-[12px] text-slate">
+              {selectedOrder.paymentStatus === "paid"
+                ? "Payment verified by Bayarcash. Update fulfillment stage:"
+                : "Manual override to PAID is disabled. Order must be verified via Bayarcash."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {selectedOrder.paymentStatus === "paid" &&
+                (["processing", "shipped", "completed"] as OrderLifecycleStatus[]).map(
+                  (nextSt) => (
+                    <button
+                      key={nextSt}
+                      type="button"
+                      disabled={
+                        updatingOrder === selectedOrder.orderNumber ||
+                        selectedOrder.status === nextSt
+                      }
+                      onClick={() =>
+                        void updateFulfillment(selectedOrder.orderNumber, nextSt)
+                      }
+                      className={`min-h-[40px] rounded-full px-4 text-[12px] font-medium capitalize ${
+                        selectedOrder.status === nextSt
+                          ? "bg-ink text-gallery-white"
+                          : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+                      }`}
+                    >
+                      {nextSt}
+                    </button>
+                  )
+                )}
+              {selectedOrder.status !== "cancelled" &&
+                selectedOrder.status !== "completed" && (
+                  <button
+                    type="button"
+                    disabled={updatingOrder === selectedOrder.orderNumber}
+                    onClick={() =>
+                      void updateFulfillment(selectedOrder.orderNumber, "cancelled")
+                    }
+                    className="min-h-[40px] rounded-full border border-hairline-silver bg-gallery-white px-4 text-[12px] font-medium text-launch-orange hover:bg-studio-mist"
+                  >
+                    Cancel Order
+                  </button>
+                )}
+            </div>
+          </div>
+        </SectionCard>
       )}
-    </SectionCard>
+    </div>
   );
 }

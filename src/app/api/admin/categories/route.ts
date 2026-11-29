@@ -7,6 +7,7 @@ import {
   getCatalogCategories,
   saveCatalogCategories,
 } from "@/lib/categoryStorage";
+import { recordAdminActivity } from "@/lib/orderStorage";
 
 export async function GET() {
   const auth = await requireAdminApiAuth();
@@ -44,6 +45,13 @@ export async function PUT(req: Request) {
   if (!saved.ok) {
     return noStoreJson({ ok: false, error: saved.error }, saved.status);
   }
+
+  await recordAdminActivity({
+    actor: auth.username,
+    action: "categories.updated",
+    targetType: "catalog_categories",
+    details: { count: saved.categories.length },
+  });
 
   return noStoreJson({ ok: true, categories: saved.categories }, 200);
 }
