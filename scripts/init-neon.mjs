@@ -92,7 +92,13 @@ async function main() {
     SELECT table_name
     FROM information_schema.tables
     WHERE table_schema = 'public'
-      AND table_name IN ('cms_documents', 'cms_media')
+      AND table_name IN (
+        'cms_documents',
+        'cms_media',
+        'products',
+        'product_variants',
+        'product_custom_options'
+      )
     ORDER BY table_name
   `;
 

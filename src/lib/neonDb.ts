@@ -92,14 +92,31 @@ export function getNeonClient(connectionString: string): NeonSqlClient {
   return sql;
 }
 
-async function bothCmsTablesExist(sql: NeonSqlClient): Promise<boolean> {
+async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
   const rows = await sql`
     SELECT
       to_regclass('public.cms_documents') AS doc_table,
-      to_regclass('public.cms_media') AS media_table
+      to_regclass('public.cms_media') AS media_table,
+      to_regclass('public.products') AS products_table,
+      to_regclass('public.product_variants') AS variants_table,
+      to_regclass('public.product_custom_options') AS options_table
   `;
-  const row = rows[0] as { doc_table?: unknown; media_table?: unknown } | undefined;
-  return Boolean(row?.doc_table && row?.media_table);
+  const row = rows[0] as
+    | {
+        doc_table?: unknown;
+        media_table?: unknown;
+        products_table?: unknown;
+        variants_table?: unknown;
+        options_table?: unknown;
+      }
+    | undefined;
+  return Boolean(
+    row?.doc_table &&
+      row?.media_table &&
+      row?.products_table &&
+      row?.variants_table &&
+      row?.options_table
+  );
 }
 
 export async function ensureNeonSchema(connectionString: string): Promise<NeonSqlClient> {
@@ -111,7 +128,7 @@ export async function ensureNeonSchema(connectionString: string): Promise<NeonSq
   }
 
   const initPromise = (async () => {
-    if (await bothCmsTablesExist(sql)) {
+    if (await allRequiredTablesExist(sql)) {
       return;
     }
 
@@ -139,6 +156,91 @@ export async function ensureNeonSchema(connectionString: string): Promise<NeonSq
           CONSTRAINT cms_media_size_check CHECK (size_bytes > 0 AND size_bytes <= 2500000)
         )
       `,
+      txn`
+        CREATE TABLE IF NOT EXISTS products (
+          id TEXT PRIMARY KEY,
+          slug TEXT NOT NULL,
+          sku TEXT NOT NULL,
+          name_ms TEXT NOT NULL,
+          name_en TEXT NOT NULL,
+          description_ms TEXT NOT NULL,
+          description_en TEXT NOT NULL,
+          price_sen INTEGER NULL,
+          compare_at_price_sen INTEGER NULL,
+          stock_quantity INTEGER NOT NULL DEFAULT 0,
+          low_stock_threshold INTEGER NOT NULL DEFAULT 5,
+          purchase_mode TEXT NOT NULL DEFAULT 'live_only',
+          status TEXT NOT NULL DEFAULT 'active',
+          category_id TEXT NOT NULL,
+          featured BOOLEAN NOT NULL DEFAULT FALSE,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          images JSONB NOT NULL DEFAULT '[]'::jsonb,
+          editorial_meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          CONSTRAINT products_id_check CHECK (id ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
+          CONSTRAINT products_slug_check CHECK (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' AND length(slug) <= 80),
+          CONSTRAINT products_sku_check CHECK (sku ~ '^[A-Z0-9][A-Z0-9_-]{1,63}$'),
+          CONSTRAINT products_price_sen_check CHECK (price_sen IS NULL OR (price_sen > 0 AND price_sen <= 100000000)),
+          CONSTRAINT products_compare_price_check CHECK (
+            compare_at_price_sen IS NULL
+            OR (price_sen IS NOT NULL AND compare_at_price_sen > price_sen AND compare_at_price_sen <= 100000000)
+          ),
+          CONSTRAINT products_stock_check CHECK (stock_quantity >= 0 AND stock_quantity <= 1000000),
+          CONSTRAINT products_low_stock_check CHECK (low_stock_threshold >= 0 AND low_stock_threshold <= 1000000),
+          CONSTRAINT products_purchase_mode_check CHECK (purchase_mode IN ('direct_buy', 'live_only', 'both')),
+          CONSTRAINT products_status_check CHECK (status IN ('active', 'draft', 'inactive')),
+          CONSTRAINT products_category_check CHECK (category_id IN ('charms', 'keychain', 'diy-hardware', 'custom')),
+          CONSTRAINT products_images_is_array CHECK (jsonb_typeof(images) = 'array'),
+          CONSTRAINT products_editorial_meta_is_object CHECK (jsonb_typeof(editorial_meta) = 'object')
+        )
+      `,
+      txn`CREATE UNIQUE INDEX IF NOT EXISTS products_slug_lower_uidx ON products (LOWER(slug))`,
+      txn`CREATE UNIQUE INDEX IF NOT EXISTS products_sku_lower_uidx ON products (LOWER(sku))`,
+      txn`CREATE INDEX IF NOT EXISTS products_status_sort_idx ON products (status, sort_order, created_at)`,
+      txn`CREATE INDEX IF NOT EXISTS products_category_status_idx ON products (category_id, status)`,
+      txn`CREATE INDEX IF NOT EXISTS products_purchase_mode_idx ON products (purchase_mode)`,
+      txn`
+        CREATE TABLE IF NOT EXISTS product_variants (
+          variant_id TEXT PRIMARY KEY,
+          product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+          variant_name_ms TEXT NOT NULL,
+          variant_name_en TEXT NOT NULL,
+          sku TEXT NOT NULL,
+          price_adjustment_sen INTEGER NOT NULL DEFAULT 0,
+          stock_quantity INTEGER NOT NULL DEFAULT 0,
+          active BOOLEAN NOT NULL DEFAULT TRUE,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          CONSTRAINT product_variants_id_check CHECK (variant_id ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
+          CONSTRAINT product_variants_sku_check CHECK (sku ~ '^[A-Z0-9][A-Z0-9_-]{1,63}$'),
+          CONSTRAINT product_variants_adj_check CHECK (price_adjustment_sen >= -100000000 AND price_adjustment_sen <= 100000000),
+          CONSTRAINT product_variants_stock_check CHECK (stock_quantity >= 0 AND stock_quantity <= 1000000)
+        )
+      `,
+      txn`CREATE UNIQUE INDEX IF NOT EXISTS product_variants_sku_lower_uidx ON product_variants (LOWER(sku))`,
+      txn`CREATE INDEX IF NOT EXISTS product_variants_product_sort_idx ON product_variants (product_id, sort_order)`,
+      txn`
+        CREATE TABLE IF NOT EXISTS product_custom_options (
+          option_id TEXT PRIMARY KEY,
+          product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+          option_type TEXT NOT NULL DEFAULT 'text',
+          label_ms TEXT NOT NULL,
+          label_en TEXT NOT NULL,
+          placeholder_ms TEXT NOT NULL DEFAULT '',
+          placeholder_en TEXT NOT NULL DEFAULT '',
+          max_length INTEGER NOT NULL DEFAULT 60,
+          required BOOLEAN NOT NULL DEFAULT FALSE,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          CONSTRAINT product_custom_options_id_check CHECK (option_id ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
+          CONSTRAINT product_custom_options_type_check CHECK (option_type IN ('custom_name', 'instructions', 'text')),
+          CONSTRAINT product_custom_options_max_len_check CHECK (max_length >= 1 AND max_length <= 500)
+        )
+      `,
+      txn`CREATE INDEX IF NOT EXISTS product_custom_options_product_sort_idx ON product_custom_options (product_id, sort_order)`,
     ]);
   })().catch((err) => {
     schemaInitPromises.delete(connectionString);

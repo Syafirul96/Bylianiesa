@@ -1,38 +1,36 @@
-export type Locale = "ms" | "en";
+import {
+  migrateLegacyProduct,
+  type BilingualText,
+  type CustomOptionType,
+  type LegacyProductSeed,
+  type Locale,
+  type ProductCategory,
+  type ProductCustomOption,
+  type ProductImage,
+  type ProductPurchaseMode,
+  type ProductSpecs,
+  type ProductStatus,
+  type ProductVariant,
+  type StructuredProduct,
+} from "@/lib/productEngine";
 
-export type ProductCategory = "charms" | "keychain" | "diy-hardware" | "custom";
+export type {
+  BilingualText,
+  CustomOptionType,
+  Locale,
+  ProductCategory,
+  ProductCustomOption,
+  ProductImage,
+  ProductPurchaseMode,
+  ProductSpecs,
+  ProductStatus,
+  ProductVariant,
+  StructuredProduct,
+};
 
-export interface BilingualText {
-  ms: string;
-  en: string;
-}
+export type ProductItem = StructuredProduct;
 
-export interface ProductItem {
-  id: string;
-  category: ProductCategory;
-  featured?: boolean;
-  launchTag?: BilingualText;
-  name: BilingualText;
-  price: BilingualText;
-  unit: BilingualText;
-  image: string;
-  imageWidth: number;
-  imageHeight: number;
-  imagePosition?: string;
-  imageAlt: BilingualText;
-  summary: BilingualText;
-  details: {
-    ms: string[];
-    en: string[];
-  };
-  specs: {
-    material: BilingualText;
-    minimumOrder: BilingualText;
-    suitableFor: BilingualText;
-  };
-}
-
-export const PRODUCTS: ProductItem[] = [
+const LEGACY_PRODUCT_SEEDS: LegacyProductSeed[] = [
   {
     id: "custom-acrylic-keychain",
     category: "custom",
@@ -370,3 +368,7 @@ export const PRODUCTS: ProductItem[] = [
     },
   },
 ];
+
+export const PRODUCTS: ProductItem[] = LEGACY_PRODUCT_SEEDS.map((seed) =>
+  migrateLegacyProduct(seed)
+);
