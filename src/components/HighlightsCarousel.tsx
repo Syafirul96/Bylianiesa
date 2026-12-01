@@ -96,7 +96,6 @@ export function HighlightsCarousel() {
   const { lang } = useLanguage();
   const cms = useCmsContent();
   const highlightsCopy = cms.siteCopy.highlights;
-  const tiktokUrl = cms.links.tiktokUrl;
   const cards = highlightsCopy.cards;
   const totalCards = cards.length;
 
@@ -1093,14 +1092,12 @@ export function HighlightsCarousel() {
           <h2 id="highlights-heading" className="type-section-heading text-ink">
             {pickText(highlightsCopy.heading, lang)}
           </h2>
-          <a
-            href={tiktokUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href="/products"
             className="inline-flex min-h-[44px] items-center text-[17px] font-normal tracking-[-0.022em] text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
           >
             {pickText(highlightsCopy.linkLabel, lang)}
-          </a>
+          </Link>
         </div>
       </div>
 

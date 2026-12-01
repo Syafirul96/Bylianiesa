@@ -152,8 +152,8 @@ export function AdminCategoriesPanel({
           role={notice.type === "error" ? "alert" : "status"}
           className={`rounded-[14px] border px-4 py-3 text-[13px] font-medium ${
             notice.type === "ok"
-              ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
-              : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+              ? "border-hairline-silver bg-studio-mist text-ink"
+              : "border-launch-orange bg-studio-mist text-launch-orange"
           }`}
         >
           {notice.message}
@@ -215,7 +215,7 @@ export function AdminCategoriesPanel({
                     type="checkbox"
                     checked={cat.active}
                     onChange={(e) => updateItem(idx, { active: e.target.checked })}
-                    className="h-4 w-4 accent-[#1D1D1F]"
+                    className="h-4 w-4 accent-ink"
                   />
                   Active
                 </label>
@@ -313,7 +313,7 @@ export function AdminCategoriesPanel({
                           onChange={(e) =>
                             updateItem(idx, { active: e.target.checked })
                           }
-                          className="h-4 w-4 accent-[#1D1D1F]"
+                          className="h-4 w-4 accent-ink"
                         />
                         Active
                       </label>

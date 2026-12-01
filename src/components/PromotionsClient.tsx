@@ -57,8 +57,8 @@ export function PromotionsClient() {
               </p>
               <p className="mx-auto mt-2 max-w-[46ch] text-[14px] text-slate">
                 {lang === "ms"
-                  ? "Sila semak katalog penuh atau sertai sesi TikTok Live Bylianiesa untuk stok terbaharu."
-                  : "Browse the full catalog or join Bylianiesa TikTok Live for new batches."}
+                  ? "Sila semak katalog penuh Bylianiesa untuk koleksi produk dan stok terbaharu."
+                  : "Browse the full Bylianiesa catalog for current collections and new stock arrivals."}
               </p>
               <div className="mt-6">
                 <Link

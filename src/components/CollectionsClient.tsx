@@ -107,7 +107,7 @@ export function CollectionsClient({
                               href={`/products?category=${encodeURIComponent(
                                 cat.categoryId
                               )}&subcategory=${encodeURIComponent(sub.categoryId)}`}
-                              className="inline-flex min-h-[38px] items-center rounded-full border border-hairline-silver bg-studio-mist px-3.5 text-[12px] font-medium text-ink hover:border-steel"
+                              className="inline-flex min-h-[44px] items-center rounded-full border border-hairline-silver bg-studio-mist px-3.5 text-[12px] font-medium text-ink hover:border-steel"
                             >
                               {lang === "ms" ? sub.nameMs : sub.nameEn}
                             </Link>

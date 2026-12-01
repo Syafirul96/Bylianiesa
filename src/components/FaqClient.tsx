@@ -5,10 +5,10 @@ import { useLanguage } from "@/context/LanguageContext";
 
 const FAQ_ITEMS = [
   {
-    qMs: "Apakah perbezaan antara produk Beli Terus di Laman Web dan TikTok Live Sahaja?",
-    qEn: "What is the difference between Website Direct Buy and TikTok Live Only items?",
-    aMs: "Produk Beli Terus mempunyai harga MYR dan stok semasa yang boleh terus dimasukkan ke dalam troli dan dibayar melalui Bayarcash. Produk TikTok Live Sahaja pula dipamerkan sebagai katalog rujukan dan dipilih secara langsung di depan kamera semasa sesi TikTok Live Bylianiesa.",
-    aEn: "Website Direct Buy items have fixed MYR prices and live stock that you can add to your bag and check out via Bayarcash. TikTok Live Only items are catalog references chosen live on camera during Bylianiesa TikTok Live sessions.",
+    qMs: "Apakah perbezaan antara produk Beli Terus di Laman Web dan Tempahan Studio?",
+    qEn: "What is the difference between Website Direct Buy and Studio Inquiry items?",
+    aMs: "Produk Beli Terus mempunyai harga MYR dan stok semasa yang boleh terus dimasukkan ke dalam troli dan dibayar melalui Bayarcash. Produk Tempahan Studio pula dipamerkan sebagai rujukan katalog untuk pertanyaan custom atau borong terus melalui halaman Hubungi Kami.",
+    aEn: "Website Direct Buy items have fixed MYR prices and live stock that you can add to your bag and check out via Bayarcash. Studio Inquiry items are catalog references for custom or wholesale requests handled through our Contact page.",
   },
   {
     qMs: "Apakah kaedah pembayaran dalam talian yang disokong di laman web?",

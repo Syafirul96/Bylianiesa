@@ -4,7 +4,7 @@ import { FaqClient } from "@/components/FaqClient";
 export const metadata: Metadata = {
   title: "Soalan Lazim (FAQ)",
   description:
-    "Jawapan bagi soalan lazim mengenai pembelian laman web, TikTok Live, pembayaran Bayarcash, penghantaran Malaysia, dan tempahan custom Bylianiesa.",
+    "Jawapan bagi soalan lazim mengenai pembelian laman web, pembayaran Bayarcash, penghantaran Malaysia, penjejakan pesanan, dan tempahan custom Bylianiesa.",
   alternates: {
     canonical: "/faq",
   },

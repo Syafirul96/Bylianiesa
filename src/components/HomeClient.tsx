@@ -150,7 +150,9 @@ function HomeProductCard({
                 ? lang === "ms"
                   ? "Beli Terus"
                   : "Direct Buy"
-                : "TikTok Live"}
+                : lang === "ms"
+                  ? "Tempahan Studio"
+                  : "Studio Inquiry"}
             </span>
           </div>
 
@@ -184,7 +186,6 @@ export function HomeClient() {
   const { addItem, openDrawer } = useCart();
   const storyCopy = cms.siteCopy.story;
   const closingCopy = cms.siteCopy.closing;
-  const tiktokUrl = cms.links.tiktokUrl;
   const storySectionRef = useRef<HTMLElement>(null);
   const storyMediaRef = useRef<HTMLDivElement>(null);
 
@@ -200,6 +201,16 @@ export function HomeClient() {
     );
     return (flagged.length > 0 ? flagged : activeProducts).slice(0, 6);
   }, [activeProducts]);
+
+  const bestSellers = useMemo(
+    () => activeProducts.filter((p) => p.bestSeller).slice(0, 3),
+    [activeProducts]
+  );
+
+  const newArrivals = useMemo(
+    () => activeProducts.filter((p) => p.newArrival).slice(0, 3),
+    [activeProducts]
+  );
 
   const promoProducts = useMemo(
     () =>
@@ -321,6 +332,87 @@ export function HomeClient() {
               {featuredProducts.map((product) => (
                 <HomeProductCard
                   key={product.id}
+                  product={product}
+                  lang={lang}
+                  onQuickAdd={handleQuickAdd}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Best Sellers & New Arrivals Bands (only shown when real flagged products exist in DB) */}
+      {bestSellers.length > 0 && (
+        <section
+          aria-labelledby="home-bestsellers-heading"
+          className="border-t border-hairline-silver bg-studio-mist py-14 sm:py-20"
+        >
+          <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-[12px] font-semibold text-launch-orange">
+                  {lang === "ms" ? "Pilihan Pelanggan" : "Customer Favorites"}
+                </p>
+                <h2
+                  id="home-bestsellers-heading"
+                  className="type-feature-heading mt-2 text-ink"
+                >
+                  {lang === "ms" ? "Produk Terlaris" : "Best Sellers"}
+                </h2>
+              </div>
+              <Link
+                href="/products?badge=best_seller"
+                className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 hover:underline"
+              >
+                {lang === "ms" ? "Lihat semua terlaris" : "View all best sellers"}
+              </Link>
+            </div>
+
+            <div className="mt-7 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {bestSellers.map((product) => (
+                <HomeProductCard
+                  key={`best-${product.id}`}
+                  product={product}
+                  lang={lang}
+                  onQuickAdd={handleQuickAdd}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {newArrivals.length > 0 && (
+        <section
+          aria-labelledby="home-newarrivals-heading"
+          className="border-t border-hairline-silver bg-gallery-white py-14 sm:py-20"
+        >
+          <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="type-kicker text-ink">
+                  {lang === "ms" ? "Stok Baharu" : "Fresh Stock"}
+                </p>
+                <h2
+                  id="home-newarrivals-heading"
+                  className="type-feature-heading mt-2 text-ink"
+                >
+                  {lang === "ms" ? "Ketibaan Terbaharu" : "New Arrivals"}
+                </h2>
+              </div>
+              <Link
+                href="/products?badge=new_arrival"
+                className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 hover:underline"
+              >
+                {lang === "ms" ? "Lihat ketibaan baharu" : "View new arrivals"}
+              </Link>
+            </div>
+
+            <div className="mt-7 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {newArrivals.map((product) => (
+                <HomeProductCard
+                  key={`new-${product.id}`}
                   product={product}
                   lang={lang}
                   onQuickAdd={handleQuickAdd}
@@ -471,14 +563,12 @@ export function HomeClient() {
               ))}
             </div>
             <div className="mt-7 flex flex-wrap items-center gap-4">
-              <a
-                href={tiktokUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/products"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
               >
                 {pickText(storyCopy.cta, lang)}
-              </a>
+              </Link>
               <Link
                 href="/about"
                 className="inline-flex min-h-[44px] items-center text-[15px] font-medium tracking-[-0.015em] text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
@@ -491,7 +581,7 @@ export function HomeClient() {
           <div ref={storyMediaRef} className="lg:col-span-7">
             <div className="overflow-hidden rounded-[28px] bg-gallery-white ring-1 ring-hairline-silver">
               <img
-                src={storyCopy.image || "/images/products/tiktok-live-studio.jpg"}
+                src={storyCopy.image || "/images/products/craft-atelier.jpg"}
                 alt={pickText(storyCopy.imageAlt, lang)}
                 width={1376}
                 height={768}
@@ -555,9 +645,9 @@ export function HomeClient() {
                 titleMs: "Sokongan Terus Studio",
                 titleEn: "Direct Studio Support",
                 bodyMs:
-                  "Pertanyaan tempahan custom, stok borong, atau sesi TikTok Live melalui WhatsApp dan halaman hubungi.",
+                  "Pertanyaan tempahan custom, stok borong, atau bantuan pesanan melalui WhatsApp dan halaman hubungi.",
                 bodyEn:
-                  "Reach the Bylianiesa studio for custom orders, bulk inquiries, or live session requests.",
+                  "Reach the Bylianiesa studio for custom orders, bulk inquiries, or order assistance via WhatsApp and Contact.",
                 href: "/contact",
                 linkMs: "Hubungi studio",
                 linkEn: "Contact studio",
@@ -616,16 +706,14 @@ export function HomeClient() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-            <a
-              href={tiktokUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/products"
               className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
             >
               {pickText(closingCopy.primaryCta, lang)}
-            </a>
+            </Link>
             <Link
-              href="/products"
+              href="/contact"
               className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-steel px-6 py-2.5 text-[15px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
             >
               {pickText(closingCopy.secondaryCta, lang)}

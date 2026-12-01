@@ -1,13 +1,16 @@
 # Implementation Timeline
 
 > Scope: Chronological index of verified changes by feature domain.
-> Last verified: 2026-11-29
+> Last verified: 2026-12-01
 
 ## Domains
 
 - [storefront/](storefront/README.md): Public landing page, structured product catalog, product detail pages, payment, contact flow, bilingual switcher, and motion shell.
 
 ## Recent Records
+
+- `2026-12-01` | [Master ecommerce refinement, complete TikTok removal (Contact exception), schema parity, and security hardening](storefront/2026-12-01-master-ecommerce-refinement-and-tiktok-removal.md)
+- `2026-11-29` | [Complete A-Z ecommerce transformation (storefront, customer accounts, tracking, coupons, transactional inventory, and Admin RBAC)](storefront/2026-11-29-complete-az-ecommerce-transformation.md)
 
 - `2026-11-29` | [Complete Bayarcash payment hardening, redesigned checkout, and upgraded Admin Dashboard UI/UX](storefront/2026-11-29-complete-payment-checkout-and-admin-upgrade.md)
 - `2026-11-29` | [Catalog 2.0 search/filters/PDP/Admin upgrade and Bayarcash API v3 checkout](storefront/2026-11-29-catalog2-and-bayarcash-upgrade.md)

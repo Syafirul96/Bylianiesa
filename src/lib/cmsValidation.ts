@@ -8,7 +8,10 @@ import type {
   CmsHighlightCard,
   CmsMaterialTab,
 } from "@/lib/cmsTypes";
-import { validateStructuredProductCatalog } from "@/lib/productEngine";
+import {
+  sanitizeProductTikTokCopy,
+  validateStructuredProductCatalog,
+} from "@/lib/productEngine";
 
 const VALID_CHANNELS = new Set<PaymentChannelId>(["maybank", "tng"]);
 const VALID_PURPOSES = new Set<PaymentPurposeId>(["deposit", "pay-tepi", "live"]);
@@ -999,5 +1002,319 @@ export function normalizeCmsContent(input: unknown): {
   base.updatedAt =
     typeof input.updatedAt === "string" ? input.updatedAt : new Date().toISOString();
 
-  return { ok: true, data: base };
+  return { ok: true, data: sanitizeNonContactTikTokContent(base) };
+}
+
+const LEGACY_TIKTOK_TEXT_RE = /tiktok/i;
+const LEGACY_TIKTOK_ASSET_RE = /tiktok-live-studio/i;
+
+function scrubLegacyText(value: string, fallback: string): string {
+  return LEGACY_TIKTOK_TEXT_RE.test(value) ? fallback : value;
+}
+
+function scrubLegacyBilingual(
+  value: BilingualText,
+  fallback: BilingualText
+): BilingualText {
+  return {
+    ms: scrubLegacyText(value.ms, fallback.ms),
+    en: scrubLegacyText(value.en, fallback.en),
+  };
+}
+
+function scrubLegacyBilingualList(
+  value: { ms: string[]; en: string[] },
+  fallback: { ms: string[]; en: string[] }
+): { ms: string[]; en: string[] } {
+  const hasTikTokMs = value.ms.some((line) => LEGACY_TIKTOK_TEXT_RE.test(line));
+  const hasTikTokEn = value.en.some((line) => LEGACY_TIKTOK_TEXT_RE.test(line));
+  return {
+    ms: hasTikTokMs ? [...fallback.ms] : value.ms,
+    en: hasTikTokEn ? [...fallback.en] : value.en,
+  };
+}
+
+function scrubLegacyNonContactUrl(value: string, fallback: string): string {
+  if (LEGACY_TIKTOK_TEXT_RE.test(value) || LEGACY_TIKTOK_ASSET_RE.test(value)) {
+    return fallback;
+  }
+  return value;
+}
+
+/**
+ * Ensures legacy TikTok Live promotional copy, links, and assets stored in older CMS documents
+ * never render outside the Contact page while preserving the official Contact TikTok social link.
+ */
+export function sanitizeNonContactTikTokContent(content: CmsContent): CmsContent {
+  const defaults = buildDefaultCmsContent();
+
+  content.seo = {
+    siteTitleDefault: scrubLegacyBilingual(
+      content.seo.siteTitleDefault,
+      defaults.seo.siteTitleDefault
+    ),
+    siteDescription: scrubLegacyBilingual(
+      content.seo.siteDescription,
+      defaults.seo.siteDescription
+    ),
+    ogImage: scrubLegacyNonContactUrl(content.seo.ogImage, defaults.seo.ogImage),
+    ogImageAlt: scrubLegacyBilingual(content.seo.ogImageAlt, defaults.seo.ogImageAlt),
+  };
+
+  content.siteCopy.nav.primaryCta = scrubLegacyBilingual(
+    content.siteCopy.nav.primaryCta,
+    defaults.siteCopy.nav.primaryCta
+  );
+
+  content.siteCopy.hero = {
+    ...content.siteCopy.hero,
+    kicker: scrubLegacyBilingual(content.siteCopy.hero.kicker, defaults.siteCopy.hero.kicker),
+    headline: scrubLegacyBilingual(
+      content.siteCopy.hero.headline,
+      defaults.siteCopy.hero.headline
+    ),
+    subheadline: scrubLegacyBilingual(
+      content.siteCopy.hero.subheadline,
+      defaults.siteCopy.hero.subheadline
+    ),
+    primaryCta: scrubLegacyBilingual(
+      content.siteCopy.hero.primaryCta,
+      defaults.siteCopy.hero.primaryCta
+    ),
+    secondaryCta: scrubLegacyBilingual(
+      content.siteCopy.hero.secondaryCta,
+      defaults.siteCopy.hero.secondaryCta
+    ),
+    stages: content.siteCopy.hero.stages.map((stage, idx) => {
+      const fallbackStage = defaults.siteCopy.hero.stages[idx] ?? defaults.siteCopy.hero.stages[0];
+      return {
+        ...stage,
+        tag: scrubLegacyBilingual(stage.tag, fallbackStage.tag),
+        title: scrubLegacyBilingual(stage.title, fallbackStage.title),
+        body: scrubLegacyBilingual(stage.body, fallbackStage.body),
+      };
+    }),
+  };
+
+  content.siteCopy.highlights = {
+    ...content.siteCopy.highlights,
+    heading: scrubLegacyBilingual(
+      content.siteCopy.highlights.heading,
+      defaults.siteCopy.highlights.heading
+    ),
+    linkLabel: scrubLegacyBilingual(
+      content.siteCopy.highlights.linkLabel,
+      defaults.siteCopy.highlights.linkLabel
+    ),
+    cards: content.siteCopy.highlights.cards.map((card, idx) => {
+      const fallbackCard =
+        defaults.siteCopy.highlights.cards[idx] ?? defaults.siteCopy.highlights.cards[0];
+      return {
+        ...card,
+        href: scrubLegacyNonContactUrl(card.href, fallbackCard.href),
+        linkLabel: scrubLegacyBilingual(card.linkLabel, fallbackCard.linkLabel),
+        title: scrubLegacyBilingual(card.title, fallbackCard.title),
+        mediaAlt: scrubLegacyBilingual(card.mediaAlt, fallbackCard.mediaAlt),
+      };
+    }),
+  };
+
+  content.siteCopy.story = {
+    kicker: scrubLegacyBilingual(content.siteCopy.story.kicker, defaults.siteCopy.story.kicker),
+    heading: scrubLegacyBilingual(
+      content.siteCopy.story.heading,
+      defaults.siteCopy.story.heading
+    ),
+    paragraphs: scrubLegacyBilingualList(
+      content.siteCopy.story.paragraphs,
+      defaults.siteCopy.story.paragraphs
+    ),
+    image: scrubLegacyNonContactUrl(content.siteCopy.story.image, defaults.siteCopy.story.image),
+    imageAlt: scrubLegacyBilingual(
+      content.siteCopy.story.imageAlt,
+      defaults.siteCopy.story.imageAlt
+    ),
+    cta: scrubLegacyBilingual(content.siteCopy.story.cta, defaults.siteCopy.story.cta),
+    secondaryCta: scrubLegacyBilingual(
+      content.siteCopy.story.secondaryCta,
+      defaults.siteCopy.story.secondaryCta
+    ),
+  };
+
+  content.siteCopy.materials = {
+    heading: scrubLegacyBilingual(
+      content.siteCopy.materials.heading,
+      defaults.siteCopy.materials.heading
+    ),
+    subtitle: scrubLegacyBilingual(
+      content.siteCopy.materials.subtitle,
+      defaults.siteCopy.materials.subtitle
+    ),
+    tabs: content.siteCopy.materials.tabs.map((tab, idx) => {
+      const fallbackTab =
+        defaults.siteCopy.materials.tabs[idx] ?? defaults.siteCopy.materials.tabs[0];
+      return {
+        ...tab,
+        label: scrubLegacyBilingual(tab.label, fallbackTab.label),
+        headline: scrubLegacyBilingual(tab.headline, fallbackTab.headline),
+        body: scrubLegacyBilingual(tab.body, fallbackTab.body),
+        points: scrubLegacyBilingualList(tab.points, fallbackTab.points),
+        image: scrubLegacyNonContactUrl(tab.image, fallbackTab.image),
+        imageAlt: scrubLegacyBilingual(tab.imageAlt, fallbackTab.imageAlt),
+        cta: scrubLegacyBilingual(tab.cta, fallbackTab.cta),
+        href: scrubLegacyNonContactUrl(tab.href, fallbackTab.href),
+        secondaryCta: scrubLegacyBilingual(tab.secondaryCta, fallbackTab.secondaryCta),
+        secondaryHref: scrubLegacyNonContactUrl(tab.secondaryHref, fallbackTab.secondaryHref),
+      };
+    }),
+  };
+
+  content.siteCopy.closing = {
+    kicker: scrubLegacyBilingual(
+      content.siteCopy.closing.kicker,
+      defaults.siteCopy.closing.kicker
+    ),
+    heading: scrubLegacyBilingual(
+      content.siteCopy.closing.heading,
+      defaults.siteCopy.closing.heading
+    ),
+    body: scrubLegacyBilingual(content.siteCopy.closing.body, defaults.siteCopy.closing.body),
+    primaryCta: scrubLegacyBilingual(
+      content.siteCopy.closing.primaryCta,
+      defaults.siteCopy.closing.primaryCta
+    ),
+    secondaryCta: scrubLegacyBilingual(
+      content.siteCopy.closing.secondaryCta,
+      defaults.siteCopy.closing.secondaryCta
+    ),
+  };
+
+  content.siteCopy.productsPage = {
+    ...content.siteCopy.productsPage,
+    kicker: scrubLegacyBilingual(
+      content.siteCopy.productsPage.kicker,
+      defaults.siteCopy.productsPage.kicker
+    ),
+    intro: scrubLegacyBilingual(
+      content.siteCopy.productsPage.intro,
+      defaults.siteCopy.productsPage.intro
+    ),
+    postageNote: scrubLegacyBilingual(
+      content.siteCopy.productsPage.postageNote,
+      defaults.siteCopy.productsPage.postageNote
+    ),
+    buyLiveButton: scrubLegacyBilingual(
+      content.siteCopy.productsPage.buyLiveButton,
+      defaults.siteCopy.productsPage.buyLiveButton
+    ),
+    states: {
+      ...content.siteCopy.productsPage.states,
+      errorBody: scrubLegacyBilingual(
+        content.siteCopy.productsPage.states.errorBody,
+        defaults.siteCopy.productsPage.states.errorBody
+      ),
+    },
+  };
+
+  content.siteCopy.footer = {
+    ...content.siteCopy.footer,
+    tagline: scrubLegacyBilingual(
+      content.siteCopy.footer.tagline,
+      defaults.siteCopy.footer.tagline
+    ),
+    studioHeading: scrubLegacyBilingual(
+      content.siteCopy.footer.studioHeading,
+      defaults.siteCopy.footer.studioHeading
+    ),
+    liveNote: scrubLegacyBilingual(
+      content.siteCopy.footer.liveNote,
+      defaults.siteCopy.footer.liveNote
+    ),
+  };
+
+  // Contact page retains TikTok strictly as an official social channel (never a purchasing channel)
+  content.siteCopy.contactPage = {
+    ...content.siteCopy.contactPage,
+    kicker: scrubLegacyBilingual(
+      content.siteCopy.contactPage.kicker,
+      defaults.siteCopy.contactPage.kicker
+    ),
+    heading: scrubLegacyBilingual(
+      content.siteCopy.contactPage.heading,
+      defaults.siteCopy.contactPage.heading
+    ),
+    intro: scrubLegacyBilingual(
+      content.siteCopy.contactPage.intro,
+      defaults.siteCopy.contactPage.intro
+    ),
+    channels: content.siteCopy.contactPage.channels.map((ch) => {
+      if (ch.id === "tiktok") {
+        const isLegacyShoppingCopy =
+          /pembelian|shopping|live/i.test(ch.label.ms) ||
+          /pembelian|shopping|live/i.test(ch.label.en) ||
+          /live/i.test(ch.value.ms) ||
+          /live/i.test(ch.value.en) ||
+          /pembelian|purchases/i.test(ch.note.ms) ||
+          /pembelian|purchases/i.test(ch.note.en);
+        const defaultTikTok = defaults.siteCopy.contactPage.channels.find(
+          (item) => item.id === "tiktok"
+        );
+        if (isLegacyShoppingCopy && defaultTikTok) {
+          return {
+            ...defaultTikTok,
+            href: ch.href || content.links.tiktokUrl,
+          };
+        }
+        return ch;
+      }
+      const fallbackChannel =
+        defaults.siteCopy.contactPage.channels.find((item) => item.id === ch.id) ?? ch;
+      return {
+        ...ch,
+        label: scrubLegacyBilingual(ch.label, fallbackChannel.label),
+        value: scrubLegacyBilingual(ch.value, fallbackChannel.value),
+        note: scrubLegacyBilingual(ch.note, fallbackChannel.note),
+      };
+    }),
+    form: {
+      ...content.siteCopy.contactPage.form,
+      topics: {
+        custom: scrubLegacyBilingual(
+          content.siteCopy.contactPage.form.topics.custom,
+          defaults.siteCopy.contactPage.form.topics.custom
+        ),
+        bulk: scrubLegacyBilingual(
+          content.siteCopy.contactPage.form.topics.bulk,
+          defaults.siteCopy.contactPage.form.topics.bulk
+        ),
+        diy: scrubLegacyBilingual(
+          content.siteCopy.contactPage.form.topics.diy,
+          defaults.siteCopy.contactPage.form.topics.diy
+        ),
+        other: scrubLegacyBilingual(
+          content.siteCopy.contactPage.form.topics.other,
+          defaults.siteCopy.contactPage.form.topics.other
+        ),
+      },
+      messageLabel: scrubLegacyBilingual(
+        content.siteCopy.contactPage.form.messageLabel,
+        defaults.siteCopy.contactPage.form.messageLabel
+      ),
+      messagePlaceholder: scrubLegacyBilingual(
+        content.siteCopy.contactPage.form.messagePlaceholder,
+        defaults.siteCopy.contactPage.form.messagePlaceholder
+      ),
+      successBody: scrubLegacyBilingual(
+        content.siteCopy.contactPage.form.successBody,
+        defaults.siteCopy.contactPage.form.successBody
+      ),
+    },
+  };
+
+  const seedById = new Map(defaults.products.map((item) => [item.id, item]));
+  content.products = content.products.map((product) =>
+    sanitizeProductTikTokCopy(product, seedById.get(product.id))
+  );
+
+  return content;
 }

@@ -71,7 +71,6 @@ export function ProductDetailClient({
   );
 
   const productsCopy = cms.siteCopy.productsPage;
-  const tiktokUrl = cms.links.tiktokUrl;
 
   const activeVariants = useMemo(() => getActiveVariants(product), [product]);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
@@ -256,9 +255,11 @@ export function ProductDetailClient({
         : "Website Direct Buy"
       : product.purchaseMode === "both"
         ? lang === "ms"
-          ? "Laman Web & TikTok Live"
-          : "Website & TikTok Live"
-        : "TikTok Live";
+          ? "Laman Web & Tempahan Studio"
+          : "Website & Studio Inquiry"
+        : lang === "ms"
+          ? "Tempahan Studio"
+          : "Studio Inquiry";
 
   const stockStatusCopy = (() => {
     switch (availability.state) {
@@ -267,8 +268,8 @@ export function ProductDetailClient({
           tone: "text-slate",
           text:
             lang === "ms"
-              ? "Tersedia semasa sesi TikTok Live Bylianiesa."
-              : "Available during Bylianiesa TikTok Live sessions.",
+              ? "Tersedia melalui pertanyaan dan tempahan studio Bylianiesa."
+              : "Available by inquiry through the Bylianiesa studio.",
         };
       case "in_stock":
         return {
@@ -898,24 +899,24 @@ export function ProductDetailClient({
                   <div className="rounded-[20px] border border-hairline-silver bg-studio-mist p-4">
                     <p className="text-[13px] font-semibold text-ink">
                       {lang === "ms"
-                        ? "Pembelian melalui TikTok Live sahaja"
-                        : "Purchased via TikTok Live only"}
+                        ? "Tempahan melalui studio"
+                        : "Available by studio inquiry"}
                     </p>
                     <p className="mt-1 text-[13px] leading-relaxed text-slate">
                       {lang === "ms"
-                        ? "Sertai sesi TikTok Live Bylianiesa untuk lihat stok sebenar di depan kamera, pilih corak, dan buat belian terus."
-                        : "Join a Bylianiesa TikTok Live session to inspect live stock on camera, choose your exact designs, and purchase directly."}
+                        ? "Item ini disediakan mengikut permintaan custom atau borong. Hubungi studio Bylianiesa untuk semakan stok, warna, dan sebut harga."
+                        : "This item is prepared for custom or bulk inquiries. Contact the Bylianiesa studio to confirm stock, color options, and pricing."}
                     </p>
                   </div>
 
-                  <a
-                    href={tiktokUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    href={`/contact?product=${encodeURIComponent(
+                      lang === "ms" ? product.nameMs : product.nameEn
+                    )}`}
                     className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-pricing-blue px-6 py-3 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
                   >
                     {pickText(productsCopy.buyLiveButton, lang)}
-                  </a>
+                  </Link>
                 </>
               ) : (
                 <>
@@ -994,14 +995,14 @@ export function ProductDetailClient({
                   )}
 
                   {product.purchaseMode === "both" && (
-                    <a
-                      href={tiktokUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Link
+                      href={`/contact?product=${encodeURIComponent(
+                        lang === "ms" ? product.nameMs : product.nameEn
+                      )}`}
                       className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full border border-steel bg-gallery-white px-6 py-3 text-[15px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
                     >
                       {pickText(productsCopy.buyLiveButton, lang)}
-                    </a>
+                    </Link>
                   )}
                 </>
               )}

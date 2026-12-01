@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ContactClient } from "@/components/ContactClient";
 
 export const metadata: Metadata = {
-  title: "TikTok Live & Pertanyaan Pelanggan",
+  title: "Hubungi Studio & Pertanyaan Pelanggan",
   description:
-    "Beli terus dalam TikTok Live Bylianiesa atau hubungi kami melalui WhatsApp dan borang pertanyaan untuk soalan stok, bahan, dan sesi Live.",
+    "Hubungi studio Bylianiesa melalui WhatsApp, borang pertanyaan, atau saluran sosial rasmi kami untuk soalan produk, tempahan custom, dan sokongan pesanan.",
   alternates: {
     canonical: "/contact",
   },

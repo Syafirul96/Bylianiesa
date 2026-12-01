@@ -850,7 +850,7 @@ export function AccountClient() {
                         type="checkbox"
                         checked={addrDefault}
                         onChange={(e) => setAddrDefault(e.target.checked)}
-                        className="h-4 w-4 accent-[#1D1D1F]"
+                        className="h-4 w-4 accent-ink"
                       />
                       <span>
                         {lang === "ms" ? "Jadikan alamat utama" : "Set as default address"}

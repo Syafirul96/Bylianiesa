@@ -50,7 +50,6 @@ export function HeroVideoSequence() {
   const heroCopy = cms.siteCopy.hero;
   const heroVideoUrl = cms.links.heroVideoUrl;
   const heroPosterUrl = cms.links.heroPosterUrl;
-  const tiktokUrl = cms.links.tiktokUrl;
   const trackRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -829,16 +828,14 @@ export function HeroVideoSequence() {
             </p>
 
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:mt-5 sm:gap-3.5">
-              <a
-                href={tiktokUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/products"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-4 py-2 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90 focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
                 {pickText(heroCopy.primaryCta, lang)}
-              </a>
+              </Link>
               <Link
-                href="/products"
+                href="/collections"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gallery-white/75 bg-hero-stage/70 px-4 py-2 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-hero-stage/90 active:bg-hero-stage focus-visible:outline-gallery-white sm:px-6 sm:text-[15px]"
               >
                 {pickText(heroCopy.secondaryCta, lang)}

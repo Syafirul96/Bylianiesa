@@ -92,7 +92,6 @@ export function SiteHeader() {
   const { hydrated, totalQuantity, openDrawer } = useCart();
   const { hydrated: prefsHydrated, wishlistIds } = useStorefrontPrefs();
   const navCopy = cms.siteCopy.nav;
-  const tiktokUrl = cms.links.tiktokUrl;
 
   const activeProducts = useMemo(
     () => cms.products.filter((p) => p.status === "active" && !p.archivedAt),
@@ -367,14 +366,12 @@ export function SiteHeader() {
               )}
             </button>
 
-            <a
-              href={tiktokUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/products"
               className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium tracking-[-0.01em] text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
             >
               {pickText(navCopy.primaryCta, lang)}
-            </a>
+            </Link>
           </div>
 
           <div className="flex items-center gap-1.5 lg:hidden">
@@ -562,15 +559,13 @@ export function SiteHeader() {
                   </div>
                 )}
 
-                <a
-                  href={tiktokUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  href="/products"
                   onClick={() => setMenuOpen(false)}
                   className="mt-3 flex min-h-[48px] items-center justify-center rounded-full bg-pricing-blue px-5 text-[15px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-90"
                 >
                   {pickText(navCopy.primaryCta, lang)}
-                </a>
+                </Link>
               </div>
             </nav>
           </div>

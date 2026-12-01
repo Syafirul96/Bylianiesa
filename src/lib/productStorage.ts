@@ -6,6 +6,7 @@ import {
 } from "@/lib/neonDb";
 import {
   DEFAULT_LEGACY_TIMESTAMP,
+  sanitizeProductTikTokCopy,
   syncProductAliases,
   type BilingualText,
   type CustomOptionType,
@@ -17,6 +18,8 @@ import {
   type ProductStatus,
   type ProductVariant,
 } from "@/lib/productEngine";
+
+const CLEAN_SEED_BY_ID = new Map(PRODUCTS.map((item) => [item.id, item]));
 
 type NeonSqlClient = NeonQueryFunction<false, false>;
 
@@ -120,7 +123,7 @@ function hydrateRowToProduct(
   const createdAt = parseNeonTimestamp(row.created_at) ?? DEFAULT_LEGACY_TIMESTAMP;
   const updatedAt = parseNeonTimestamp(row.updated_at) ?? createdAt;
 
-  return syncProductAliases({
+  const hydrated = syncProductAliases({
     id: row.id,
     slug: row.slug,
     sku: row.sku,
@@ -152,12 +155,12 @@ function hydrateRowToProduct(
     ...(meta.launchTag ? { launchTag: meta.launchTag } : {}),
     name: { ms: row.name_ms, en: row.name_en },
     price: meta.price ?? {
-      ms: "Harga di TikTok Live",
-      en: "Live Price on TikTok",
+      ms: "Hubungi Studio untuk Harga",
+      en: "Contact Studio for Price",
     },
     unit: meta.unit ?? {
-      ms: "Pilih rekaan semasa TikTok Live",
-      en: "Pick designs in TikTok Live",
+      ms: "Tempahan melalui studio",
+      en: "Available by studio inquiry",
     },
     image: firstImg.url,
     imageWidth: firstImg.width || 1200,
@@ -166,8 +169,8 @@ function hydrateRowToProduct(
     imageAlt: { ms: firstImg.altMs, en: firstImg.altEn },
     summary: { ms: row.description_ms, en: row.description_en },
     details: meta.details ?? {
-      ms: ["Ditunjukkan secara langsung semasa TikTok Live"],
-      en: ["Shown up close on camera during TikTok Live"],
+      ms: ["Hubungi studio untuk maklumat stok dan pilihan corak"],
+      en: ["Contact the studio for current stock and design options"],
     },
     specs: meta.specs ?? {
       material: { ms: "Resin & aloi logam", en: "Resin & metal alloy" },
@@ -175,6 +178,8 @@ function hydrateRowToProduct(
       suitableFor: { ms: "Kraf DIY & hadiah", en: "DIY craft & gifts" },
     },
   });
+
+  return sanitizeProductTikTokCopy(hydrated, CLEAN_SEED_BY_ID.get(hydrated.id));
 }
 
 function buildEditorialMeta(product: ProductItem): EditorialMeta {

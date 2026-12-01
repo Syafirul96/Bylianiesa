@@ -310,8 +310,8 @@ export function ContactClient() {
                 className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-apple-blue underline-offset-4 transition-opacity hover:underline active:opacity-75"
               >
                 {lang === "ms"
-                  ? "Halaman pembayaran deposit / barang Live"
-                  : "Deposit & Live payment page"}
+                  ? "Maklumat pembayaran Bayarcash"
+                  : "Bayarcash payment information"}
               </Link>
             </div>
           </aside>

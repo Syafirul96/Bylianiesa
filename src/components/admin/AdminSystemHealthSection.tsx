@@ -27,6 +27,12 @@ interface HealthPayload {
       enabledChannelsEnvSet: boolean;
     };
     customerAuth: { configured: boolean };
+    adminAuth?: {
+      configured: boolean;
+      passwordHashConfigured: boolean;
+      plaintextFallbackActive: boolean;
+      sessionSecretStrong: boolean;
+    };
     transactionalEmail: {
       configured: boolean;
       customerDeliveryReady?: boolean;
@@ -140,9 +146,29 @@ export function AdminSystemHealthSection() {
                     : "Awaiting RESEND_API_KEY in server env",
               },
               {
+                name: "Admin Auth & RBAC",
+                ok: Boolean(
+                  services.adminAuth?.configured &&
+                    services.adminAuth?.sessionSecretStrong &&
+                    services.adminAuth?.passwordHashConfigured
+                ),
+                detail: services.adminAuth?.passwordHashConfigured
+                  ? "Hardened (scrypt hash + >= 32-char secret)"
+                  : services.adminAuth?.plaintextFallbackActive
+                    ? "Active (using plaintext ADMIN_PASSWORD; switch to ADMIN_PASSWORD_HASH)"
+                    : "Verify ADMIN_PASSWORD_HASH & ADMIN_SESSION_SECRET",
+              },
+              {
                 name: "Canonical Site URL",
                 ok: services.siteUrl.configured,
                 detail: services.siteUrl.value || "Set NEXT_PUBLIC_SITE_URL",
+              },
+              {
+                name: "Storefront Status",
+                ok: !services.maintenanceMode,
+                detail: services.maintenanceMode
+                  ? "Maintenance mode active (MAINTENANCE_MODE=true)"
+                  : "Live storefront accepting customer traffic",
               },
             ].map((item) => (
               <div

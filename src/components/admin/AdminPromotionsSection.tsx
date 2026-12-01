@@ -384,7 +384,7 @@ export function AdminPromotionsSection({
                   type="checkbox"
                   checked={active}
                   onChange={(e) => setActive(e.target.checked)}
-                  className="h-4 w-4 accent-[#1D1D1F]"
+                  className="h-4 w-4 accent-ink"
                 />
                 <span>Active immediately</span>
               </label>

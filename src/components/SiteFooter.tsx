@@ -10,7 +10,6 @@ export function SiteFooter() {
   const { lang, setLang } = useLanguage();
   const cms = useCmsContent();
   const footerCopy = cms.siteCopy.footer;
-  const tiktokUrl = cms.links.tiktokUrl;
   const whatsappUrl = cms.links.whatsappUrl;
 
   return (
@@ -25,14 +24,12 @@ export function SiteFooter() {
               {pickText(footerCopy.tagline, lang)}
             </p>
             <div className="mt-4 flex flex-col items-start gap-1 text-[14px]">
-              <a
-                href={tiktokUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/products"
                 className="inline-flex min-h-[44px] items-center font-medium text-apple-blue underline-offset-4 hover:underline"
               >
                 {pickText(footerCopy.liveNote, lang)}
-              </a>
+              </Link>
               <a
                 href={whatsappUrl}
                 target="_blank"

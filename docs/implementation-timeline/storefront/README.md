@@ -1,9 +1,11 @@
 # Storefront Timeline
 
 > Scope: Public routes (`/`, `/products`, `/products/[slug]`, `/payment`, `/contact`), visual token system, bilingual BM/EN state, structured product engine, media assets, and GSAP/Lenis scroll behavior.
-> Last verified: 2026-11-29
+> Last verified: 2026-12-01
 
 ## Records (Newest First)
+
+- [2026-12-01: Master ecommerce refinement, complete TikTok removal (Contact exception), schema parity, and security hardening](2026-12-01-master-ecommerce-refinement-and-tiktok-removal.md)
 
 - [2026-11-29: Complete A-Z ecommerce transformation (storefront, customer accounts, tracking, coupons, transactional inventory, and Admin RBAC)](2026-11-29-complete-az-ecommerce-transformation.md)
 - [2026-11-29: Complete Bayarcash payment hardening, redesigned checkout, and upgraded Admin Dashboard UI/UX](2026-11-29-complete-payment-checkout-and-admin-upgrade.md)

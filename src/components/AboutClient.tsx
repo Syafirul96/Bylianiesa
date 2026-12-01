@@ -84,27 +84,25 @@ export function AboutClient() {
 
             <div className="rounded-[24px] border border-hairline-silver bg-studio-mist p-6">
               <h3 className="text-[19px] font-semibold text-ink">
-                {lang === "ms" ? "Sesi TikTok Live Bylianiesa" : "Bylianiesa TikTok Live"}
+                {lang === "ms" ? "Tempahan Custom & Borong Studio" : "Custom & Bulk Studio Orders"}
               </h3>
               <p className="mt-2 text-[14px] leading-relaxed text-slate">
                 {lang === "ms"
-                  ? "Untuk pek borong charm dan stok bermusim yang dipilih terus di depan kamera, sertai sesi TikTok Live rasmi kami atau hantarkan pertanyaan melalui WhatsApp."
-                  : "For wholesale charm packs and seasonal designs picked live on camera, join our official TikTok Live sessions or reach out via WhatsApp."}
+                  ? "Untuk tempahan keychain nama majlis, pek borong charm dalam kuantiti besar, atau soalan stok, hubungi studio kami terus melalui borang pertanyaan atau WhatsApp."
+                  : "For custom event name keychains, bulk charm orders, or stock inquiries, reach our studio directly through the contact form or WhatsApp."}
               </p>
               <div className="mt-4 flex flex-wrap gap-4">
-                <a
-                  href={cms.links.tiktokUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
-                >
-                  {lang === "ms" ? "Buka TikTok rasmi" : "Visit official TikTok"}
-                </a>
                 <Link
                   href="/contact"
+                  className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
+                >
+                  {lang === "ms" ? "Hubungi studio" : "Contact studio"}
+                </Link>
+                <Link
+                  href="/collections"
                   className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-ink underline-offset-4 hover:underline"
                 >
-                  {lang === "ms" ? "Hubungi kami" : "Contact us"}
+                  {lang === "ms" ? "Lihat koleksi" : "View collections"}
                 </Link>
               </div>
             </div>

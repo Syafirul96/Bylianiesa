@@ -285,7 +285,7 @@ export function AdminInventorySection({
                         }`}
                       >
                         {p.purchaseMode === "live_only"
-                          ? "TikTok Live"
+                          ? "Studio Inquiry"
                           : isOos
                             ? "Out of Stock"
                             : isLow

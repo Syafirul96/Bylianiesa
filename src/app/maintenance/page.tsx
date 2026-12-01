@@ -30,7 +30,7 @@ export default async function MaintenancePage() {
           Bylianiesa akan kembali sebentar lagi.
         </h1>
         <p className="type-body mt-4 text-slate">
-          Kami sedang mengemas kini stok dan sistem kedai untuk pengalaman yang lebih baik. Sementara itu, anda masih boleh menghubungi studio melalui WhatsApp atau mengikuti TikTok Live kami.
+          Kami sedang mengemas kini stok dan sistem kedai untuk pengalaman yang lebih baik. Sementara itu, anda masih boleh menghubungi studio melalui WhatsApp.
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <a
@@ -40,14 +40,6 @@ export default async function MaintenancePage() {
             className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-pricing-blue px-6 text-[14px] font-medium text-gallery-white hover:bg-apple-blue"
           >
             WhatsApp Bylianiesa
-          </a>
-          <a
-            href={cms.links.tiktokUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[46px] items-center justify-center rounded-full border border-steel bg-gallery-white px-6 text-[14px] font-medium text-ink hover:bg-studio-mist"
-          >
-            TikTok Live
           </a>
           <Link
             href="/"

@@ -1273,7 +1273,7 @@ export function validateStructuredProductCatalog(
       undefined,
       undefined,
       raw.price,
-      seed?.price ?? { ms: "Harga di TikTok Live", en: "Live Price on TikTok" },
+      seed?.price ?? { ms: "Hubungi Studio untuk Harga", en: "Contact Studio for Price" },
       120
     );
     const unitPair = readBilingualField(
@@ -1281,8 +1281,8 @@ export function validateStructuredProductCatalog(
       undefined,
       raw.unit,
       seed?.unit ?? {
-        ms: "Pilih rekaan semasa TikTok Live",
-        en: "Pick designs in TikTok Live",
+        ms: "Tempahan melalui studio",
+        en: "Available by studio inquiry",
       },
       160
     );
@@ -1293,8 +1293,8 @@ export function validateStructuredProductCatalog(
     const details =
       detailsEn.length === 0 && detailsMs.length === 0
         ? {
-            ms: [...(seed?.details.ms ?? ["Ditunjukkan secara langsung semasa TikTok Live"])],
-            en: [...(seed?.details.en ?? ["Shown up close on camera during TikTok Live"])],
+            ms: [...(seed?.details.ms ?? ["Hubungi studio untuk maklumat stok dan pilihan corak"])],
+            en: [...(seed?.details.en ?? ["Contact the studio for current stock and design options"])],
           }
         : {
             en: detailsEn.length > 0 ? detailsEn : [...detailsMs],
@@ -1393,4 +1393,99 @@ export function validateStructuredProductCatalog(
   }
 
   return { ok: true, products: validated };
+}
+
+const PRODUCT_TIKTOK_RE = /tiktok/i;
+
+function cleanLegacyProductPhrase(raw: string, fallback: string, lang: "ms" | "en"): string {
+  if (!PRODUCT_TIKTOK_RE.test(raw)) return raw;
+  if (fallback && !PRODUCT_TIKTOK_RE.test(fallback)) return fallback;
+  const cleaned = raw
+    .replace(/\s*serta dipilih terus semasa sesi TikTok Live\.?/gi, ".")
+    .replace(/\s*Masuk TikTok Live untuk lihat corak semasa dan buat belian\.?/gi, "")
+    .replace(/\s*semasa sesi TikTok Live\.?/gi, " di studio Bylianiesa.")
+    .replace(/\s*semasa TikTok Live\.?/gi, " melalui kedai dalam talian.")
+    .replace(/\s*dalam sesi TikTok Live\.?/gi, " di katalog dalam talian.")
+    .replace(/\s*dalam TikTok Live\.?/gi, " di katalog dalam talian.")
+    .replace(/\s*di TikTok Live\.?/gi, " di laman web.")
+    .replace(/,?\s*picked directly during TikTok Live\.?/gi, ".")
+    .replace(/\s*Join TikTok Live to inspect current designs and buy\.?/gi, "")
+    .replace(/\s*during TikTok Live sessions?\.?/gi, " through our online store.")
+    .replace(/\s*during TikTok Live\.?/gi, " in our online catalog.")
+    .replace(/\s*in TikTok Live\.?/gi, " online.")
+    .replace(/\s*on TikTok Live\.?/gi, " online.")
+    .replace(/TikTok Live/gi, lang === "ms" ? "katalog dalam talian" : "online catalog")
+    .replace(/TikTok/gi, "Bylianiesa")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\.\./g, ".")
+    .trim();
+  return cleaned || (lang === "ms" ? "Tersedia di kedai dalam talian Bylianiesa." : "Available in the Bylianiesa online store.");
+}
+
+/**
+ * Strips legacy TikTok Live promotional phrasing from hydrated product records
+ * without mutating underlying database rows.
+ */
+export function sanitizeProductTikTokCopy(
+  product: StructuredProduct,
+  cleanSeed?: StructuredProduct
+): StructuredProduct {
+  const descriptionMs = cleanLegacyProductPhrase(
+    product.descriptionMs,
+    cleanSeed?.descriptionMs ?? "",
+    "ms"
+  );
+  const descriptionEn = cleanLegacyProductPhrase(
+    product.descriptionEn,
+    cleanSeed?.descriptionEn ?? "",
+    "en"
+  );
+  const priceMs = PRODUCT_TIKTOK_RE.test(product.price.ms)
+    ? cleanSeed?.price.ms ?? "Hubungi Studio untuk Harga"
+    : product.price.ms;
+  const priceEn = PRODUCT_TIKTOK_RE.test(product.price.en)
+    ? cleanSeed?.price.en ?? "Contact Studio for Price"
+    : product.price.en;
+  const unitMs = cleanLegacyProductPhrase(
+    product.unit.ms,
+    cleanSeed?.unit.ms ?? "Tempahan melalui studio",
+    "ms"
+  );
+  const unitEn = cleanLegacyProductPhrase(
+    product.unit.en,
+    cleanSeed?.unit.en ?? "Available by studio inquiry",
+    "en"
+  );
+
+  const detailsMs = product.details.ms.map((line, idx) =>
+    cleanLegacyProductPhrase(line, cleanSeed?.details.ms[idx] ?? "", "ms")
+  );
+  const detailsEn = product.details.en.map((line, idx) =>
+    cleanLegacyProductPhrase(line, cleanSeed?.details.en[idx] ?? "", "en")
+  );
+
+  const minOrderMs = cleanLegacyProductPhrase(
+    product.specs.minimumOrder.ms,
+    cleanSeed?.specs.minimumOrder.ms ?? "1 unit",
+    "ms"
+  );
+  const minOrderEn = cleanLegacyProductPhrase(
+    product.specs.minimumOrder.en,
+    cleanSeed?.specs.minimumOrder.en ?? "1 piece",
+    "en"
+  );
+
+  return {
+    ...product,
+    descriptionMs,
+    descriptionEn,
+    summary: { ms: descriptionMs, en: descriptionEn },
+    price: { ms: priceMs, en: priceEn },
+    unit: { ms: unitMs, en: unitEn },
+    details: { ms: detailsMs, en: detailsEn },
+    specs: {
+      ...product.specs,
+      minimumOrder: { ms: minOrderMs, en: minOrderEn },
+    },
+  };
 }

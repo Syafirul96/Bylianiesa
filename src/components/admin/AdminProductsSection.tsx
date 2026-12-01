@@ -57,9 +57,9 @@ const STATUS_OPTIONS: Array<{ value: ProductStatus; label: string }> = [
 ];
 
 const PURCHASE_MODE_OPTIONS: Array<{ value: ProductPurchaseMode; label: string }> = [
-  { value: "live_only", label: "TikTok Live Only" },
   { value: "direct_buy", label: "Website Direct Buy" },
-  { value: "both", label: "Hybrid (Website + TikTok Live)" },
+  { value: "both", label: "Hybrid (Website + Studio Inquiry)" },
+  { value: "live_only", label: "Studio Inquiry Only" },
 ];
 
 const CUSTOM_OPTION_TYPE_OPTIONS: Array<{ value: CustomOptionType; label: string }> = [
@@ -73,8 +73,7 @@ const PRODUCT_IMAGE_PRESETS = [
   { label: "Cartoon Charms", url: "/images/products/charms-pack.jpg" },
   { label: "Lobster Clasp", url: "/images/products/lobster-clasps.jpg" },
   { label: "Beads & DIY", url: "/images/products/diy-beads-kit.jpg" },
-  { label: "Ready Keychains", url: "/images/products/craft-atelier.jpg" },
-  { label: "Live Studio", url: "/images/products/tiktok-live-studio.jpg" },
+  { label: "Craft Studio", url: "/images/products/craft-atelier.jpg" },
 ];
 
 const IMAGE_POSITIONS = [
@@ -296,8 +295,8 @@ export function AdminProductsSection({
       category: "charms",
       launchTag: { en: "New Stock", ms: "" },
       name: { en: "New Product", ms: "" },
-      price: { en: "Live pricing on TikTok Live", ms: "" },
-      unit: { en: "Choose designs during TikTok Live", ms: "" },
+      price: { en: "Contact Studio for Price", ms: "" },
+      unit: { en: "Per piece or selected pack", ms: "" },
       image: "/images/products/charms-pack.jpg",
       imageWidth: 1200,
       imageHeight: 896,
@@ -308,7 +307,7 @@ export function AdminProductsSection({
         ms: "",
       },
       details: {
-        en: ["Shown up close on camera during TikTok Live"],
+        en: ["Inspected and packed at the Bylianiesa studio"],
         ms: [""],
       },
       specs: {
@@ -1047,7 +1046,7 @@ export function AdminProductsSection({
                               newArrival: e.target.checked,
                             })
                           }
-                          className="h-4 w-4 accent-[#1D1D1F]"
+                          className="h-4 w-4 accent-ink"
                         />
                         New Arrival
                       </label>
@@ -1062,7 +1061,7 @@ export function AdminProductsSection({
                               bestSeller: e.target.checked,
                             })
                           }
-                          className="h-4 w-4 accent-[#1D1D1F]"
+                          className="h-4 w-4 accent-ink"
                         />
                         Best Seller
                       </label>
@@ -1753,12 +1752,12 @@ export function AdminProductsSection({
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <BilingualTextField
-                    label="TikTok Live Price Display Text"
+                    label="Fallback Price Display Text"
                     value={activeProduct.price}
                     onChange={(val) =>
                       updateProduct({ ...activeProduct, price: val })
                     }
-                    hint="Shown when Purchase Mode is TikTok Live Only or MYR price is not set."
+                    hint="Shown when Purchase Mode is Studio Inquiry Only or MYR price is not set."
                   />
                   <BilingualTextField
                     label="Unit / Pack Note"

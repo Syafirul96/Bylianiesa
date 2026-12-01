@@ -4,7 +4,7 @@ import { AboutClient } from "@/components/AboutClient";
 export const metadata: Metadata = {
   title: "Tentang Bylianiesa",
   description:
-    "Kenali studio kraf Bylianiesa di Malaysia: pembekal charm borong, komponen DIY, dan keychain custom berkualiti melalui laman web dan TikTok Live.",
+    "Kenali studio kraf Bylianiesa di Malaysia: pembekal charm borong, komponen DIY, dan keychain custom berkualiti melalui kedai dalam talian.",
   alternates: {
     canonical: "/about",
   },

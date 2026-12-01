@@ -19,7 +19,7 @@ type LandingSubTab =
   | "closing-nav";
 
 const PRODUCT_IMAGE_PRESETS = [
-  { label: "TikTok Live Studio", url: "/images/products/tiktok-live-studio.jpg" },
+  { label: "Craft Studio Desk", url: "/images/products/craft-atelier.jpg" },
   { label: "Beads & DIY", url: "/images/products/diy-beads-kit.jpg" },
   { label: "Charm Pack", url: "/images/products/charms-pack.jpg" },
   { label: "Custom Keychain", url: "/images/products/custom-keychain.jpg" },
@@ -82,18 +82,6 @@ export function AdminLandingSection({
     const nextWhatsApp = draft.links.whatsappUrl.trim();
     if (!nextTikTok || !nextWhatsApp) return;
 
-    const updatedCards = draft.siteCopy.highlights.cards.map((card) =>
-      card.href === previousSavedTiktokUrl || card.href.includes("tiktok.com")
-        ? { ...card, href: nextTikTok }
-        : card
-    );
-
-    const updatedTabs = draft.siteCopy.materials.tabs.map((tab) =>
-      tab.href === previousSavedTiktokUrl || tab.href.includes("tiktok.com")
-        ? { ...tab, href: nextTikTok }
-        : tab
-    );
-
     const updatedChannels = draft.siteCopy.contactPage.channels.map((ch) => {
       if (ch.href === previousSavedTiktokUrl || (ch.id === "tiktok" && ch.href)) {
         return { ...ch, href: nextTikTok };
@@ -108,14 +96,12 @@ export function AdminLandingSection({
       ...draft,
       siteCopy: {
         ...draft.siteCopy,
-        highlights: { ...draft.siteCopy.highlights, cards: updatedCards },
-        materials: { ...draft.siteCopy.materials, tabs: updatedTabs },
         contactPage: { ...draft.siteCopy.contactPage, channels: updatedChannels },
       },
     });
 
     setSyncMessage(
-      "TikTok and WhatsApp links synced across highlight cards, material tabs, and contact channels."
+      "Contact social and WhatsApp links synced across Contact page channels."
     );
   };
 
@@ -125,19 +111,19 @@ export function AdminLandingSection({
       label: { en: "New Category", ms: "" },
       headline: { en: "New category headline.", ms: "" },
       body: {
-        en: "Description of the category offered during Bylianiesa TikTok Live.",
+        en: "Description of the category available in the Bylianiesa online store.",
         ms: "",
       },
       points: {
-        en: ["Quality checked live on camera"],
+        en: ["Direct online ordering with Malaysia-wide postage"],
         ms: [""],
       },
       image: "/images/products/charms-pack.jpg",
       imageAlt: { en: "Bylianiesa product photo", ms: "" },
-      cta: { en: "Join TikTok Live", ms: "" },
-      href: draft.links.tiktokUrl,
-      secondaryCta: { en: "Browse products", ms: "" },
-      secondaryHref: "/products",
+      cta: { en: "Shop Category", ms: "" },
+      href: "/products",
+      secondaryCta: { en: "Browse collections", ms: "" },
+      secondaryHref: "/collections",
     };
 
     onChange({
@@ -196,7 +182,7 @@ export function AdminLandingSection({
         >
           <SectionCard
             title="Primary Links & Hero Assets"
-            description="Update the main TikTok Live and WhatsApp URLs used by CTA buttons across the storefront."
+            description="Update Contact page social links, WhatsApp support URL, and homepage hero media."
             actions={
               <button
                 type="button"
@@ -217,7 +203,7 @@ export function AdminLandingSection({
             )}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <SingleTextField
-                label="TikTok Live URL"
+                label="Official TikTok Social URL (Contact Page Only)"
                 type="url"
                 value={draft.links.tiktokUrl}
                 onChange={(val) =>
@@ -463,7 +449,7 @@ export function AdminLandingSection({
           aria-labelledby="landing-subtab-highlights"
         >
           <SectionCard
-            title="TikTok Live Highlights Carousel (3 Cards)"
+            title="Storefront Highlights Carousel (3 Cards)"
             description="All three animated carousel cards stay preserved. Edit each title, destination URL, poster image, and video path."
           >
             <BilingualTextField
@@ -625,7 +611,7 @@ export function AdminLandingSection({
           aria-labelledby="landing-subtab-story"
         >
           <SectionCard
-            title="TikTok Live Studio Story Section"
+            title="Craft Studio Story Section"
             description="Edit the studio introduction, paragraphs, action buttons, and studio table photo."
           >
             <BilingualTextField

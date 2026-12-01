@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { useCmsContent } from "@/context/CmsContext";
 import type { BayarcashChannelInfo } from "@/lib/bayarcashChannels";
 
 interface InitialBayarcashProp {
@@ -17,8 +16,6 @@ export function PaymentClient({
   initialBayarcash?: InitialBayarcashProp;
 }) {
   const { lang } = useLanguage();
-  const cms = useCmsContent();
-  const tiktokUrl = cms.links.tiktokUrl;
 
   const configured = Boolean(initialBayarcash?.configured);
   const sandbox = Boolean(initialBayarcash?.sandbox);
@@ -99,14 +96,12 @@ export function PaymentClient({
                   : "Automated payment channels (FPX Personal Banking, DuitNow Online Banking / Wallets, and DuitNow QR) will appear automatically once server-side Bayarcash merchant credentials are configured."}
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <a
-                  href={tiktokUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  href="/products"
                   className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-5 text-[14px] font-medium text-gallery-white"
                 >
-                  {lang === "ms" ? "Beli di TikTok Live" : "Shop on TikTok Live"}
-                </a>
+                  {lang === "ms" ? "Lihat Katalog Produk" : "Browse Catalog"}
+                </Link>
                 <Link
                   href="/contact"
                   className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-steel bg-gallery-white px-5 text-[14px] font-medium text-ink"

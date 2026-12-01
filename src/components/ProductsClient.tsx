@@ -138,8 +138,6 @@ export function ProductsClient({
   );
 
   const copy = cms.siteCopy.productsPage;
-  const tiktokUrl = cms.links.tiktokUrl;
-  const navPrimaryCta = cms.siteCopy.nav.primaryCta;
 
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -705,7 +703,7 @@ export function ProductsClient({
                       {lang === "ms" ? "Beli Terus di Laman Web" : "Website Direct Buy"}
                     </option>
                     <option value="live_only">
-                      {lang === "ms" ? "TikTok Live Sahaja" : "TikTok Live Only"}
+                      {lang === "ms" ? "Tempahan Studio Sahaja" : "Studio Inquiry Only"}
                     </option>
                     <option value="out_of_stock">
                       {lang === "ms" ? "Stok Habis" : "Out of Stock"}
@@ -948,8 +946,8 @@ export function ProductsClient({
                           >
                             {avail.state === "live_only"
                               ? lang === "ms"
-                                ? "Tersedia di TikTok Live"
-                                : "Available on TikTok Live"
+                                ? "Tempahan Studio"
+                                : "Studio Inquiry"
                               : avail.state === "in_stock"
                                 ? lang === "ms"
                                   ? `Stok tersedia (${avail.effectiveStockQuantity})`
@@ -1296,16 +1294,16 @@ export function ProductsClient({
                       </span>
                     </button>
 
-                    {(activeProduct.purchaseMode === "live_only" ||
-                      activeProduct.purchaseMode === "both") && (
-                      <a
-                        href={tiktokUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    {activeProduct.purchaseMode === "live_only" && (
+                      <Link
+                        href={`/contact?product=${encodeURIComponent(
+                          lang === "ms" ? activeProduct.nameMs : activeProduct.nameEn
+                        )}`}
+                        onClick={() => setActiveProduct(null)}
                         className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-studio-mist"
                       >
-                        {pickText(navPrimaryCta, lang)}
-                      </a>
+                        {pickText(copy.buyLiveButton, lang)}
+                      </Link>
                     )}
                   </div>
                 </div>

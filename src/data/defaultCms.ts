@@ -5,7 +5,7 @@ import type { CmsContent } from "@/lib/cmsTypes";
 
 /**
  * Canonical storefront baseline built from existing source data modules so
- * initial renders and resets preserve the exact original website content.
+ * initial renders and resets preserve the original Bylianiesa website structure.
  */
 export function buildDefaultCmsContent(): CmsContent {
   return structuredClone({
@@ -19,17 +19,17 @@ export function buildDefaultCmsContent(): CmsContent {
     },
     seo: {
       siteTitleDefault: {
-        ms: "Bylianiesa | Beli Charm Comel, Keychain & Bahan DIY di TikTok Live",
-        en: "Bylianiesa | Shop Cute Charms, Keychains & DIY Supplies on TikTok Live",
+        ms: "Bylianiesa | Charm Comel, Keychain Custom & Bahan DIY Malaysia",
+        en: "Bylianiesa | Cute Charms, Custom Keychains & DIY Supplies Malaysia",
       },
       siteDescription: {
-        ms: "Pilih charm resin comel, keychain custom nama, manik pastel, dan perkakasan DIY secara langsung dan beli terus di TikTok Live Bylianiesa.",
-        en: "Inspect cute resin charms, custom name keychains, pastel beads, and DIY hardware up close on camera and buy directly in Bylianiesa TikTok Live.",
+        ms: "Beli charm resin comel, keychain custom nama, manik pastel, dan perkakasan DIY terus dari kedai dalam talian Bylianiesa dengan penghantaran seluruh Malaysia dan checkout Bayarcash.",
+        en: "Shop cute resin charms, custom name keychains, pastel beads, and DIY hardware directly from Bylianiesa's Malaysian online store with Bayarcash checkout.",
       },
-      ogImage: "/images/products/tiktok-live-studio.jpg",
+      ogImage: "/images/products/craft-atelier.jpg",
       ogImageAlt: {
-        ms: "Meja studio TikTok Live Bylianiesa bersama charm resin pastel, lobster clasp, dan manik DIY",
-        en: "Bylianiesa TikTok Live studio table with pastel resin charms, lobster clasps, and DIY beads",
+        ms: "Meja studio kraf Bylianiesa bersama keychain siap pasang, charm resin pastel, dan perkakasan DIY",
+        en: "Bylianiesa craft studio desk with finished keychains, pastel resin charms, and DIY hardware",
       },
     },
     siteCopy: {
@@ -48,7 +48,7 @@ export function buildDefaultCmsContent(): CmsContent {
           ms: [...SITE_COPY.story.paragraphs.ms],
           en: [...SITE_COPY.story.paragraphs.en],
         },
-        image: "/images/products/tiktok-live-studio.jpg",
+        image: "/images/products/craft-atelier.jpg",
       },
       materials: {
         ...SITE_COPY.materials,

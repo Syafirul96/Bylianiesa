@@ -13,30 +13,30 @@ export const SITE_COPY = {
     products: { ms: "Produk", en: "Products" },
     payment: { ms: "Pembayaran", en: "Payment" },
     contact: { ms: "Hubungi", en: "Contact" },
-    primaryCta: { ms: "Masuk TikTok Live", en: "Join TikTok Live" },
+    primaryCta: { ms: "Beli Sekarang", en: "Shop Now" },
     menuOpen: { ms: "Menu", en: "Menu" },
     menuClose: { ms: "Tutup", en: "Close" },
   },
   hero: {
     kicker: {
-      ms: "Bylianiesa · TikTok Live Studio",
-      en: "Bylianiesa · TikTok Live Studio",
+      ms: "Bylianiesa · Studio Kraf Malaysia",
+      en: "Bylianiesa · Malaysian Craft Studio",
     },
     headline: {
-      ms: "Pilih charm dan bahan DIY terus di TikTok Live.",
-      en: "Shop cute charms and DIY pieces on TikTok Live.",
+      ms: "Charm comel, keychain custom, dan bahan DIY.",
+      en: "Cute charms, custom keychains, and DIY supplies.",
     },
     subheadline: {
-      ms: "Lihat charm resin comel, keychain custom nama, manik pastel, dan perkakasan DIY di depan kamera. Semua pembelian dibuat terus dalam sesi TikTok Live Bylianiesa.",
-      en: "Inspect cute resin charms, custom name keychains, pastel beads, and DIY hardware up close on camera. Every purchase happens directly in Bylianiesa TikTok Live.",
+      ms: "Pilih charm resin pastel, keychain custom nama, manik huruf, dan perkakasan DIY terus dari katalog dalam talian kami dengan kadar pos seluruh Malaysia dan checkout Bayarcash.",
+      en: "Order pastel resin charms, custom name keychains, letter beads, and DIY hardware directly from our online catalog with Malaysia-wide postage and Bayarcash checkout.",
     },
     primaryCta: {
-      ms: "Masuk TikTok Live",
-      en: "Join TikTok Live",
+      ms: "Beli di Katalog",
+      en: "Shop Catalog",
     },
     secondaryCta: {
-      ms: "Lihat Galeri Produk",
-      en: "Browse Product Gallery",
+      ms: "Lihat Koleksi",
+      en: "Browse Collections",
     },
     scrollHint: {
       ms: "Tatal ke bawah untuk lihat setiap bahagian.",
@@ -69,26 +69,26 @@ export const SITE_COPY = {
       },
       {
         id: "knolling",
-        tag: { ms: "03 / Pilih dalam TikTok Live", en: "03 / Pick in TikTok Live" },
+        tag: { ms: "03 / Pilihan Katalog Dalam Talian", en: "03 / Online Catalog Selection" },
         title: {
-          ms: "Padankan charm, manik huruf, dan cangkuk terus di Live.",
-          en: "Match charms, letter beads, and clasps live on camera.",
+          ms: "Padankan charm, manik huruf, dan cangkuk terus di laman web.",
+          en: "Match charms, letter beads, and clasps directly online.",
         },
         body: {
-          ms: "Masuk ke sesi TikTok Live Bylianiesa untuk pilih corak sebenar, semak padanan warna, dan buat belian terus.",
-          en: "Join Bylianiesa TikTok Live to pick exact designs, check color pairings, and buy directly in the stream.",
+          ms: "Pilih variasi warna, masukkan ejaan nama custom, dan teruskan ke checkout rasmi Bayarcash pada bila-bila masa.",
+          en: "Choose color variants, enter custom name details, and complete your order through official Bayarcash checkout anytime.",
         },
       },
     ],
   },
   highlights: {
     heading: {
-      ms: "Sorotan barang dalam TikTok Live.",
-      en: "Highlights from our TikTok Live.",
+      ms: "Sorotan koleksi kraf Bylianiesa.",
+      en: "Highlights from the Bylianiesa studio.",
     },
     linkLabel: {
-      ms: "Masuk TikTok Live",
-      en: "Join TikTok Live",
+      ms: "Lihat Semua Produk",
+      en: "Shop All Products",
     },
     pauseLabel: {
       ms: "Jeda video dan tukar slaid automatik",
@@ -108,8 +108,8 @@ export const SITE_COPY = {
           en: "Cute Charms",
         },
         title: {
-          ms: "Charm resin comel dalam pek runcit dan borong di Live.",
-          en: "Cute resin charms in starter and bulk packs on Live.",
+          ms: "Charm resin comel dalam pek runcit dan borong.",
+          en: "Cute resin charms in starter and bulk packs.",
         },
         video: "/video/highlight-charms.mp4?v=2",
         poster: "/images/highlights/highlight-charms-poster.jpg?v=2",
@@ -140,14 +140,14 @@ export const SITE_COPY = {
       },
       {
         id: "hl-custom",
-        href: TIKTOK_URL,
+        href: "/products?category=custom",
         linkLabel: {
-          ms: "Masuk TikTok Live",
-          en: "Join TikTok Live",
+          ms: "Keychain Custom",
+          en: "Custom Keychains",
         },
         title: {
-          ms: "Pilih corak dan beli terus di TikTok Live Bylianiesa.",
-          en: "Pick your designs and buy live on Bylianiesa TikTok.",
+          ms: "Keychain custom nama dan hadiah dipasang mengikut pilihan anda.",
+          en: "Custom name keychains and gifts assembled to your pick.",
         },
         video: "/video/highlight-custom.mp4",
         poster: "/images/highlights/highlight-custom-poster.jpg",
@@ -160,42 +160,42 @@ export const SITE_COPY = {
     ],
   },
   story: {
-    kicker: { ms: "TikTok Studio & Live", en: "TikTok Studio & Live" },
+    kicker: { ms: "Studio Kraf Bylianiesa", en: "Bylianiesa Craft Studio" },
     heading: {
-      ms: "Sertai TikTok Live kami untuk pilih dan beli terus.",
-      en: "Join our TikTok Live to pick and buy live.",
+      ms: "Susunan bahan kraf yang teliti, terus ke pintu rumah anda.",
+      en: "Carefully paired craft components, delivered across Malaysia.",
     },
     paragraphs: {
       ms: [
-        "Semua pembelian charm resin, lobster clasp pastel, manik huruf, keychain, dan barang DIY Bylianiesa dibuat terus melalui sesi TikTok Live kami.",
-        "Semasa siaran langsung berlangsung, anda boleh lihat stok baharu secara dekat di depan kamera, pilih corak kegemaran, semak padanan warna, dan beli dengan harga khas Live.",
+        "Bylianiesa menyediakan charm resin comel, lobster clasp pastel, manik huruf, keychain siap pasang, dan perkakasan DIY untuk pembuat kraf di seluruh Malaysia.",
+        "Setiap item disemak kualiti, dibungkus kemas di studio kami, dan diproses melalui katalog dalam talian dengan pengiraan poskod automatik serta pengesahan pembayaran Bayarcash.",
       ],
       en: [
-        "Every purchase of Bylianiesa resin charms, matte pastel lobster clasps, letter beads, keychains, and DIY craft supplies happens directly through our TikTok Live sessions.",
-        "When our TikTok Live is on, you can inspect fresh stock up close on camera, pick your exact designs, check color pairings in real time, and buy at Live prices.",
+        "Bylianiesa supplies cute resin charms, matte pastel lobster clasps, letter beads, ready-made keychains, and DIY craft hardware for makers across Malaysia.",
+        "Every item is inspected and packed in our studio, backed by online catalog ordering, automatic Malaysian postcode shipping rates, and verified Bayarcash checkout.",
       ],
     },
     imageAlt: {
-      ms: "Susunan meja studio kraf Bylianiesa dengan telefon di atas tripod untuk siaran TikTok Live bersama charm resin pastel, lobster clasp, dan manik DIY",
-      en: "Minimalist white Bylianiesa craft studio desk set up with a mounted smartphone for TikTok Live beside pastel resin charms, lobster clasps, and DIY beads",
+      ms: "Susunan meja studio kraf Bylianiesa bersama keychain siap pasang, charm resin pastel, dan komponen logam",
+      en: "Minimalist white Bylianiesa craft studio desk arranged with finished keychains, pastel resin charms, and metal findings",
     },
     cta: {
-      ms: "Masuk TikTok Live",
-      en: "Join TikTok Live",
+      ms: "Beli di Katalog",
+      en: "Shop Catalog",
     },
     secondaryCta: {
-      ms: "Lihat galeri produk",
-      en: "Browse product gallery",
+      ms: "Tentang Bylianiesa",
+      en: "About Bylianiesa",
     },
   },
   materials: {
     heading: {
-      ms: "Apa yang anda boleh beli dalam TikTok Live.",
-      en: "What you can shop in TikTok Live.",
+      ms: "Tiga kategori teras di kedai dalam talian kami.",
+      en: "Three core categories in our online store.",
     },
     subtitle: {
-      ms: "Tiga kategori utama yang dibuka semasa sesi Live Bylianiesa, daripada bahan DIY hingga pek borong dan keychain custom.",
-      en: "Three main categories featured during Bylianiesa Live sessions, from loose DIY stock to bulk packs and custom keychains.",
+      ms: "Daripada komponen DIY dan pek borong charm hingga keychain custom nama, semuanya tersedia untuk dibeli atau ditempah terus di laman web.",
+      en: "From loose DIY components and bulk charm packs to personalized name keychains, explore every category directly on our website.",
     },
     tabs: [
       {
@@ -206,18 +206,18 @@ export const SITE_COPY = {
           en: "Core findings for keychains and beaded straps.",
         },
         body: {
-          ms: "Padankan lobster clasp pastel, manik huruf, manik bunga, jump ring, dan rantai bebola dalam satu sesi TikTok Live tanpa perlu membeli dari kedai berbeza.",
-          en: "Pair pastel lobster clasps, alphabet beads, floral spacers, jump rings, and ball chains in one TikTok Live session without ordering from separate shops.",
+          ms: "Padankan lobster clasp pastel, manik huruf, manik bunga, jump ring, dan rantai bebola dalam satu troli tanpa perlu membeli dari kedai berbeza.",
+          en: "Pair pastel lobster clasps, alphabet beads, floral spacers, jump rings, and ball chains in a single cart without ordering from separate shops.",
         },
         points: {
           ms: [
-            "Boleh pilih dan campur warna terus di depan kamera Live",
-            "Postage from Malaysia untuk semua belian di TikTok Live",
+            "Pilihan warna pastel yang mudah dipadankan dengan charm resin",
+            "Penghantaran seluruh Semenanjung serta Sabah & Sarawak dari Malaysia",
             "Sesuai untuk pemula DIY atau peniaga kraf rumah",
           ],
           en: [
-            "Pick and mix colors freely on camera during Live",
-            "Postage from Malaysia for all TikTok Live orders",
+            "Pastel color options matched across charms and metal hardware",
+            "Nationwide Malaysian postage for Peninsular Malaysia and Sabah & Sarawak",
             "Suited for first-time DIY makers and home craft shops",
           ],
         },
@@ -226,10 +226,10 @@ export const SITE_COPY = {
           ms: "Bekas manik pastel, manik huruf, dan playar kraf",
           en: "Organizer tray filled with pastel beads, letter beads, and craft pliers",
         },
-        cta: { ms: "Beli Bahan DIY di TikTok Live", en: "Shop DIY Supplies on TikTok Live" },
-        href: TIKTOK_URL,
-        secondaryCta: { ms: "Lihat contoh bahan DIY", en: "Preview DIY supplies" },
-        secondaryHref: "/products?category=diy-hardware",
+        cta: { ms: "Beli Bahan DIY", en: "Shop DIY Supplies" },
+        href: "/products?category=diy-hardware",
+        secondaryCta: { ms: "Lihat semua koleksi", en: "View all collections" },
+        secondaryHref: "/collections",
       },
       {
         id: "bulk",
@@ -239,19 +239,19 @@ export const SITE_COPY = {
           en: "Bulk packs for makers and craft workshops.",
         },
         body: {
-          ms: "Dapatkan pek borong 50 pcs, 100 pcs, atau 200 pcs serta pek pilihan kartun terus semasa sesi TikTok Live untuk harga Live semasa.",
-          en: "Stock up with 50 pcs, 100 pcs, or 200 pcs bulk charm packs and curated cartoon sets directly during TikTok Live for current Live pricing.",
+          ms: "Dapatkan pek borong 50 pcs, 100 pcs, atau 200 pcs serta pek pilihan kartun terus di laman web untuk stok kraf yang konsisten.",
+          en: "Stock up with 50 pcs, 100 pcs, or 200 pcs bulk charm packs and curated cartoon sets directly from our online store.",
         },
         points: {
           ms: [
             "Pilihan pek borong 50 pcs, 100 pcs, dan 200 pcs campuran rawak",
             "Pek kecil resin reben dan beruang turut tersedia (min. 10 pcs)",
-            "Harga borong dan tawaran semasa dikongsi terus dalam TikTok Live",
+            "Harga telus dalam MYR dengan semakan stok masa nyata di katalog",
           ],
           en: [
             "Assorted random mixes in 50 pcs, 100 pcs, and 200 pcs packs",
-            "Mini bow and bear resin packs also available (min. 10 pcs)",
-            "Current bulk prices and live offers shared directly in TikTok Live",
+            "Smaller resin bow and bear mini packs also available (min. 10 pcs)",
+            "Transparent MYR pricing with live catalog stock availability",
           ],
         },
         image: "/images/products/charms-pack.jpg",
@@ -259,10 +259,10 @@ export const SITE_COPY = {
           ms: "Susunan pek borong charm resin comel warna pastel",
           en: "Assorted pastel resin charms prepared for bulk orders",
         },
-        cta: { ms: "Beli Pek Borong di TikTok Live", en: "Shop Bulk Packs on TikTok Live" },
-        href: TIKTOK_URL,
-        secondaryCta: { ms: "Lihat contoh charm", en: "Preview charms" },
-        secondaryHref: "/products?category=charms",
+        cta: { ms: "Beli Pek Charm", en: "Shop Bulk Charms" },
+        href: "/products?category=charms",
+        secondaryCta: { ms: "Pertanyaan borong pukal", en: "Bulk order inquiry" },
+        secondaryHref: "/contact?topic=bulk",
       },
       {
         id: "custom",
@@ -272,19 +272,19 @@ export const SITE_COPY = {
           en: "Name keychains and small gifts assembled to your pick.",
         },
         body: {
-          ms: "Nyatakan ejaan nama, warna tema, dan jenis tag (manik, tag kulit, atau akrilik) terus semasa sesi TikTok Live supaya padanan bahan dapat dilihat sebelum pemasangan dibuat.",
-          en: "Choose the name spelling, color palette, and tag style (beaded, leather, or acrylic) during TikTok Live so you can see the pairing on camera before final assembly.",
+          ms: "Nyatakan ejaan nama, warna tema, dan jenis tag (manik, tag kulit, atau akrilik) pada halaman produk atau melalui borang tempahan studio kami.",
+          en: "Specify name spelling, color palette, and tag style (beaded, leather, or acrylic) on the product page or through our studio inquiry form.",
         },
         points: {
           ms: [
             "Sesuai untuk 1 unit hadiah peribadi atau set cenderahati majlis",
-            "Padanan charm dan cangkuk disahkan terus di depan kamera Live",
-            "Boleh juga dipadankan dengan memo pad atau sticker sheet semasa Live",
+            "Ruangan nota ejaan nama tersedia terus pada produk custom",
+            "Setiap sambungan ring dan cangkuk dipasang kemas sebelum dipos",
           ],
           en: [
             "Order a single personal gift or matched event favors",
-            "Charm and clasp pairing confirmed on camera during Live",
-            "Easy to pair with memo pads or sticker sheets during Live",
+            "Custom name and note fields supported right on eligible products",
+            "Every ring and clasp is assembled and checked before dispatch",
           ],
         },
         image: "/images/products/custom-keychain.jpg",
@@ -292,39 +292,39 @@ export const SITE_COPY = {
           ms: "Contoh keychain nama buatan tangan dengan manik dan tag kulit",
           en: "Handmade custom name beaded wristlet and blush leather tag",
         },
-        cta: { ms: "Pilih Custom di TikTok Live", en: "Shop Custom on TikTok Live" },
-        href: TIKTOK_URL,
-        secondaryCta: { ms: "Lihat contoh custom", en: "Preview custom pieces" },
-        secondaryHref: "/products?category=custom",
+        cta: { ms: "Beli Keychain Custom", en: "Shop Custom Keychains" },
+        href: "/products?category=custom",
+        secondaryCta: { ms: "Tanya tempahan majlis", en: "Inquire for event favors" },
+        secondaryHref: "/contact?topic=custom",
       },
     ],
   },
   closing: {
-    kicker: { ms: "Beli Terus di TikTok Live", en: "Shop Directly on TikTok Live" },
+    kicker: { ms: "Kedai Dalam Talian Bylianiesa", en: "Bylianiesa Online Store" },
     heading: {
       ms: "Sedia memilih charm dan bahan DIY kegemaran anda?",
       en: "Ready to pick your favorite charms and DIY supplies?",
     },
     body: {
-      ms: "Masuk ke halaman TikTok Bylianiesa untuk sertai sesi Live kami, lihat harga Live terkini, dan buat belian terus. Jika anda ada pertanyaan sebelum masuk Live, anda boleh rujuk halaman hubungi.",
-      en: "Head to Bylianiesa on TikTok to join our Live sessions, see current Live prices, and buy directly. If you have questions before joining, visit our contact page.",
+      ms: "Teroka katalog penuh Bylianiesa, masukkan item pilihan ke dalam troli, kira kadar penghantaran Malaysia, dan bayar dengan selamat melalui Bayarcash.",
+      en: "Browse the full Bylianiesa catalog, add your favorite pieces to your bag, calculate Malaysian shipping rates, and pay securely through Bayarcash.",
     },
-    primaryCta: { ms: "Masuk TikTok Live", en: "Join TikTok Live" },
-    secondaryCta: { ms: "Lihat Galeri Produk", en: "Browse Product Gallery" },
+    primaryCta: { ms: "Mula Membeli", en: "Start Shopping" },
+    secondaryCta: { ms: "Hubungi Studio", en: "Contact Studio" },
   },
   productsPage: {
-    kicker: { ms: "Galeri Koleksi TikTok Live", en: "TikTok Live Collection" },
+    kicker: { ms: "Katalog Dalam Talian Bylianiesa", en: "Bylianiesa Online Catalog" },
     heading: {
       ms: "Charm, keychain, manik, dan bahan DIY.",
       en: "Charms, keychains, beads, and DIY supplies.",
     },
     intro: {
-      ms: "Halaman ini memaparkan contoh koleksi yang kami bawa masuk ke sesi TikTok Live. Harga terkini, pilihan corak, dan pembelian dibuat terus di dalam TikTok Live Bylianiesa.",
-      en: "This gallery showcases the items featured in our TikTok Live sessions. Current prices, design picks, and purchases all happen directly inside Bylianiesa TikTok Live.",
+      ms: "Teroka katalog penuh charm resin, perkakasan DIY, dan keychain custom Bylianiesa dengan stok terkini, variasi warna, dan checkout rasmi Bayarcash.",
+      en: "Browse our complete collection of resin charms, DIY hardware, and custom keychains with live stock, color variants, and verified Bayarcash checkout.",
     },
     postageNote: {
-      ms: "Postage from Malaysia · Pembelian di TikTok Live",
-      en: "Postage from Malaysia · Shop via TikTok Live",
+      ms: "Penghantaran seluruh Malaysia · Checkout rasmi Bayarcash",
+      en: "Nationwide Malaysia postage · Official Bayarcash checkout",
     },
     searchLabel: { ms: "Cari produk atau bahan", en: "Search products or supplies" },
     searchPlaceholder: {
@@ -344,7 +344,7 @@ export const SITE_COPY = {
       en: "products shown",
     },
     inspectButton: { ms: "Lihat butiran", en: "View details" },
-    buyLiveButton: { ms: "Beli di TikTok Live", en: "Buy on TikTok Live" },
+    buyLiveButton: { ms: "Tanya Studio", en: "Inquire with Studio" },
     closeModal: { ms: "Tutup tetingkap", en: "Close dialog" },
     specsLabels: {
       material: { ms: "Bahan", en: "Material" },
@@ -353,8 +353,8 @@ export const SITE_COPY = {
     },
     states: {
       loading: {
-        ms: "Menyusun galeri koleksi...",
-        en: "Updating collection gallery...",
+        ms: "Menyusun katalog produk...",
+        en: "Updating product catalog...",
       },
       emptyTitle: {
         ms: "Tiada produk sepadan dengan carian ini.",
@@ -369,12 +369,12 @@ export const SITE_COPY = {
         en: "Reset filters",
       },
       errorTitle: {
-        ms: "Galeri tidak dapat dimuatkan buat masa ini.",
-        en: "Could not load the gallery right now.",
+        ms: "Katalog tidak dapat dimuatkan buat masa ini.",
+        en: "Could not load the catalog right now.",
       },
       errorBody: {
-        ms: "Muat semula senarai atau terus masuk ke TikTok Live Bylianiesa untuk lihat stok terkini.",
-        en: "Reload the gallery or head straight to Bylianiesa TikTok Live for current stock.",
+        ms: "Muat semula senarai atau hubungi studio Bylianiesa untuk bantuan stok semasa.",
+        en: "Reload the catalog or reach out to the Bylianiesa studio for current stock assistance.",
       },
       errorRetry: {
         ms: "Cuba lagi",
@@ -383,58 +383,58 @@ export const SITE_COPY = {
     },
   },
   contactPage: {
-    kicker: { ms: "TikTok Live & Pertanyaan", en: "TikTok Live & Inquiries" },
+    kicker: { ms: "Hubungi Studio Bylianiesa", en: "Contact Bylianiesa Studio" },
     heading: {
-      ms: "Beli di TikTok Live, atau tanya kami di WhatsApp.",
-      en: "Buy on TikTok Live, or message us with questions.",
+      ms: "Pertanyaan stok, tempahan custom, dan sokongan pesanan.",
+      en: "Stock inquiries, custom orders, and order support.",
     },
     intro: {
-      ms: "Semua pembelian dibuat terus di dalam TikTok Live Bylianiesa. Jika anda ada pertanyaan mengenai stok, warna bahan, atau maklumat sesi Live, hubungi kami melalui WhatsApp atau borang pertanyaan di bawah.",
-      en: "All purchases take place directly inside Bylianiesa TikTok Live. If you have questions about stock, material colors, or Live sessions, reach us on WhatsApp or use the inquiry form below.",
+      ms: "Pembelian produk tersedia boleh dibuat terus melalui katalog laman web dengan checkout Bayarcash. Untuk pertanyaan stok borong, tempahan custom, atau bantuan pesanan, hubungi kami melalui WhatsApp atau borang di bawah.",
+      en: "Available products can be ordered directly through our online catalog with Bayarcash checkout. For bulk inquiries, custom requests, or order support, contact us via WhatsApp or the form below.",
     },
-    channelsHeading: { ms: "Saluran Bylianiesa", en: "Bylianiesa Channels" },
+    channelsHeading: { ms: "Saluran Rasmi Bylianiesa", en: "Official Bylianiesa Channels" },
     channels: [
       {
-        id: "tiktok",
-        primary: true,
-        label: { ms: "Saluran Pembelian Utama", en: "Primary Shopping Channel" },
-        value: { ms: "TikTok Live Bylianiesa", en: "Bylianiesa TikTok Live" },
-        note: {
-          ms: "Semua pembelian charm, lobster clasp, manik DIY, pek borong, dan keychain dibuat terus semasa sesi TikTok Live.",
-          en: "All purchases of charms, lobster clasps, DIY beads, bulk packs, and keychains take place directly in TikTok Live.",
-        },
-        href: TIKTOK_URL as string | null,
-        actionLabel: {
-          ms: "Masuk TikTok Live",
-          en: "Join TikTok Live",
-        } as { ms: string; en: string } | null,
-      },
-      {
         id: "whatsapp",
-        primary: false,
-        label: { ms: "Pertanyaan Pelanggan", en: "Customer Inquiries" },
-        value: { ms: "WhatsApp", en: "WhatsApp" },
+        primary: true,
+        label: { ms: "Sokongan & Pertanyaan Pelanggan", en: "Customer Support & Inquiries" },
+        value: { ms: "WhatsApp Studio", en: "Studio WhatsApp" },
         note: {
-          ms: "Untuk pertanyaan pelanggan mengenai stok, warna bahan, atau sesi Live sahaja. Pembelian dibuat terus semasa TikTok Live.",
-          en: "For customer questions about stock, material colors, or Live sessions only. Purchases are made inside TikTok Live.",
+          ms: "Hubungi kami terus di WhatsApp untuk soalan produk, tempahan custom pukal, atau bantuan status pesanan.",
+          en: "Message us directly on WhatsApp for product questions, bulk custom requests, or order status support.",
         },
         href: WHATSAPP_URL as string | null,
         actionLabel: {
           ms: "Tanya di WhatsApp",
-          en: "Ask on WhatsApp",
+          en: "Message on WhatsApp",
+        } as { ms: string; en: string } | null,
+      },
+      {
+        id: "tiktok",
+        primary: false,
+        label: { ms: "Saluran Sosial Rasmi", en: "Official Social Channel" },
+        value: { ms: "TikTok (@ewanano_)", en: "TikTok (@ewanano_)" },
+        note: {
+          ms: "Akaun sosial rasmi Bylianiesa untuk perkembangan studio dan perkongsian koleksi kraf.",
+          en: "Bylianiesa's official social account for studio updates and craft collection highlights.",
+        },
+        href: TIKTOK_URL as string | null,
+        actionLabel: {
+          ms: "Lawati TikTok Rasmi",
+          en: "Visit Official TikTok",
         } as { ms: string; en: string } | null,
       },
       {
         id: "postage",
         primary: false,
-        label: { ms: "Postage", en: "Postage" },
+        label: { ms: "Penghantaran Malaysia", en: "Malaysia Delivery" },
         value: {
-          ms: "Postage from Malaysia",
-          en: "Postage from Malaysia",
+          ms: "Pos Seluruh Malaysia",
+          en: "Nationwide Malaysia Postage",
         },
         note: {
-          ms: "Penghantaran dari Malaysia untuk semua belian melalui TikTok Live Bylianiesa.",
-          en: "Shipping from Malaysia for all orders made via Bylianiesa TikTok Live.",
+          ms: "Kadar penghantaran Semenanjung serta Sabah & Sarawak dikira terus mengikut poskod semasa checkout laman web.",
+          en: "Semenanjung and Sabah & Sarawak postage rates are calculated automatically by postcode during website checkout.",
         },
         href: null as string | null,
         actionLabel: null as { ms: string; en: string } | null,
@@ -452,20 +452,20 @@ export const SITE_COPY = {
       topicLabel: { ms: "Topik pertanyaan", en: "Inquiry topic" },
       topics: {
         custom: {
-          ms: "Pertanyaan keychain custom di TikTok Live",
-          en: "Questions about custom keychains in TikTok Live",
+          ms: "Tempahan keychain custom & cenderahati",
+          en: "Custom keychains & event favors",
         },
         bulk: {
           ms: "Pertanyaan pek borong charm (50 / 100 / 200 pcs)",
-          en: "Questions about bulk charm packs (50 / 100 / 200 pcs)",
+          en: "Bulk charm packs (50 / 100 / 200 pcs)",
         },
         diy: {
           ms: "Pertanyaan stok manik & perkakasan DIY",
-          en: "Questions about beads & DIY hardware stock",
+          en: "Beads & DIY hardware stock",
         },
         other: {
-          ms: "Pertanyaan umum & sesi TikTok Live",
-          en: "General questions & TikTok Live sessions",
+          ms: "Bantuan pesanan & pertanyaan umum",
+          en: "Order support & general inquiries",
         },
       },
       productLabel: { ms: "Produk ditanya (pilihan)", en: "Item you are asking about (optional)" },
@@ -475,10 +475,13 @@ export const SITE_COPY = {
       },
       quantityLabel: { ms: "Anggaran kuantiti (pilihan)", en: "Estimated quantity (optional)" },
       quantityPlaceholder: { ms: "Contoh: 1 unit / 50 pcs", en: "e.g., 1 piece / 50 pcs" },
-      messageLabel: { ms: "Soalan anda mengenai stok, warna, atau sesi Live", en: "Your question about stock, colors, or Live sessions" },
+      messageLabel: {
+        ms: "Soalan anda mengenai produk, warna, atau pesanan",
+        en: "Your question about products, colors, or orders",
+      },
       messagePlaceholder: {
-        ms: "Tulis soalan anda mengenai warna bahan, stok semasa, atau sesi TikTok Live...",
-        en: "Write your question about material colors, current stock, or TikTok Live sessions...",
+        ms: "Tulis soalan anda mengenai produk, variasi warna, stok borong, atau nombor pesanan...",
+        en: "Write your question about products, color variants, bulk stock, or order number...",
       },
       submitIdle: { ms: "Sediakan Mesej Pertanyaan", en: "Prepare Inquiry Message" },
       submitBusy: { ms: "Menyediakan mesej...", en: "Preparing message..." },
@@ -495,8 +498,8 @@ export const SITE_COPY = {
         en: "Your inquiry message is ready.",
       },
       successBody: {
-        ms: "Hantar pertanyaan ini ke WhatsApp atau salin teks di bawah. Untuk membuat pembelian, sertai terus sesi TikTok Live Bylianiesa.",
-        en: "Send this question to WhatsApp or copy the text below. To place a purchase, join Bylianiesa TikTok Live directly.",
+        ms: "Hantar pertanyaan ini ke WhatsApp atau salin teks di bawah. Untuk produk sedia ada, anda juga boleh terus membeli di katalog laman web.",
+        en: "Send this question to WhatsApp or copy the text below. For ready-stock items, you can also order directly through our website catalog.",
       },
       errors: {
         summaryPrefix: {
@@ -520,22 +523,22 @@ export const SITE_COPY = {
   },
   footer: {
     tagline: {
-      ms: "Charm resin comel, keychain custom, manik pastel, dan perkakasan DIY. Semua pembelian dibuat terus di dalam TikTok Live Bylianiesa.",
-      en: "Cute resin charms, custom keychains, pastel beads, and DIY hardware. Every purchase happens directly in Bylianiesa TikTok Live.",
+      ms: "Charm resin comel, keychain custom, manik pastel, dan perkakasan DIY dengan penghantaran seluruh Malaysia dan checkout rasmi Bayarcash.",
+      en: "Cute resin charms, custom keychains, pastel beads, and DIY hardware with Malaysia-wide postage and official Bayarcash checkout.",
     },
     pagesHeading: { ms: "Halaman", en: "Pages" },
-    studioHeading: { ms: "TikTok Live & Pertanyaan", en: "TikTok Live & Inquiries" },
+    studioHeading: { ms: "Kedai & Pertanyaan", en: "Store & Support" },
     liveNote: {
-      ms: "Masuk TikTok Live",
-      en: "Join TikTok Live",
+      ms: "Beli di Katalog Dalam Talian",
+      en: "Shop Online Catalog",
     },
     whatsappNote: {
       ms: "WhatsApp (Pertanyaan)",
       en: "WhatsApp (Inquiries)",
     },
     postageNote: {
-      ms: "Postage from Malaysia",
-      en: "Postage from Malaysia",
+      ms: "Penghantaran seluruh Malaysia",
+      en: "Nationwide Malaysia postage",
     },
     copyright: {
       ms: "Bylianiesa. Semua hak cipta terpelihara.",

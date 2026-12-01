@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { HomeClient } from "@/components/HomeClient";
-import { getCmsContent } from "@/lib/cmsStorage";
 import { getCanonicalSiteUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [cms, baseUrl] = [await getCmsContent(), getCanonicalSiteUrl()];
+  const baseUrl = getCanonicalSiteUrl();
 
   const orgJsonLd = {
     "@context": "https://schema.org",
@@ -20,7 +19,6 @@ export default async function HomePage() {
     name: "Bylianiesa",
     url: baseUrl,
     logo: `${baseUrl}/icon-512.png`,
-    sameAs: [cms.links.tiktokUrl].filter(Boolean),
   };
 
   const websiteJsonLd = {

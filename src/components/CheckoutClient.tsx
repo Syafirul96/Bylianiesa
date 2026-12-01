@@ -844,7 +844,7 @@ export function CheckoutClient() {
                             value={ch.id}
                             checked={isSelected}
                             onChange={() => setSelectedChannelId(ch.id)}
-                            className="mt-3 h-4 w-4 accent-[#1D1D1F]"
+                            className="mt-3 h-4 w-4 accent-ink"
                           />
                           <PaymentChannelLogo code={ch.code} />
                           <div className="min-w-0 flex-1">

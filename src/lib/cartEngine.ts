@@ -379,8 +379,8 @@ export function validateCartAgainstCatalog(
     if (product.purchaseMode === "live_only") {
       issues.push({
         code: "LIVE_ONLY_NOT_PURCHASABLE",
-        messageMs: "Produk ini hanya dijual semasa TikTok Live Bylianiesa, bukan melalui troli laman web.",
-        messageEn: "This item is available on Bylianiesa TikTok Live only and cannot be purchased in the website cart.",
+        messageMs: "Produk ini hanya tersedia melalui tempahan studio dan tidak boleh dibeli terus di troli laman web.",
+        messageEn: "This item is available by studio inquiry only and cannot be purchased in the website cart.",
       });
     }
 

@@ -100,7 +100,7 @@ export const ADMIN_LABELS = {
       group: "System",
       label: "Website Settings",
       description:
-        "Edit Home & SEO content, TikTok Live links, WhatsApp channels, and Contact settings.",
+        "Edit Home & SEO content, storefront banners, WhatsApp support, and Contact social channels.",
     },
     payment: {
       group: "System",
