@@ -851,8 +851,8 @@ export function HeroVideoSequence() {
         />
 
         {/* Centered Editorial Stage Signature overlaid in front of lower hero video */}
-        <div className="relative z-10 w-full bg-[linear-gradient(0deg,rgba(18,18,21,0.92)_0%,rgba(18,18,21,0.74)_66%,rgba(18,18,21,0)_100%)] pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 sm:pb-6 sm:pt-10 lg:pb-8 lg:pt-12">
-          <div className="mx-auto flex max-w-[640px] flex-col items-center px-5 text-center sm:px-6">
+        <div className="relative z-10 w-full bg-[linear-gradient(0deg,rgba(18,18,21,0.92)_0%,rgba(18,18,21,0.74)_66%,rgba(18,18,21,0)_100%)] pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-6 sm:pt-10 lg:pb-8 lg:pt-12">
+          <div className="mx-auto flex max-w-[640px] flex-col items-center px-4 text-center sm:px-6">
             <div className="inline-flex items-center gap-2.5 text-[12px] font-medium tracking-[0.04em] text-studio-mist">
               <span className="tabular-nums text-control-gray">
                 {stageNumber}

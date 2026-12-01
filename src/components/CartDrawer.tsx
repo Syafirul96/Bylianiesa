@@ -577,7 +577,7 @@ export function CartDrawer() {
 
         {/* Drawer Footer */}
         {hasItems && (
-          <div className="border-t border-hairline-silver bg-paper-frost px-5 py-4 space-y-3">
+          <div className="border-t border-hairline-silver bg-paper-frost px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3">
             <div className="space-y-1.5 text-[14px]">
               <div className="flex items-baseline justify-between">
                 <span className="text-slate">

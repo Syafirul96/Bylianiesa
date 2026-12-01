@@ -5,6 +5,7 @@
 
 ## Records (Newest First)
 
+- [2026-12-01: Master project unification, TikTok username privacy, Admin IA, and security hardening](2026-12-01-master-project-unification-and-refinement.md)
 - [2026-12-01: Master ecommerce refinement, complete TikTok removal (Contact exception), schema parity, and security hardening](2026-12-01-master-ecommerce-refinement-and-tiktok-removal.md)
 
 - [2026-11-29: Complete A-Z ecommerce transformation (storefront, customer accounts, tracking, coupons, transactional inventory, and Admin RBAC)](2026-11-29-complete-az-ecommerce-transformation.md)

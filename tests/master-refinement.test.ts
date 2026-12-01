@@ -7,6 +7,14 @@ import {
   shouldBypassMaintenance,
 } from "../src/lib/maintenanceMode.ts";
 import {
+  isAllowedTikTokUrl,
+  isAllowedWhatsAppUrl,
+  redactCmsForPublicPayload,
+} from "../src/lib/publicCmsSanitizer.ts";
+import { SITE_COPY, WHATSAPP_URL } from "../src/data/content.ts";
+import { PAYMENT_COPY, PAYMENT_QR_SLOTS } from "../src/data/payment.ts";
+import type { CmsContent } from "../src/lib/cmsTypes.ts";
+import {
   migrateLegacyProduct,
   sanitizeProductTikTokCopy,
 } from "../src/lib/productEngine.ts";
@@ -53,13 +61,80 @@ describe("Phase 4 & 11: TikTok Removal (Contact Exception) & Asset Hygiene", () 
     }
   });
 
-  it("retains TikTok strictly as an official social channel in Contact defaults without purchasing copy", () => {
+  it("retains TikTok strictly as an official social channel in Contact defaults without purchasing copy or public username", () => {
     const contentSource = readRepoFile("src/data/content.ts");
+    const manifestSource = readRepoFile("public/manifest.json");
     assert.match(contentSource, /id:\s*"tiktok"/);
     assert.match(contentSource, /Official Social Channel/);
+    assert.doesNotMatch(contentSource, /ewanano/i);
+    assert.doesNotMatch(contentSource, /tiktok\.com\/@/i);
+    assert.doesNotMatch(contentSource, /TikTok\s*\(@/i);
     assert.doesNotMatch(contentSource, /Join TikTok Live/i);
     assert.doesNotMatch(contentSource, /Beli di TikTok Live/i);
     assert.doesNotMatch(contentSource, /TikTok Live Studio/i);
+    assert.doesNotMatch(manifestSource, /tiktok/i);
+  });
+
+  it("redacts TikTok usernames, raw TikTok URLs, and legacy QR bank slots from public storefront CMS payload", () => {
+    const raw = structuredClone({
+      version: 1,
+      updatedAt: null,
+      links: {
+        tiktokUrl: "https://www.tiktok.com/@ewanano_",
+        whatsappUrl: WHATSAPP_URL,
+        heroVideoUrl: "/video/hero-showcase.mp4?v=2",
+        heroPosterUrl: "/images/hero-poster.jpg",
+      },
+      seo: {
+        siteTitleDefault: { ms: "Bylianiesa", en: "Bylianiesa" },
+        siteDescription: { ms: "Kedai kraf", en: "Craft store" },
+        ogImage: "/images/products/craft-atelier.jpg",
+        ogImageAlt: { ms: "Studio", en: "Studio" },
+      },
+      siteCopy: {
+        ...SITE_COPY,
+        contactPage: {
+          ...SITE_COPY.contactPage,
+          channels: SITE_COPY.contactPage.channels.map((ch) =>
+            ch.id === "tiktok"
+              ? {
+                  ...ch,
+                  value: { ms: "TikTok (@ewanano_)", en: "TikTok (@ewanano_)" },
+                  href: "https://www.tiktok.com/@ewanano_",
+                }
+              : { ...ch }
+          ),
+        },
+      },
+      products: [],
+      paymentQrSlots: PAYMENT_QR_SLOTS,
+      paymentCopy: PAYMENT_COPY,
+    }) as unknown as CmsContent;
+
+    const publicCms = redactCmsForPublicPayload(raw);
+    const serialized = JSON.stringify(publicCms);
+    assert.doesNotMatch(serialized, /ewanano/i);
+    assert.doesNotMatch(serialized, /162553125376/);
+    assert.doesNotMatch(serialized, /SYAFIRUL AZWAN/i);
+    assert.equal(publicCms.links.tiktokUrl, "/go/tiktok");
+    assert.equal(publicCms.paymentQrSlots.length, 0);
+
+    const publicTikTokCh = publicCms.siteCopy.contactPage.channels.find(
+      (c) => c.id === "tiktok"
+    );
+    assert.ok(publicTikTokCh);
+    assert.equal(publicTikTokCh.href, "/go/tiktok");
+    assert.doesNotMatch(publicTikTokCh.value.ms, /@/);
+    assert.doesNotMatch(publicTikTokCh.value.en, /@/);
+  });
+
+  it("enforces HTTPS host allowlists for TikTok and WhatsApp URLs", () => {
+    assert.equal(isAllowedTikTokUrl("https://www.tiktok.com/@brand"), true);
+    assert.equal(isAllowedTikTokUrl("http://www.tiktok.com/@brand"), false);
+    assert.equal(isAllowedTikTokUrl("https://evil.example/@brand"), false);
+    assert.equal(isAllowedWhatsAppUrl("https://wa.me/601154444138"), true);
+    assert.equal(isAllowedWhatsAppUrl("http://wa.me/601154444138"), false);
+    assert.equal(isAllowedWhatsAppUrl("https://evil.example/wa"), false);
   });
 
   it("removes the obsolete TikTok promotional image asset and keeps core product photography", () => {
@@ -139,6 +214,7 @@ describe("Phase 5 & 12: Maintenance Mode Routing Guard", () => {
     assert.equal(shouldBypassMaintenance("/sitemap.xml"), true);
 
     assert.equal(shouldBypassMaintenance("/"), false);
+    assert.equal(shouldBypassMaintenance("/admin-fake"), false);
     assert.equal(shouldBypassMaintenance("/products"), false);
     assert.equal(shouldBypassMaintenance("/checkout"), false);
     assert.equal(shouldBypassMaintenance("/cart"), false);

@@ -192,11 +192,18 @@ export function AccountClient() {
 
   const handleLogout = async () => {
     setBusy(true);
+    setError(null);
     try {
       await fetch("/api/account/logout", { method: "POST" });
       setCustomer(null);
       setAddresses([]);
       setOrders([]);
+    } catch {
+      setError(
+        lang === "ms"
+          ? "Ralat rangkaian semasa log keluar."
+          : "Network error while signing out."
+      );
     } finally {
       setBusy(false);
     }
@@ -235,6 +242,12 @@ export function AccountClient() {
         lang === "ms"
           ? "Maklumat akaun berjaya dikemas kini."
           : "Account profile updated."
+      );
+    } catch {
+      setError(
+        lang === "ms"
+          ? "Ralat rangkaian semasa mengemas kini profil."
+          : "Network error while updating profile."
       );
     } finally {
       setBusy(false);
@@ -277,6 +290,12 @@ export function AccountClient() {
       setAddrCity("");
       setAddrPostcode("");
       setNotice(lang === "ms" ? "Alamat disimpan." : "Address saved.");
+    } catch {
+      setError(
+        lang === "ms"
+          ? "Ralat rangkaian semasa menyimpan alamat."
+          : "Network error while saving address."
+      );
     } finally {
       setBusy(false);
     }
@@ -284,14 +303,31 @@ export function AccountClient() {
 
   const handleDeleteAddress = async (id: string) => {
     setBusy(true);
+    setError(null);
     try {
       const res = await fetch(`/api/account/addresses?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      const data = (await res.json()) as { addresses?: CustomerAddressRecord[] };
-      if (res.ok && Array.isArray(data.addresses)) {
+      const data = (await res.json()) as {
+        addresses?: CustomerAddressRecord[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(
+          data.error ||
+            (lang === "ms" ? "Gagal memadam alamat." : "Unable to delete address.")
+        );
+        return;
+      }
+      if (Array.isArray(data.addresses)) {
         setAddresses(data.addresses);
       }
+    } catch {
+      setError(
+        lang === "ms"
+          ? "Ralat rangkaian semasa memadam alamat."
+          : "Network error while deleting address."
+      );
     } finally {
       setBusy(false);
     }
@@ -316,7 +352,7 @@ export function AccountClient() {
                 ? lang === "ms"
                   ? "Daftar Akaun Baharu"
                   : "Create Your Account"
-                : authMode === "forgot"
+                : authMode === "forgot" || authMode === "reset"
                   ? lang === "ms"
                     ? "Tetapkan Semula Kata Laluan"
                     : "Reset Password"
@@ -661,7 +697,7 @@ export function AccountClient() {
 
                       {ord.trackingNumber && (
                         <p className="mt-3 text-[12px] font-medium text-ink">
-                          {`${lang === "ms" ? "Tracking" : "Tracking"}: ${ord.courierName ? `${ord.courierName} ` : ""}${ord.trackingNumber}`}
+                          {`${lang === "ms" ? "No. Tracking" : "Tracking"}: ${ord.courierName ? `${ord.courierName} ` : ""}${ord.trackingNumber}`}
                         </p>
                       )}
 
@@ -709,7 +745,7 @@ export function AccountClient() {
                           <button
                             type="button"
                             onClick={() => void handleDeleteAddress(addr.id)}
-                            className="min-h-[36px] rounded-full px-3 text-[12px] text-slate hover:text-launch-orange"
+                            className="inline-flex min-h-[44px] items-center rounded-full px-3 text-[12px] text-slate hover:text-launch-orange"
                           >
                             {lang === "ms" ? "Padam" : "Delete"}
                           </button>
@@ -845,7 +881,7 @@ export function AccountClient() {
                         ))}
                       </select>
                     </div>
-                    <label className="sm:col-span-2 flex items-center gap-2 text-[13px] text-ink">
+                    <label className="sm:col-span-2 flex min-h-[44px] items-center gap-2.5 text-[13px] text-ink">
                       <input
                         type="checkbox"
                         checked={addrDefault}
@@ -914,7 +950,7 @@ export function AccountClient() {
                       type="password"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
-                      className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[14px] text-ink"
+                      className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[14px] text-ink"
                     />
                   </div>
                   <div>
@@ -927,14 +963,14 @@ export function AccountClient() {
                       minLength={8}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[14px] text-ink"
+                      className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[14px] text-ink"
                     />
                   </div>
                 </div>
                 <button
                   type="submit"
                   disabled={busy}
-                  className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-pricing-blue px-6 text-[14px] font-medium text-gallery-white hover:bg-apple-blue disabled:opacity-50"
+                  className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-ink px-6 text-[14px] font-medium text-gallery-white hover:bg-ink/85 disabled:opacity-50"
                 >
                   {lang === "ms" ? "Simpan Perubahan" : "Save Profile"}
                 </button>

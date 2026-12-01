@@ -1,5 +1,11 @@
 import { revalidatePath } from "next/cache";
-import { noStoreJson, requireAdminApiAuth, verifySameOrigin } from "@/lib/adminAuth";
+import {
+  noStoreJson,
+  readJsonBodyWithLimit,
+  requireAdminApiAuth,
+  verifySameOrigin,
+} from "@/lib/adminAuth";
+import { recordAdminActivity } from "@/lib/orderStorage";
 import {
   getStorageStatus,
   initNeonTablesAction,
@@ -35,17 +41,11 @@ export async function POST(req: Request) {
   const auth = await requireAdminApiAuth("storage:manage");
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ error: "Invalid JSON request body." }, 400);
-  }
+  const bodyRes = await readJsonBodyWithLimit(req, 8_192);
+  if (!bodyRes.ok) return bodyRes.response;
 
   const action =
-    typeof body === "object" && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>).action
-      : null;
+    typeof bodyRes.data.action === "string" ? bodyRes.data.action : null;
 
   if (action === "sync-neon-to-upstash") {
     const result = await syncNeonToUpstash();
@@ -55,6 +55,12 @@ export async function POST(req: Request) {
         result.status
       );
     }
+    await recordAdminActivity({
+      actor: auth.username,
+      action: "storage.sync_neon_to_upstash",
+      targetType: "storage",
+      targetId: "upstash",
+    });
     revalidateStorefrontRoutes();
     return noStoreJson(
       { ok: true, message: result.message, storage: result.storage },
@@ -70,6 +76,12 @@ export async function POST(req: Request) {
         result.status
       );
     }
+    await recordAdminActivity({
+      actor: auth.username,
+      action: "storage.purge_upstash_cache",
+      targetType: "storage",
+      targetId: "upstash",
+    });
     revalidateStorefrontRoutes();
     return noStoreJson(
       { ok: true, message: result.message, storage: result.storage },
@@ -85,6 +97,12 @@ export async function POST(req: Request) {
         result.status
       );
     }
+    await recordAdminActivity({
+      actor: auth.username,
+      action: "storage.verify_neon_schema",
+      targetType: "storage",
+      targetId: "neon",
+    });
     return noStoreJson(
       { ok: true, message: result.message, storage: result.storage },
       200

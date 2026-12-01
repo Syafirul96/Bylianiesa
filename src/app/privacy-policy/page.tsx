@@ -4,7 +4,7 @@ import { PolicyDocumentClient } from "@/components/PolicyDocumentClient";
 export const metadata: Metadata = {
   title: "Polisi Privasi",
   description:
-    "Draf Polisi Privasi Bylianiesa mengenai pengumpulan maklumat pesanan, akaun pelanggan, dan transaksi pembayaran Bayarcash.",
+    "Polisi Privasi Bylianiesa mengenai pengumpulan maklumat pesanan, akaun pelanggan, dan transaksi pembayaran Bayarcash.",
   alternates: {
     canonical: "/privacy-policy",
   },
@@ -24,12 +24,12 @@ export default function PrivacyPolicyPage() {
           headingMs: "1. Maklumat yang Dikumpul",
           headingEn: "1. Information Collected",
           bodyMs: [
-            "Apabila anda membuat pesanan atau mendaftar akaun, kami menyimpan maklumat yang anda serahkan seperti nama penuh, alamat emel, nombor telefon, dan alamat penghantaran Malaysia di dalam pangkalan data Neon PostgreSQL bagi tujuan penyediaan dan penghantaran pesanan.",
-            "Kata laluan akaun disimpan menggunakan fungsi cincangan kriptografi (scrypt) dengan garam rawak dan tidak disimpan dalam bentuk teks biasa.",
+            "Apabila anda membuat pesanan atau mendaftar akaun, kami menyimpan maklumat yang anda serahkan seperti nama penuh, alamat emel, nombor telefon, dan alamat penghantaran Malaysia secara selamat bagi tujuan penyediaan dan penghantaran pesanan.",
+            "Kata laluan akaun dilindungi menggunakan penyulitan sehala yang selamat dan tidak pernah disimpan dalam bentuk teks biasa.",
           ],
           bodyEn: [
-            "When you place an order or register an account, we store the contact and Malaysian shipping details you provide in Neon PostgreSQL strictly to fulfill and track your order.",
-            "Account passwords are stored using salted scrypt cryptographic hashes and are never kept in plaintext.",
+            "When you place an order or register an account, we securely store the contact and Malaysian shipping details you provide strictly to fulfill and track your order.",
+            "Account passwords are protected using salted one-way cryptographic hashing and are never stored in plaintext.",
           ],
         },
         {

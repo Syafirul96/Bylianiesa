@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
@@ -83,11 +83,38 @@ export function ProductDetailClient({
   const [addFeedback, setAddFeedback] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const zoomModalRef = useRef<HTMLDivElement>(null);
+  const zoomCloseBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!zoomOpen) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const rafId = window.requestAnimationFrame(() => {
+      zoomCloseBtnRef.current?.focus({ preventScroll: true });
+    });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setZoomOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setZoomOpen(false);
+        return;
+      }
+      if (e.key === "Tab" && zoomModalRef.current) {
+        const focusables = zoomModalRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
       if (e.key === "ArrowLeft" && product.images.length > 1) {
         setSelectedImageIdx((prev) =>
           prev === 0 ? product.images.length - 1 : prev - 1
@@ -101,8 +128,10 @@ export function ProductDetailClient({
     document.body.style.overflow = "hidden";
     document.addEventListener("keydown", onKey);
     return () => {
+      window.cancelAnimationFrame(rafId);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
+      prevFocus?.focus?.();
     };
   }, [zoomOpen, product.images.length]);
 
@@ -1289,6 +1318,7 @@ export function ProductDetailClient({
       {/* Full-Screen Accessible Lightbox Zoom Modal */}
       {zoomOpen && activeImage && (
         <div
+          ref={zoomModalRef}
           role="dialog"
           aria-modal="true"
           aria-label={lang === "ms" ? "Zum gambar produk" : "Product image zoom"}
@@ -1299,6 +1329,7 @@ export function ProductDetailClient({
               {`${productName}${product.images.length > 1 ? ` (${safeImageIdx + 1}/${product.images.length})` : ""}`}
             </p>
             <button
+              ref={zoomCloseBtnRef}
               type="button"
               onClick={() => setZoomOpen(false)}
               className="inline-flex min-h-[44px] items-center rounded-full border border-gallery-white/40 bg-ink px-4 text-[13px] font-medium text-gallery-white hover:bg-gallery-white hover:text-ink"
@@ -1314,8 +1345,8 @@ export function ProductDetailClient({
                   ? activeImage.altMs || product.nameMs
                   : activeImage.altEn || product.nameEn
               }
-              width={activeImage.width}
-              height={activeImage.height}
+              width={activeImage.width || 1200}
+              height={activeImage.height || 896}
               className="max-h-[78dvh] w-full object-contain"
             />
           </div>

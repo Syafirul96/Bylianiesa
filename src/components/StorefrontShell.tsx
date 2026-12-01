@@ -11,8 +11,9 @@ import { MobileBottomNav } from "./MobileBottomNav";
 export function StorefrontShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith("/admin") ?? false;
+  const isMaintenanceRoute = pathname === "/maintenance";
 
-  if (isAdminRoute) {
+  if (isAdminRoute || isMaintenanceRoute) {
     return <>{children}</>;
   }
 

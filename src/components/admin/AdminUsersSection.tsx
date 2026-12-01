@@ -28,7 +28,11 @@ const ROLE_OPTIONS: Array<{ value: AdminRole; label: string; scope: string }> = 
   },
 ];
 
-export function AdminUsersSection() {
+export function AdminUsersSection({
+  currentUsername,
+}: {
+  currentUsername?: string;
+}) {
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
   const [envAdmin, setEnvAdmin] = useState<{ username: string; role: string } | null>(
     null
@@ -38,6 +42,11 @@ export function AdminUsersSection() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRecord | null>(null);
+  const [toggleTarget, setToggleTarget] = useState<AdminUserRecord | null>(null);
+  const [roleTarget, setRoleTarget] = useState<{
+    user: AdminUserRecord;
+    nextRole: AdminRole;
+  } | null>(null);
 
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -108,6 +117,7 @@ export function AdminUsersSection() {
   const handleToggleActive = async (u: AdminUserRecord) => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const res = await fetch("/api/admin/users", {
         method: "PATCH",
@@ -119,7 +129,10 @@ export function AdminUsersSection() {
         setError(data.error || "Unable to update user.");
         return;
       }
+      setNotice(`Admin user "${u.username}" is now ${u.active ? "disabled" : "active"}.`);
       await loadUsers();
+    } catch {
+      setError("Network error while updating user status.");
     } finally {
       setBusy(false);
     }
@@ -128,6 +141,7 @@ export function AdminUsersSection() {
   const handleRoleChange = async (u: AdminUserRecord, nextRole: AdminRole) => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const res = await fetch("/api/admin/users", {
         method: "PATCH",
@@ -139,7 +153,10 @@ export function AdminUsersSection() {
         setError(data.error || "Unable to change role.");
         return;
       }
+      setNotice(`Updated role for "${u.username}" to ${nextRole.replace("_", " ")}.`);
       await loadUsers();
+    } catch {
+      setError("Network error while updating role.");
     } finally {
       setBusy(false);
     }
@@ -149,18 +166,22 @@ export function AdminUsersSection() {
     if (!deleteTarget) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const res = await fetch(
         `/api/admin/users?id=${encodeURIComponent(deleteTarget.id)}`,
         { method: "DELETE" }
       );
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setError("Unable to delete admin user.");
+        setError(data.error || "Unable to delete admin user.");
         return;
       }
       setDeleteTarget(null);
       setNotice("Admin user deleted.");
       await loadUsers();
+    } catch {
+      setError("Network error while deleting admin user.");
     } finally {
       setBusy(false);
     }
@@ -236,11 +257,12 @@ export function AdminUsersSection() {
             <input
               id="adm-new-pw"
               type="password"
+              autoComplete="new-password"
               required
               minLength={10}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="min-h-[42px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+              className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
             />
           </div>
           <div>
@@ -291,7 +313,7 @@ export function AdminUsersSection() {
           </p>
         ) : (
           <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
-            <table className="w-full border-collapse text-left text-[13px]">
+            <table className="w-full min-w-[660px] border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
                   <th className="px-4 py-3">Username</th>
@@ -302,21 +324,35 @@ export function AdminUsersSection() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline-silver bg-gallery-white">
-                {users.map((u) => (
+                {users.map((u) => {
+                  const isSelf =
+                    Boolean(currentUsername) &&
+                    u.username.toLowerCase() === currentUsername!.toLowerCase();
+                  return (
                   <tr key={u.id}>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-ink">{u.username}</p>
+                      <p className="font-semibold text-ink">
+                        {u.username}
+                        {isSelf && (
+                          <span className="ml-2 text-[11px] font-medium text-slate">
+                            (You)
+                          </span>
+                        )}
+                      </p>
                       <p className="text-[12px] text-slate">{u.displayName}</p>
                     </td>
                     <td className="px-4 py-3">
                       <select
                         aria-label={`Role for ${u.username}`}
                         value={u.role}
-                        disabled={busy}
+                        disabled={busy || isSelf}
                         onChange={(e) =>
-                          void handleRoleChange(u, e.target.value as AdminRole)
+                          setRoleTarget({
+                            user: u,
+                            nextRole: e.target.value as AdminRole,
+                          })
                         }
-                        className="min-h-[38px] rounded-[8px] border border-steel bg-gallery-white px-2.5 text-[12px] text-ink"
+                        className="min-h-[44px] rounded-[10px] border border-steel bg-gallery-white px-2.5 text-[12px] text-ink disabled:opacity-50"
                       >
                         {ROLE_OPTIONS.map((r) => (
                           <option key={r.value} value={r.value}>
@@ -343,24 +379,25 @@ export function AdminUsersSection() {
                       <div className="inline-flex gap-2">
                         <button
                           type="button"
-                          disabled={busy}
-                          onClick={() => void handleToggleActive(u)}
-                          className="min-h-[36px] rounded-full border border-hairline-silver px-3 text-[12px] font-medium text-ink hover:bg-studio-mist"
+                          disabled={busy || isSelf}
+                          onClick={() => setToggleTarget(u)}
+                          className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist disabled:opacity-45"
                         >
                           {u.active ? "Disable" : "Enable"}
                         </button>
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || isSelf}
                           onClick={() => setDeleteTarget(u)}
-                          className="min-h-[36px] rounded-full border border-hairline-silver px-3 text-[12px] font-medium text-launch-orange hover:bg-studio-mist"
+                          className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-launch-orange hover:bg-studio-mist disabled:opacity-45"
                         >
                           Delete
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                );
+                })}
               </tbody>
             </table>
           </div>
@@ -368,11 +405,56 @@ export function AdminUsersSection() {
       </SectionCard>
 
       <ConfirmDialog
+        open={Boolean(toggleTarget)}
+        title={
+          toggleTarget?.active
+            ? `Disable admin user "${toggleTarget.username}"?`
+            : `Re-enable admin user "${toggleTarget?.username ?? ""}"?`
+        }
+        description={
+          toggleTarget?.active
+            ? "Disabling immediately blocks this account from accessing the Admin Panel on their next request."
+            : "This restores Admin Panel sign-in access for this account."
+        }
+        confirmLabel={toggleTarget?.active ? "Yes, Disable User" : "Yes, Enable User"}
+        cancelLabel="Cancel"
+        busy={busy}
+        onConfirm={() => {
+          if (!toggleTarget) return;
+          const target = toggleTarget;
+          setToggleTarget(null);
+          void handleToggleActive(target);
+        }}
+        onCancel={() => setToggleTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(roleTarget)}
+        title={`Change role for "${roleTarget?.user.username ?? ""}"?`}
+        description={
+          roleTarget
+            ? `Assign role "${roleTarget.nextRole.replace("_", " ")}" to ${roleTarget.user.username}. Their active permissions update immediately server-side.`
+            : ""
+        }
+        confirmLabel="Confirm Role Change"
+        cancelLabel="Cancel"
+        busy={busy}
+        onConfirm={() => {
+          if (!roleTarget) return;
+          const target = roleTarget;
+          setRoleTarget(null);
+          void handleRoleChange(target.user, target.nextRole);
+        }}
+        onCancel={() => setRoleTarget(null)}
+      />
+
+      <ConfirmDialog
         open={Boolean(deleteTarget)}
         title={`Delete admin user "${deleteTarget?.username ?? ""}"?`}
         description="This immediately removes database login access for this user. Audit logs referencing their past actions remain intact."
         confirmLabel="Yes, Delete User"
         cancelLabel="Cancel"
+        busy={busy}
         onConfirm={() => void handleDeleteConfirmed()}
         onCancel={() => setDeleteTarget(null)}
       />

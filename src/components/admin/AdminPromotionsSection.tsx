@@ -143,8 +143,10 @@ export function AdminPromotionsSection({
 
   const handleToggleCoupon = async (c: DiscountCodeRecord) => {
     setBusy(true);
+    setError(null);
+    setNotice(null);
     try {
-      await fetch("/api/admin/coupons", {
+      const res = await fetch("/api/admin/coupons", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -161,7 +163,18 @@ export function AdminPromotionsSection({
           active: !c.active,
         }),
       });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Unable to update discount code status.");
+        return;
+      }
+      setNotice(`Discount code ${c.code} ${c.active ? "paused" : "activated"}.`);
       await loadCoupons();
+    } catch {
+      setError("Network error while updating discount code.");
     } finally {
       setBusy(false);
     }
@@ -170,13 +183,28 @@ export function AdminPromotionsSection({
   const handleDeleteCoupon = async () => {
     if (!deleteTarget) return;
     setBusy(true);
+    setError(null);
+    setNotice(null);
     try {
-      await fetch(`/api/admin/coupons?code=${encodeURIComponent(deleteTarget)}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/admin/coupons?code=${encodeURIComponent(deleteTarget)}`,
+        {
+          method: "DELETE",
+        }
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Unable to delete discount code.");
+        return;
+      }
       setDeleteTarget(null);
       setNotice("Discount code deleted.");
       await loadCoupons();
+    } catch {
+      setError("Network error while deleting discount code.");
     } finally {
       setBusy(false);
     }

@@ -1404,7 +1404,7 @@ export async function getCatalogProducts(options?: {
   if (options?.includeInactive) {
     return cms.products;
   }
-  return cms.products.filter((item) => item.status === "active");
+  return cms.products.filter((item) => item.status === "active" && !item.archivedAt);
 }
 
 export async function getActiveProductBySlug(

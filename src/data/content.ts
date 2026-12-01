@@ -1,7 +1,7 @@
 import type { Locale, ProductCategory } from "./products";
 
 export const WHATSAPP_URL = "https://wa.me/601154444138";
-export const TIKTOK_URL = "https://www.tiktok.com/@ewanano_";
+export const TIKTOK_URL = "";
 
 export const SITE_COPY = {
   nav: {
@@ -413,12 +413,12 @@ export const SITE_COPY = {
         id: "tiktok",
         primary: false,
         label: { ms: "Saluran Sosial Rasmi", en: "Official Social Channel" },
-        value: { ms: "TikTok (@ewanano_)", en: "TikTok (@ewanano_)" },
+        value: { ms: "TikTok Rasmi Bylianiesa", en: "Official Bylianiesa TikTok" },
         note: {
           ms: "Akaun sosial rasmi Bylianiesa untuk perkembangan studio dan perkongsian koleksi kraf.",
           en: "Bylianiesa's official social account for studio updates and craft collection highlights.",
         },
-        href: TIKTOK_URL as string | null,
+        href: null as string | null,
         actionLabel: {
           ms: "Lawati TikTok Rasmi",
           en: "Visit Official TikTok",

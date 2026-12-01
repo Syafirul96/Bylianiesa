@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { APPROVED_BAYARCASH_CHANNELS } from "@/lib/bayarcashChannels";
 import type { PaymentTransactionAdminRecord } from "@/lib/orderStorage";
 import { formatSenToMyr } from "@/lib/productEngine";
-import { SectionCard } from "./AdminFieldPrimitives";
+import { ConfirmDialog, SectionCard } from "./AdminFieldPrimitives";
 
 type TxFilter = "all" | "successful" | "pending" | "failed" | "expired";
 
@@ -15,7 +15,11 @@ function channelName(channelId: number | null): string {
   return "Bayarcash";
 }
 
-export function AdminTransactionsSection() {
+export function AdminTransactionsSection({
+  canReconcile = true,
+}: {
+  canReconcile?: boolean;
+}) {
   const [statusFilter, setStatusFilter] = useState<TxFilter>("all");
   const [query, setQuery] = useState("");
   const [transactions, setTransactions] = useState<PaymentTransactionAdminRecord[]>([]);
@@ -23,36 +27,50 @@ export function AdminTransactionsSection() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reconcilingTx, setReconcilingTx] = useState<string | null>(null);
+  const [pendingReconcileTx, setPendingReconcileTx] =
+    useState<PaymentTransactionAdminRecord | null>(null);
   const [selectedTx, setSelectedTx] = useState<PaymentTransactionAdminRecord | null>(null);
 
-  const loadTransactions = useCallback(async (st: TxFilter, q: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const sp = new URLSearchParams({ status: st });
-      if (q.trim()) sp.set("q", q.trim());
-      const res = await fetch(`/api/admin/transactions?${sp.toString()}`, {
-        cache: "no-store",
-      });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        transactions?: PaymentTransactionAdminRecord[];
-        error?: string;
-      };
-      if (!res.ok || !json.ok) {
-        setError(json.error || "Unable to load Bayarcash transactions.");
-        return;
+  const loadTransactions = useCallback(
+    async (st: TxFilter, q: string, signal?: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const sp = new URLSearchParams({ status: st });
+        if (q.trim()) sp.set("q", q.trim());
+        const res = await fetch(`/api/admin/transactions?${sp.toString()}`, {
+          cache: "no-store",
+          signal,
+        });
+        const json = (await res.json()) as {
+          ok?: boolean;
+          transactions?: PaymentTransactionAdminRecord[];
+          error?: string;
+        };
+        if (!res.ok || !json.ok) {
+          setError(json.error || "Unable to load Bayarcash transactions.");
+          return;
+        }
+        setTransactions(Array.isArray(json.transactions) ? json.transactions : []);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError("Network error while loading Bayarcash transactions.");
+      } finally {
+        setLoading(false);
       }
-      setTransactions(Array.isArray(json.transactions) ? json.transactions : []);
-    } catch {
-      setError("Network error while loading Bayarcash transactions.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
-    void loadTransactions(statusFilter, query);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void loadTransactions(statusFilter, query, controller.signal);
+    }, query ? 220 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [statusFilter, query, loadTransactions]);
 
   const handleReconcile = async (tx: PaymentTransactionAdminRecord) => {
@@ -163,7 +181,7 @@ export function AdminTransactionsSection() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
-          <table className="w-full border-collapse text-left text-[13px]">
+          <table className="w-full min-w-[920px] border-collapse text-left text-[13px]">
             <thead>
               <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
                 <th className="px-3.5 py-3">Transaction ID</th>
@@ -216,16 +234,16 @@ export function AdminTransactionsSection() {
                         onClick={() =>
                           setSelectedTx((prev) => (prev?.id === tx.id ? null : tx))
                         }
-                        className="min-h-[36px] rounded-full border border-hairline-silver px-3 text-[12px] font-medium text-ink hover:bg-studio-mist"
+                        className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist"
                       >
                         Inspect
                       </button>
-                      {tx.mappedStatus !== "successful" && (
+                      {canReconcile && tx.mappedStatus !== "successful" && (
                         <button
                           type="button"
                           disabled={reconcilingTx === tx.transactionId}
-                          onClick={() => void handleReconcile(tx)}
-                          className="min-h-[36px] rounded-full border border-ink px-3 text-[12px] font-medium text-ink hover:bg-studio-mist disabled:opacity-45"
+                          onClick={() => setPendingReconcileTx(tx)}
+                          className="min-h-[44px] rounded-full border border-ink px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist disabled:opacity-45"
                         >
                           {reconcilingTx === tx.transactionId
                             ? "Verifying..."
@@ -250,7 +268,7 @@ export function AdminTransactionsSection() {
             <button
               type="button"
               onClick={() => setSelectedTx(null)}
-              className="min-h-[36px] rounded-full border border-steel bg-gallery-white px-3 text-[12px] font-medium text-ink"
+              className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-3.5 text-[12px] font-medium text-ink"
             >
               Close
             </button>
@@ -285,6 +303,26 @@ export function AdminTransactionsSection() {
           </dl>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingReconcileTx !== null}
+        title={`Verify transaction ${pendingReconcileTx?.transactionId ?? ""} via Bayarcash API?`}
+        description={
+          pendingReconcileTx
+            ? `This queries Bayarcash server-to-server for order ${pendingReconcileTx.orderNumber}. If confirmed settled (status 3), the order transitions to PAID and deducts stock atomically.`
+            : ""
+        }
+        confirmLabel="Verify with Bayarcash API"
+        cancelLabel="Cancel"
+        busy={reconcilingTx !== null}
+        onConfirm={() => {
+          if (!pendingReconcileTx) return;
+          const target = pendingReconcileTx;
+          setPendingReconcileTx(null);
+          void handleReconcile(target);
+        }}
+        onCancel={() => setPendingReconcileTx(null)}
+      />
     </SectionCard>
   );
 }

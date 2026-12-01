@@ -172,7 +172,7 @@ export function AdminAnalyticsSection({
               return (
                 <div
                   key={row.day}
-                  className="grid grid-cols-[100px_1fr_auto] items-center gap-3 text-[13px]"
+                  className="flex flex-col gap-1.5 text-[13px] sm:grid sm:grid-cols-[100px_1fr_auto] sm:items-center sm:gap-3"
                 >
                   <span className="font-mono text-[12px] text-slate">{row.day}</span>
                   <div className="h-3 overflow-hidden rounded-full bg-studio-mist">
@@ -201,7 +201,7 @@ export function AdminAnalyticsSection({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[13px]">
+            <table className="w-full min-w-[520px] border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-hairline-silver text-[12px] font-semibold text-slate">
                   <th className="pb-2.5 pr-4">Product</th>

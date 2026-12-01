@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { AdminRole } from "@/lib/adminRbac";
+import { roleHasPermission } from "@/lib/adminRbac";
 import type { CmsContent, CmsStorageStatus } from "@/lib/cmsTypes";
 import type { AdminAnalyticsOverview } from "@/lib/orderStorage";
 import {
@@ -13,16 +15,23 @@ import type { AdminSectionId } from "./adminLabels";
 type DateRangeKey = "today" | "7d" | "30d" | "month" | "custom";
 
 export function AdminOverviewSection({
+  role,
   draft,
   storage,
   initialAnalytics,
   onNavigate,
 }: {
+  role: AdminRole;
   draft: CmsContent;
   storage: CmsStorageStatus;
   initialAnalytics?: AdminAnalyticsOverview;
   onNavigate: (section: AdminSectionId) => void;
 }) {
+  const canReadAnalytics = roleHasPermission(role, "analytics:read");
+  const canInventory = roleHasPermission(role, "inventory:write");
+  const canOrders = roleHasPermission(role, "orders:read");
+  const canProducts = roleHasPermission(role, "products:write");
+  const canTransactions = roleHasPermission(role, "transactions:read");
   const [range, setRange] = useState<DateRangeKey>("30d");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
@@ -65,12 +74,13 @@ export function AdminOverviewSection({
   );
 
   useEffect(() => {
-    if (!initialAnalytics) {
+    if (canReadAnalytics && !initialAnalytics) {
       void fetchAnalytics("30d");
     }
-  }, [initialAnalytics, fetchAnalytics]);
+  }, [canReadAnalytics, initialAnalytics, fetchAnalytics]);
 
   const handleRangeSelect = (next: DateRangeKey) => {
+    if (!canReadAnalytics) return;
     setRange(next);
     if (next !== "custom") {
       void fetchAnalytics(next);
@@ -240,35 +250,42 @@ export function AdminOverviewSection({
           </span>
         </div>
         <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate("inventory")}
-            className="text-[13px] font-medium text-apple-blue hover:underline"
-          >
-            Manage Inventory
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate("analytics")}
-            className="text-[13px] font-medium text-apple-blue hover:underline"
-          >
-            View Analytics
-          </button>
+          {canInventory && (
+            <button
+              type="button"
+              onClick={() => onNavigate("inventory")}
+              className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-apple-blue hover:underline"
+            >
+              Manage Inventory
+            </button>
+          )}
+          {canReadAnalytics && (
+            <button
+              type="button"
+              onClick={() => onNavigate("analytics")}
+              className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-apple-blue hover:underline"
+            >
+              View Analytics
+            </button>
+          )}
         </div>
       </div>
 
       {/* Recent Orders & Best-Selling Products */}
+      {canReadAnalytics && (
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <section className="rounded-[24px] border border-hairline-silver bg-gallery-white p-5 xl:col-span-7">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px] font-semibold text-ink">Recent Orders</h2>
-            <button
-              type="button"
-              onClick={() => onNavigate("orders")}
-              className="text-[13px] font-medium text-apple-blue hover:underline"
-            >
-              All orders
-            </button>
+            {canOrders && (
+              <button
+                type="button"
+                onClick={() => onNavigate("orders")}
+                className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-apple-blue hover:underline"
+              >
+                All orders
+              </button>
+            )}
           </div>
 
           {!analytics || analytics.recentOrders.length === 0 ? (
@@ -277,7 +294,7 @@ export function AdminOverviewSection({
             </p>
           ) : (
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[13px]">
+              <table className="w-full min-w-[520px] border-collapse text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-hairline-silver text-[12px] font-semibold text-slate">
                     <th className="pb-2.5 pr-3">Order</th>
@@ -310,13 +327,15 @@ export function AdminOverviewSection({
         <section className="rounded-[24px] border border-hairline-silver bg-gallery-white p-5 xl:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px] font-semibold text-ink">Best-Selling Products</h2>
-            <button
-              type="button"
-              onClick={() => onNavigate("products")}
-              className="text-[13px] font-medium text-apple-blue hover:underline"
-            >
-              Manage products
-            </button>
+            {canProducts && (
+              <button
+                type="button"
+                onClick={() => onNavigate("products")}
+                className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-apple-blue hover:underline"
+              >
+                Manage products
+              </button>
+            )}
           </div>
 
           {!analytics || analytics.bestSellingProducts.length === 0 ? (
@@ -345,8 +364,10 @@ export function AdminOverviewSection({
           )}
         </section>
       </div>
+      )}
 
       {/* Recent Bayarcash Transactions */}
+      {canTransactions && (
       <section className="rounded-[24px] border border-hairline-silver bg-gallery-white p-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[17px] font-semibold text-ink">
@@ -355,7 +376,7 @@ export function AdminOverviewSection({
           <button
             type="button"
             onClick={() => onNavigate("transactions")}
-            className="text-[13px] font-medium text-apple-blue hover:underline"
+            className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-apple-blue hover:underline"
           >
             All transactions
           </button>
@@ -367,7 +388,7 @@ export function AdminOverviewSection({
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[13px]">
+            <table className="w-full min-w-[600px] border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-hairline-silver text-[12px] font-semibold text-slate">
                   <th className="pb-2.5 pr-3">Transaction ID</th>
@@ -400,6 +421,7 @@ export function AdminOverviewSection({
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }

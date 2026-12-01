@@ -29,7 +29,12 @@ export function shouldBypassMaintenance(pathname: string): boolean {
   if (!pathname) return true;
   if (BYPASS_EXACT.has(pathname)) return true;
   for (const prefix of BYPASS_PREFIXES) {
-    if (pathname === prefix || pathname.startsWith(prefix)) {
+    if (
+      pathname === prefix ||
+      (prefix.endsWith("/")
+        ? pathname.startsWith(prefix)
+        : pathname.startsWith(`${prefix}/`))
+    ) {
       return true;
     }
   }

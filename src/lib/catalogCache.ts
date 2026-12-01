@@ -24,15 +24,27 @@ function resolveUpstashCredentials(): { url: string; token: string } | null {
       .replace(/^["']+|["']+$/g, "")
       .replace(/\s+/g, "");
     if (url && token) {
-      return { url, token };
+      try {
+        const parsed = new URL(url);
+        const isLocalHttp =
+          parsed.protocol === "http:" &&
+          (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost");
+        if (parsed.protocol === "https:" || isLocalHttp) {
+          return { url, token };
+        }
+      } catch {
+        continue;
+      }
     }
   }
   return null;
 }
 
-async function runRedisCommand(command: string[]): Promise<unknown> {
+async function runRedisCommandChecked(
+  command: string[]
+): Promise<{ ok: true; result: unknown } | { ok: false }> {
   const creds = resolveUpstashCredentials();
-  if (!creds) return null;
+  if (!creds) return { ok: false };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CACHE_TIMEOUT_MS);
@@ -47,14 +59,19 @@ async function runRedisCommand(command: string[]): Promise<unknown> {
       cache: "no-store",
       signal: controller.signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { ok: false };
     const body = (await res.json()) as { result?: unknown };
-    return body.result ?? null;
+    return { ok: true, result: body.result ?? null };
   } catch {
-    return null;
+    return { ok: false };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function runRedisCommand(command: string[]): Promise<unknown> {
+  const checked = await runRedisCommandChecked(command);
+  return checked.ok ? checked.result : null;
 }
 
 export async function getCatalogCacheVersion(): Promise<string> {
@@ -103,7 +120,7 @@ export async function acquireShortLock(
 ): Promise<boolean> {
   const creds = resolveUpstashCredentials();
   if (!creds) return true;
-  const res = await runRedisCommand([
+  const checked = await runRedisCommandChecked([
     "SET",
     key,
     "1",
@@ -111,7 +128,9 @@ export async function acquireShortLock(
     "EX",
     String(Math.max(5, Math.min(120, ttlSeconds))),
   ]);
-  return res === "OK";
+  // Fail open on Redis transport/outage errors so PostgreSQL UNIQUE index remains authoritative
+  if (!checked.ok) return true;
+  return checked.result === "OK";
 }
 
 export async function releaseShortLock(key: string): Promise<void> {

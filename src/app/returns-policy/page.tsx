@@ -4,7 +4,7 @@ import { PolicyDocumentClient } from "@/components/PolicyDocumentClient";
 export const metadata: Metadata = {
   title: "Polisi Pemulangan & Bayaran Balik",
   description:
-    "Draf panduan pemulangan barang rosak, kesilapan pesanan, dan permintaan bayaran balik Bylianiesa.",
+    "Panduan pemulangan barang rosak, kesilapan pesanan, dan permintaan bayaran balik Bylianiesa.",
   alternates: {
     canonical: "/returns-policy",
   },
@@ -17,8 +17,8 @@ export default function ReturnsPolicyPage() {
       kickerEn="Returns & Refund Policy"
       titleMs="Pemulangan & Bayaran Balik"
       titleEn="Returns & Refunds"
-      introMs="Draf panduan untuk melaporkan item rosak, item tidak lengkap, atau pertanyaan bayaran balik."
-      introEn="Draft guide for reporting damaged items, order discrepancies, or refund inquiries."
+      introMs="Panduan untuk melaporkan item rosak, item tidak lengkap, atau pertanyaan bayaran balik pesanan Bylianiesa."
+      introEn="Guide for reporting damaged items, order discrepancies, or refund inquiries for Bylianiesa orders."
       sections={[
         {
           headingMs: "1. Laporan Item Rosak atau Tidak Tepat",

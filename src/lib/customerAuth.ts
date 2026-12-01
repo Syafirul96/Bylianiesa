@@ -136,6 +136,13 @@ function hydrateCustomerProfile(row: Record<string, unknown>): CustomerProfile {
   };
 }
 
+export async function getCurrentCustomerSessionId(): Promise<string | null> {
+  if (!isCustomerAuthConfigured()) return null;
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(CUSTOMER_SESSION_COOKIE)?.value;
+  return verifySignedCustomerSessionCookie(raw);
+}
+
 export async function getAuthenticatedCustomer(): Promise<CustomerProfile | null> {
   if (!isCustomerAuthConfigured()) return null;
   const cookieStore = await cookies();

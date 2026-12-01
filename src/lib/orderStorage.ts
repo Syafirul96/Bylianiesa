@@ -891,17 +891,17 @@ export async function updateOrderTrackingDetails(
 
 export async function listOrdersForCustomer(
   customerId: string,
-  customerEmail: string
+  _customerEmail?: string
 ): Promise<Array<Omit<OrderRecord, "accessToken">>> {
+  void _customerEmail;
   await syncExpiredPendingOrders();
   const neonUrl = getNeonConnectionString();
   if (!neonUrl) return [];
   const sql = await ensureNeonSchema(neonUrl);
-  const email = customerEmail.trim().toLowerCase();
 
   const orderRows = (await sql`
     SELECT * FROM orders
-    WHERE customer_id = ${customerId} OR LOWER(customer_email) = ${email}
+    WHERE customer_id = ${customerId}
     ORDER BY created_at DESC
     LIMIT 100
   `) as Record<string, unknown>[];

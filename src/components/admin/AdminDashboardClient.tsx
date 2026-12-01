@@ -25,6 +25,7 @@ import { AdminCustomersSection } from "./AdminCustomersSection";
 import { ConfirmDialog } from "./AdminFieldPrimitives";
 import { AdminInventorySection } from "./AdminInventorySection";
 import { AdminLandingSection } from "./AdminLandingSection";
+import { AdminMediaSection } from "./AdminMediaSection";
 import { AdminOrdersSection } from "./AdminOrdersSection";
 import { AdminOverviewSection } from "./AdminOverviewSection";
 import { AdminPaymentSection } from "./AdminPaymentSection";
@@ -38,19 +39,21 @@ import { AdminUsersSection } from "./AdminUsersSection";
 const SECTION_REQUIRED_PERMISSION: Record<AdminSectionId, AdminPermission> = {
   overview: "dashboard:read",
   analytics: "analytics:read",
+  health: "system:read",
   products: "products:write",
   categories: "categories:write",
   inventory: "inventory:write",
   orders: "orders:read",
   customers: "customers:read",
   transactions: "transactions:read",
+  payment: "payment_settings:read",
   shipping: "shipping:write",
   promotions: "promotions:write",
   website: "content:write",
-  payment: "payment_settings:read",
+  media: "products:write",
   users: "users:manage",
-  health: "system:read",
   activity: "system:read",
+  backup: "storage:manage",
 };
 
 export function AdminDashboardClient({
@@ -85,7 +88,6 @@ export function AdminDashboardClient({
   );
   const [activeSection, setActiveSection] = useState<AdminSectionId>("overview");
   const [websiteSubTab, setWebsiteSubTab] = useState<"home" | "contact">("home");
-  const [activitySubTab, setActivitySubTab] = useState<"logs" | "backup">("logs");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -165,7 +167,7 @@ export function AdminDashboardClient({
   }> = [
     {
       title: ADMIN_LABELS.navGroups.overview,
-      items: ["overview", "analytics"],
+      items: ["overview", "analytics", "health"],
     },
     {
       title: ADMIN_LABELS.navGroups.commerce,
@@ -173,15 +175,19 @@ export function AdminDashboardClient({
     },
     {
       title: ADMIN_LABELS.navGroups.payments,
-      items: ["transactions"],
+      items: ["transactions", "payment"],
     },
     {
       title: ADMIN_LABELS.navGroups.operations,
       items: ["shipping", "promotions"],
     },
     {
+      title: ADMIN_LABELS.navGroups.content,
+      items: ["website", "media"],
+    },
+    {
       title: ADMIN_LABELS.navGroups.system,
-      items: ["website", "payment", "users", "health", "activity"],
+      items: ["users", "activity", "backup"],
     },
   ];
 
@@ -325,7 +331,7 @@ export function AdminDashboardClient({
                   type="button"
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => navigateSection(sectionId)}
-                  className={`flex min-h-[42px] w-full items-center justify-between rounded-[10px] px-3 text-left text-[13px] transition-colors ${
+                  className={`flex min-h-[44px] w-full items-center justify-between rounded-[10px] px-3 text-left text-[13px] transition-colors ${
                     isActive
                       ? "bg-ink font-semibold text-gallery-white"
                       : "font-medium text-ink hover:bg-studio-mist"
@@ -349,15 +355,15 @@ export function AdminDashboardClient({
 
       {/* Sticky Top Header */}
       <header className="sticky top-0 z-30 border-b border-hairline-silver bg-gallery-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="mx-auto flex min-h-[56px] max-w-[1440px] items-center justify-between gap-2 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               ref={mobileMenuTriggerRef}
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-controls="admin-mobile-drawer"
-              className="inline-flex min-h-[40px] items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[13px] font-medium text-ink lg:hidden"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[13px] font-medium text-ink lg:hidden"
             >
               {mobileMenuOpen ? "Close" : "Menu"}
             </button>
@@ -373,13 +379,13 @@ export function AdminDashboardClient({
             </Link>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {isDirty ? (
               <>
                 <button
                   type="button"
                   onClick={() => setDiscardConfirmOpen(true)}
-                  className="hidden min-h-[40px] items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist sm:inline-flex"
+                  className="hidden min-h-[44px] items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist sm:inline-flex"
                 >
                   {ADMIN_LABELS.discardChanges}
                 </button>
@@ -387,7 +393,7 @@ export function AdminDashboardClient({
                   type="button"
                   disabled={saving}
                   onClick={() => void handleSave()}
-                  className="inline-flex min-h-[40px] items-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium text-gallery-white hover:bg-apple-blue disabled:opacity-50"
+                  className="hidden min-h-[44px] items-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium text-gallery-white hover:bg-apple-blue disabled:opacity-50 sm:inline-flex"
                 >
                   {saving ? ADMIN_LABELS.saving : ADMIN_LABELS.saveChanges}
                 </button>
@@ -402,7 +408,7 @@ export function AdminDashboardClient({
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden min-h-[40px] items-center rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist sm:inline-flex"
+              className="hidden min-h-[44px] items-center rounded-full border border-hairline-silver bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist sm:inline-flex"
             >
               {ADMIN_LABELS.viewStorefront}
             </Link>
@@ -411,12 +417,38 @@ export function AdminDashboardClient({
               type="button"
               disabled={signingOut}
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-[40px] items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist"
             >
               {ADMIN_LABELS.logout}
             </button>
           </div>
         </div>
+
+        {/* Mobile Unsaved Draft Bar (ensures Discard & Save stay accessible on 360px phones) */}
+        {isDirty && (
+          <div className="flex items-center justify-between gap-2 border-t border-hairline-silver bg-paper-frost px-4 py-2 sm:hidden">
+            <span className="text-[12px] font-medium text-launch-orange">
+              {ADMIN_LABELS.unsavedBadge}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDiscardConfirmOpen(true)}
+                className="inline-flex min-h-[44px] items-center rounded-full border border-steel bg-gallery-white px-3.5 text-[12px] font-medium text-ink"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleSave()}
+                className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-4 text-[12px] font-medium text-gallery-white disabled:opacity-50"
+              >
+                {saving ? ADMIN_LABELS.saving : ADMIN_LABELS.saveShort}
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Mobile Navigation Drawer */}
@@ -433,9 +465,28 @@ export function AdminDashboardClient({
             id="admin-mobile-drawer"
             ref={mobileDrawerRef}
             aria-label="Admin navigation"
-            className="relative z-10 h-full w-72 overflow-y-auto border-r border-hairline-silver bg-gallery-white p-4"
+            className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col justify-between overflow-y-auto border-r border-hairline-silver bg-gallery-white p-4"
           >
-            {renderSidebarNav(true)}
+            <div>
+              <div className="mb-4 border-b border-hairline-silver pb-3">
+                <p className="text-[12px] font-semibold text-ink">{username}</p>
+                <p className="text-[11px] capitalize text-slate">
+                  {role.replace("_", " ")}
+                </p>
+              </div>
+              {renderSidebarNav(true)}
+            </div>
+            <div className="mt-6 border-t border-hairline-silver pt-4">
+              <Link
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-hairline-silver bg-studio-mist px-4 text-[13px] font-medium text-ink"
+              >
+                {ADMIN_LABELS.viewStorefront}
+              </Link>
+            </div>
           </aside>
         </div>
       )}
@@ -492,8 +543,9 @@ export function AdminDashboardClient({
             </div>
           )}
 
-          {activeSection === "overview" && (
+          {activeSection === "overview" && canAccessSection("overview") && (
             <AdminOverviewSection
+              role={role}
               draft={draft}
               storage={storage}
               initialAnalytics={initialAnalytics}
@@ -501,52 +553,73 @@ export function AdminDashboardClient({
             />
           )}
 
-          {activeSection === "analytics" && (
+          {activeSection === "analytics" && canAccessSection("analytics") && (
             <AdminAnalyticsSection initialAnalytics={initialAnalytics} />
           )}
 
-          {activeSection === "products" && (
+          {activeSection === "health" && canAccessSection("health") && (
+            <AdminSystemHealthSection />
+          )}
+
+          {activeSection === "products" && canAccessSection("products") && (
             <AdminProductsSection
               draft={draft}
               onChange={setDraft}
               initialCategories={categories}
+              canEditContent={roleHasPermission(role, "content:write")}
             />
           )}
 
-          {activeSection === "categories" && (
+          {activeSection === "categories" && canAccessSection("categories") && (
             <AdminCategoriesPanel
               categories={categories}
               onCategoriesSaved={setCategories}
             />
           )}
 
-          {activeSection === "inventory" && (
+          {activeSection === "inventory" && canAccessSection("inventory") && (
             <AdminInventorySection draft={draft} onChange={setDraft} />
           )}
 
-          {activeSection === "orders" && <AdminOrdersSection />}
+          {activeSection === "orders" && canAccessSection("orders") && (
+            <AdminOrdersSection canWrite={roleHasPermission(role, "orders:write")} />
+          )}
 
-          {activeSection === "customers" && <AdminCustomersSection />}
+          {activeSection === "customers" && canAccessSection("customers") && (
+            <AdminCustomersSection />
+          )}
 
-          {activeSection === "transactions" && <AdminTransactionsSection />}
+          {activeSection === "transactions" && canAccessSection("transactions") && (
+            <AdminTransactionsSection
+              canReconcile={roleHasPermission(role, "transactions:reconcile")}
+            />
+          )}
 
-          {activeSection === "shipping" && (
+          {activeSection === "payment" && canAccessSection("payment") && (
+            <AdminPaymentSection bayarcashStatus={initialBayarcash} />
+          )}
+
+          {activeSection === "shipping" && canAccessSection("shipping") && (
             <AdminShippingSection initialConfig={initialShipping} />
           )}
 
-          {activeSection === "promotions" && (
+          {activeSection === "promotions" && canAccessSection("promotions") && (
             <AdminPromotionsSection draft={draft} onChange={setDraft} />
           )}
 
-          {activeSection === "website" && (
+          {activeSection === "website" && canAccessSection("website") && (
             <div className="space-y-5">
-              <div role="tablist" aria-label="Website settings tabs" className="flex gap-2">
+              <div
+                role="tablist"
+                aria-label="CMS content tabs"
+                className="flex flex-wrap gap-2"
+              >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={websiteSubTab === "home"}
                   onClick={() => setWebsiteSubTab("home")}
-                  className={`min-h-[42px] rounded-full px-4 text-[13px] font-medium ${
+                  className={`min-h-[44px] rounded-full px-4 text-[13px] font-medium ${
                     websiteSubTab === "home"
                       ? "bg-ink text-gallery-white"
                       : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
@@ -559,7 +632,7 @@ export function AdminDashboardClient({
                   role="tab"
                   aria-selected={websiteSubTab === "contact"}
                   onClick={() => setWebsiteSubTab("contact")}
-                  className={`min-h-[42px] rounded-full px-4 text-[13px] font-medium ${
+                  className={`min-h-[44px] rounded-full px-4 text-[13px] font-medium ${
                     websiteSubTab === "contact"
                       ? "bg-ink text-gallery-white"
                       : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
@@ -582,69 +655,36 @@ export function AdminDashboardClient({
             </div>
           )}
 
-          {activeSection === "payment" && canAccessSection("payment") && (
-            <AdminPaymentSection bayarcashStatus={initialBayarcash} />
+          {activeSection === "media" && canAccessSection("media") && (
+            <AdminMediaSection
+              canDelete={roleHasPermission(role, "content:write")}
+            />
           )}
 
           {activeSection === "users" && canAccessSection("users") && (
-            <AdminUsersSection />
-          )}
-
-          {activeSection === "health" && canAccessSection("health") && (
-            <AdminSystemHealthSection />
+            <AdminUsersSection currentUsername={username} />
           )}
 
           {activeSection === "activity" && canAccessSection("activity") && (
-            <div className="space-y-5">
-              <div role="tablist" aria-label="System tabs" className="flex gap-2">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activitySubTab === "logs"}
-                  onClick={() => setActivitySubTab("logs")}
-                  className={`min-h-[42px] rounded-full px-4 text-[13px] font-medium ${
-                    activitySubTab === "logs"
-                      ? "bg-ink text-gallery-white"
-                      : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
-                  }`}
-                >
-                  Activity Logs
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activitySubTab === "backup"}
-                  onClick={() => setActivitySubTab("backup")}
-                  className={`min-h-[42px] rounded-full px-4 text-[13px] font-medium ${
-                    activitySubTab === "backup"
-                      ? "bg-ink text-gallery-white"
-                      : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
-                  }`}
-                >
-                  Storage &amp; Backup
-                </button>
-              </div>
+            <AdminActivitySection />
+          )}
 
-              {activitySubTab === "logs" ? (
-                <AdminActivitySection />
-              ) : (
-                <AdminBackupSection
-                  draft={draft}
-                  storage={storage}
-                  onStorageChange={setStorage}
-                  onImportDraft={(next) => {
-                    setDraft(next);
-                    setStatusNotice({
-                      type: "ok",
-                      message:
-                        "JSON backup loaded into draft. Click Save Changes to publish.",
-                    });
-                  }}
-                  onResetToDefaults={handleResetToDefaults}
-                  resetting={resetting}
-                />
-              )}
-            </div>
+          {activeSection === "backup" && canAccessSection("backup") && (
+            <AdminBackupSection
+              draft={draft}
+              storage={storage}
+              onStorageChange={setStorage}
+              onImportDraft={(next) => {
+                setDraft(next);
+                setStatusNotice({
+                  type: "ok",
+                  message:
+                    "JSON backup loaded into draft. Click Save Changes to publish.",
+                });
+              }}
+              onResetToDefaults={handleResetToDefaults}
+              resetting={resetting}
+            />
           )}
         </main>
       </div>

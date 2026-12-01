@@ -414,7 +414,7 @@ export function AdminBackupSection({
 
       <SectionCard
         title="Export & Import JSON Configuration"
-        description="Download a full backup of all copy, products, and QR payment settings in a single JSON file."
+        description="Download a full backup of all storefront copy, products, and CMS settings in a single JSON file."
       >
         <div className="flex flex-wrap gap-3">
           <button

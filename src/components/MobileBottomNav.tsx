@@ -10,8 +10,12 @@ export function MobileBottomNav() {
   const { lang } = useLanguage();
   const { hydrated, totalQuantity, openDrawer } = useCart();
 
-  // Keep checkout flow focused without distracting bottom bar
-  if (pathname?.startsWith("/checkout") || pathname?.startsWith("/admin")) {
+  // Keep checkout and maintenance flows focused without distracting bottom bar
+  if (
+    pathname?.startsWith("/checkout") ||
+    pathname?.startsWith("/admin") ||
+    pathname === "/maintenance"
+  ) {
     return null;
   }
 
@@ -23,7 +27,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={lang === "ms" ? "Navigasi bawah mudah alih" : "Mobile bottom navigation"}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline-silver bg-gallery-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline-silver bg-gallery-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <div className="mx-auto grid h-16 max-w-[600px] grid-cols-5 items-center px-1">
         <Link

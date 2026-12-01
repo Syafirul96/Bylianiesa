@@ -40,10 +40,17 @@ export function AdminInventorySection({
       const data = (await res.json()) as {
         ok?: boolean;
         movements?: InventoryMovementRecord[];
+        error?: string;
       };
-      if (res.ok && data.ok && Array.isArray(data.movements)) {
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Unable to load stock movement history.");
+        return;
+      }
+      if (Array.isArray(data.movements)) {
         setMovements(data.movements);
       }
+    } catch {
+      setError("Network error while loading stock movement history.");
     } finally {
       setLoadingLogs(false);
     }

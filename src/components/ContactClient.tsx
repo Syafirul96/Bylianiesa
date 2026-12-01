@@ -265,7 +265,7 @@ export function ContactClient() {
                   </p>
                   {channel.href && channel.actionLabel && (
                     <div className="mt-3.5">
-                      {isExternalHttpUrl(channel.href) ? (
+                      {isExternalHttpUrl(channel.href) || channel.href.startsWith("/go/") ? (
                         <a
                           href={channel.href}
                           target="_blank"

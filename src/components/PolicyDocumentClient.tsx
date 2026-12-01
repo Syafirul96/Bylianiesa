@@ -17,7 +17,7 @@ export function PolicyDocumentClient({
   titleEn,
   introMs,
   introEn,
-  draftNotice = true,
+  draftNotice = false,
   sections,
 }: {
   kickerMs: string;

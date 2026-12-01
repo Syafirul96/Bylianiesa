@@ -7,6 +7,7 @@ import { CartProvider } from "@/context/CartContext";
 import { StorefrontPrefsProvider } from "@/context/StorefrontPrefsContext";
 import { StorefrontShell } from "@/components/StorefrontShell";
 import { getCmsContent } from "@/lib/cmsStorage";
+import { sanitizeCmsForPublicStorefront } from "@/lib/cmsValidation";
 import { getCanonicalSiteUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getCanonicalSiteUrl();
-  const cms = await getCmsContent();
+  const cms = sanitizeCmsForPublicStorefront(await getCmsContent());
   const titleDefault = cms.seo.siteTitleDefault.ms;
   const description = cms.seo.siteDescription.ms;
   const ogImage = cms.seo.ogImage;
@@ -78,7 +79,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cms = await getCmsContent();
+  const cms = sanitizeCmsForPublicStorefront(await getCmsContent());
 
   return (
     <html lang="ms" className={plusJakartaSans.variable}>

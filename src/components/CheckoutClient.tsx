@@ -179,7 +179,13 @@ export function CheckoutClient() {
     try {
       const qs = new URLSearchParams(window.location.search);
       const urlCoupon = qs.get("coupon");
-      if (urlCoupon) setCouponInput(urlCoupon.toUpperCase());
+      if (urlCoupon) {
+        const cleaned = urlCoupon.trim().toUpperCase();
+        if (cleaned) {
+          setCouponInput(cleaned);
+          pendingUrlCouponRef.current = cleaned;
+        }
+      }
     } catch {
       // ignore
     }
@@ -187,6 +193,14 @@ export function CheckoutClient() {
       active = false;
     };
   }, []);
+
+  const pendingUrlCouponRef = useRef<string | null>(null);
+
+  // Clear stale coupon if cart subtotal or item count changes
+  useEffect(() => {
+    setAppliedCoupon(null);
+    setCouponError(null);
+  }, [currentSubtotal, storedItems.length]);
 
   // Reset shipping quote and regenerate idempotency key when order payload meaningfully changes
   useEffect(() => {
@@ -202,8 +216,8 @@ export function CheckoutClient() {
     appliedCoupon?.code,
   ]);
 
-  const handleApplyCoupon = async () => {
-    const code = couponInput.trim().toUpperCase();
+  const handleApplyCoupon = async (overrideCode?: string) => {
+    const code = (overrideCode ?? couponInput).trim().toUpperCase();
     if (!code) return;
     setCouponLoading(true);
     setCouponError(null);
@@ -311,6 +325,29 @@ export function CheckoutClient() {
     Boolean(validatedCart?.valid) &&
     (validatedCart?.validItemCount ?? 0) > 0;
 
+  // Auto-apply coupon carried over from /cart?coupon=... once cart is validated
+  useEffect(() => {
+    const code = pendingUrlCouponRef.current;
+    if (!code || !hasValidCart) return;
+    pendingUrlCouponRef.current = null;
+    void handleApplyCoupon(code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasValidCart]);
+
+  const payDisabledReason = !hasValidCart
+    ? lang === "ms"
+      ? "Selesaikan semakan troli terlebih dahulu."
+      : "Resolve bag items before paying."
+    : !shippingQuote
+      ? lang === "ms"
+        ? "Sila pilih negeri atau poskod dan tekan Kira Kadar Penghantaran dahulu."
+        : "Select your state or postcode and click Calculate Shipping first."
+      : !bayarcashConfigured || selectedChannelId === null
+        ? lang === "ms"
+          ? "Pilih saluran pembayaran Bayarcash yang tersedia."
+          : "Select an available Bayarcash payment channel."
+        : null;
+
   const canPay =
     hasValidCart &&
     bayarcashConfigured &&
@@ -391,7 +428,7 @@ export function CheckoutClient() {
 
   return (
     <div className="bg-gallery-white">
-      <section className="mx-auto max-w-[1160px] px-4 pb-16 pt-10 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-[1160px] px-4 pb-16 pt-10 sm:px-6 sm:pt-14 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="type-kicker text-ink">
@@ -436,7 +473,19 @@ export function CheckoutClient() {
           })}
         </ol>
 
-        {hydrated && storedItems.length === 0 ? (
+        {!hydrated ? (
+          <div aria-busy="true" className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div className="space-y-4 rounded-[28px] border border-hairline-silver bg-studio-mist p-6 lg:col-span-7">
+              <div className="h-5 w-1/3 rounded bg-control-gray" />
+              <div className="h-11 w-full rounded bg-control-gray" />
+              <div className="h-11 w-full rounded bg-control-gray" />
+            </div>
+            <div className="space-y-4 rounded-[28px] border border-hairline-silver bg-studio-mist p-6 lg:col-span-5">
+              <div className="h-5 w-1/2 rounded bg-control-gray" />
+              <div className="h-12 w-full rounded bg-control-gray" />
+            </div>
+          </div>
+        ) : storedItems.length === 0 ? (
           <div className="mt-8 rounded-[28px] border border-hairline-silver bg-studio-mist px-6 py-14 text-center">
             <p className="text-[20px] font-semibold text-ink">
               {lang === "ms" ? "Troli beli-belah anda kosong" : "Your bag is empty"}
@@ -511,7 +560,7 @@ export function CheckoutClient() {
                   ) : (
                     <Link
                       href="/account"
-                      className="text-[12px] font-medium text-apple-blue underline-offset-4 hover:underline"
+                      className="inline-flex min-h-[44px] items-center text-[13px] font-medium text-apple-blue underline-offset-4 hover:underline"
                     >
                       {lang === "ms" ? "Log masuk akaun (pilihan)" : "Sign in (optional)"}
                     </Link>
@@ -537,7 +586,7 @@ export function CheckoutClient() {
                             setShippingState(addr.state);
                             setShippingPostcode(addr.postcode);
                           }}
-                          className="min-h-[40px] rounded-full border border-hairline-silver bg-studio-mist px-3.5 text-[12px] font-medium text-ink hover:border-steel"
+                          className="min-h-[44px] rounded-full border border-hairline-silver bg-studio-mist px-3.5 text-[12px] font-medium text-ink hover:border-steel"
                         >
                           {`${addr.label} (${addr.postcode} ${addr.city})`}
                         </button>
@@ -817,8 +866,8 @@ export function CheckoutClient() {
                     </p>
                     <p className="mt-1.5 text-[13px] leading-relaxed text-slate">
                       {lang === "ms"
-                        ? "Saluran FPX dan DuitNow akan dipaparkan secara automatik selepas akaun Bayarcash peniaga dikonfigurasi pada pelayan."
-                        : "FPX and DuitNow payment options appear automatically once server-side Bayarcash merchant credentials are configured."}
+                        ? "Pilihan pembayaran FPX dan DuitNow akan tersedia sebaik sahaja pembayaran dalam talian diaktifkan oleh studio."
+                        : "FPX and DuitNow payment options become available as soon as online payment settlement is activated by the studio."}
                     </p>
                   </div>
                 ) : (
@@ -937,14 +986,14 @@ export function CheckoutClient() {
                     type="text"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                    placeholder="BYL10"
-                    className="min-h-[44px] flex-1 rounded-[10px] border border-steel bg-gallery-white px-3.5 font-mono text-[13px] uppercase text-ink placeholder:text-slate"
+                    placeholder={lang === "ms" ? "Masukkan kod" : "Enter code"}
+                    className="min-h-[46px] flex-1 rounded-[10px] border border-steel bg-gallery-white px-3.5 font-mono text-[13px] uppercase text-ink placeholder:text-slate"
                   />
                   <button
                     type="button"
                     disabled={couponLoading || !couponInput.trim() || !hasValidCart}
                     onClick={() => void handleApplyCoupon()}
-                    className="min-h-[44px] shrink-0 rounded-full border border-ink bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-control-gray disabled:opacity-45"
+                    className="min-h-[46px] shrink-0 rounded-full border border-ink bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-control-gray disabled:opacity-45"
                   >
                     {couponLoading ? "..." : lang === "ms" ? "Guna" : "Apply"}
                   </button>
@@ -955,7 +1004,7 @@ export function CheckoutClient() {
                   </p>
                 )}
                 {appliedCoupon && (
-                  <div className="flex items-center justify-between gap-2 rounded-[10px] border border-hairline-silver bg-gallery-white px-3 py-2 text-[12px]">
+                  <div className="flex items-center justify-between gap-2 rounded-[10px] border border-hairline-silver bg-gallery-white px-3 py-1 text-[12px]">
                     <span className="font-semibold text-ink">
                       {`${appliedCoupon.code} (-${formatSenToMyr(appliedCoupon.discountSen)})`}
                     </span>
@@ -965,7 +1014,7 @@ export function CheckoutClient() {
                         setAppliedCoupon(null);
                         setCouponInput("");
                       }}
-                      className="text-slate hover:text-launch-orange"
+                      className="inline-flex min-h-[44px] items-center px-2 text-slate hover:text-launch-orange"
                     >
                       {lang === "ms" ? "Buang" : "Remove"}
                     </button>
@@ -1069,10 +1118,16 @@ export function CheckoutClient() {
                     : "Pay Now with Bayarcash"}
               </button>
 
+              {!canPay && !submitting && payDisabledReason && (
+                <p className="mt-3 text-[12px] font-medium text-slate">
+                  {payDisabledReason}
+                </p>
+              )}
+
               <p className="mt-3 text-[12px] leading-relaxed text-slate">
                 {lang === "ms"
-                  ? "Pembayaran disahkan secara automatik oleh pelayan Bayarcash. Tempoh pautan bayaran sah selama 30 minit."
-                  : "Payments are verified authoritatively by Bayarcash callbacks. Checkout payment links remain valid for 30 minutes."}
+                  ? "Pembayaran disahkan secara automatik melalui Bayarcash. Tempoh pautan bayaran sah selama 30 minit."
+                  : "Payments are verified automatically through Bayarcash. Checkout payment links remain valid for 30 minutes."}
               </p>
             </aside>
           </form>

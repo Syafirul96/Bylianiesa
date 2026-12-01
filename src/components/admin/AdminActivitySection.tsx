@@ -63,7 +63,7 @@ export function AdminActivitySection() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
-          <table className="w-full border-collapse text-left text-[13px]">
+          <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
             <thead>
               <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
                 <th className="px-4 py-3">Timestamp</th>
@@ -74,25 +74,34 @@ export function AdminActivitySection() {
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline-silver bg-gallery-white">
-              {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-paper-frost">
-                  <td className="px-4 py-3 text-[12px] tabular-nums text-slate">
-                    {new Date(log.createdAt).toLocaleString("en-MY")}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-ink">{log.actor}</td>
-                  <td className="px-4 py-3 font-mono text-[12px] text-ink">
-                    {log.action}
-                  </td>
-                  <td className="px-4 py-3 text-slate">
-                    {`${log.targetType}${log.targetId ? `: ${log.targetId}` : ""}`}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-slate">
-                    {Object.keys(log.details).length > 0
-                      ? JSON.stringify(log.details)
-                      : "-"}
-                  </td>
-                </tr>
-              ))}
+              {logs.map((log) => {
+                const detailStr =
+                  Object.keys(log.details).length > 0
+                    ? JSON.stringify(log.details)
+                    : "-";
+                return (
+                  <tr key={log.id} className="hover:bg-paper-frost">
+                    <td className="whitespace-nowrap px-4 py-3 text-[12px] tabular-nums text-slate">
+                      {new Date(log.createdAt).toLocaleString("en-MY")}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
+                      {log.actor}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] text-ink">
+                      {log.action}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate">
+                      {`${log.targetType}${log.targetId ? `: ${log.targetId}` : ""}`}
+                    </td>
+                    <td
+                      title={detailStr}
+                      className="max-w-[320px] truncate px-4 py-3 font-mono text-[11px] text-slate"
+                    >
+                      {detailStr}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

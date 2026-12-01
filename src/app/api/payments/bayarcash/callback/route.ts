@@ -12,12 +12,20 @@ import { applyVerifiedBayarcashTransaction } from "@/lib/orderStorage";
 
 export const dynamic = "force-dynamic";
 
+const MAX_CALLBACK_BYTES = 65_536;
+
 async function parseCallbackPayload(
   req: Request
 ): Promise<Record<string, unknown> | null> {
+  const contentLength = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_CALLBACK_BYTES) {
+    return null;
+  }
   const contentType = (req.headers.get("content-type") || "").toLowerCase();
   const rawText = await req.text();
-  if (!rawText.trim()) return null;
+  if (!rawText.trim() || Buffer.byteLength(rawText, "utf8") > MAX_CALLBACK_BYTES) {
+    return null;
+  }
 
   if (contentType.includes("application/json")) {
     try {

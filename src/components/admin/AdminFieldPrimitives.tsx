@@ -190,8 +190,8 @@ export function BilingualListField({
 
   return (
     <fieldset className="rounded-[20px] border border-hairline-silver bg-paper-frost p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <legend className="text-[13px] font-semibold text-ink">{label}</legend>
+      <legend className="px-1 text-[13px] font-semibold text-ink">{label}</legend>
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           onClick={addItem}
@@ -490,7 +490,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="relative z-10 w-full max-w-md rounded-[28px] bg-gallery-white p-6 sm:p-7"
+        className="relative z-10 max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-gallery-white p-6 sm:p-7"
       >
         <h2
           id="confirm-dialog-title"

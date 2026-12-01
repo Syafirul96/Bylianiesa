@@ -6,7 +6,7 @@ import {
   type CatalogCategoryRecord,
 } from "@/lib/categoryEngine";
 import { normalizeSlug } from "@/lib/productEngine";
-import { SectionCard } from "./AdminFieldPrimitives";
+import { ConfirmDialog, SectionCard } from "./AdminFieldPrimitives";
 
 export function AdminCategoriesPanel({
   categories,
@@ -17,6 +17,7 @@ export function AdminCategoriesPanel({
 }) {
   const [draft, setDraft] = useState<CatalogCategoryRecord[]>(categories);
   const [saving, setSaving] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState<CatalogCategoryRecord | null>(null);
   const [notice, setNotice] = useState<{
     type: "ok" | "error";
     message: string;
@@ -221,7 +222,7 @@ export function AdminCategoriesPanel({
                 </label>
                 <button
                   type="button"
-                  onClick={() => removeItem(cat.categoryId)}
+                  onClick={() => setPendingRemove(cat)}
                   className="min-h-[44px] rounded-full px-3 text-[12px] font-medium text-launch-orange hover:bg-gallery-white"
                 >
                   Remove
@@ -319,7 +320,7 @@ export function AdminCategoriesPanel({
                       </label>
                       <button
                         type="button"
-                        onClick={() => removeItem(sub.categoryId)}
+                        onClick={() => setPendingRemove(sub)}
                         className="min-h-[44px] rounded-full px-3 text-[12px] font-medium text-launch-orange hover:bg-gallery-white"
                       >
                         Remove
@@ -332,6 +333,24 @@ export function AdminCategoriesPanel({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        title={`Remove category "${pendingRemove?.nameEn || pendingRemove?.categoryId || ""}"?`}
+        description={
+          pendingRemove?.parentId === null
+            ? "Removing a top-level category also removes any subcategories assigned under it in this draft. Click Save Categories to apply."
+            : "This removes the subcategory from this draft. Click Save Categories to apply."
+        }
+        confirmLabel="Remove Category"
+        cancelLabel="Cancel"
+        onConfirm={() => {
+          if (!pendingRemove) return;
+          removeItem(pendingRemove.categoryId);
+          setPendingRemove(null);
+        }}
+        onCancel={() => setPendingRemove(null)}
+      />
     </SectionCard>
   );
 }

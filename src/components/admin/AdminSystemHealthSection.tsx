@@ -103,6 +103,20 @@ export function AdminSystemHealthSection() {
           </p>
         )}
 
+        {loading && !services && (
+          <div aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4"
+              >
+                <div className="h-4 w-1/2 rounded bg-control-gray" />
+                <div className="mt-2 h-3 w-3/4 rounded bg-control-gray" />
+              </div>
+            ))}
+          </div>
+        )}
+
         {services && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 text-[13px]">
             {[

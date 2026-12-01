@@ -13,6 +13,14 @@ import {
   validateStructuredProductCatalog,
 } from "@/lib/productEngine";
 
+import {
+  isAllowedTikTokUrl,
+  isAllowedWhatsAppUrl,
+  redactCmsForPublicPayload,
+  scrubTikTokHandleBilingual,
+} from "@/lib/publicCmsSanitizer";
+export { isAllowedTikTokUrl, isAllowedWhatsAppUrl };
+
 const VALID_CHANNELS = new Set<PaymentChannelId>(["maybank", "tng"]);
 const VALID_PURPOSES = new Set<PaymentPurposeId>(["deposit", "pay-tepi", "live"]);
 
@@ -205,10 +213,38 @@ export function normalizeCmsContent(input: unknown): {
   const rawFooter = isRecord(rawSite.footer) ? rawSite.footer : {};
   const rawPayCopy = isRecord(input.paymentCopy) ? input.paymentCopy : {};
 
-  // Links (strict URL check)
+  // Links (strict URL & host allowlist check)
+  if (rawLinks.tiktokUrl !== undefined) {
+    if (typeof rawLinks.tiktokUrl !== "string") {
+      return {
+        ok: false,
+        error: "Invalid tiktokUrl link. Use an https://www.tiktok.com/... URL or leave blank.",
+      };
+    }
+    const trimmedTikTok = rawLinks.tiktokUrl.trim();
+    if (trimmedTikTok !== "" && !isAllowedTikTokUrl(trimmedTikTok)) {
+      return {
+        ok: false,
+        error: "Invalid tiktokUrl link. Use an https://www.tiktok.com/... URL or leave blank.",
+      };
+    }
+    base.links.tiktokUrl = trimmedTikTok;
+  }
+
+  if (rawLinks.whatsappUrl !== undefined) {
+    if (
+      typeof rawLinks.whatsappUrl !== "string" ||
+      !isAllowedWhatsAppUrl(rawLinks.whatsappUrl)
+    ) {
+      return {
+        ok: false,
+        error: "Invalid whatsappUrl link. Use a valid https://wa.me/... URL.",
+      };
+    }
+    base.links.whatsappUrl = rawLinks.whatsappUrl.trim();
+  }
+
   for (const [key, fallback] of [
-    ["tiktokUrl", base.links.tiktokUrl],
-    ["whatsappUrl", base.links.whatsappUrl],
     ["heroVideoUrl", base.links.heroVideoUrl],
     ["heroPosterUrl", base.links.heroPosterUrl],
   ] as const) {
@@ -1043,7 +1079,7 @@ function scrubLegacyNonContactUrl(value: string, fallback: string): string {
 
 /**
  * Ensures legacy TikTok Live promotional copy, links, and assets stored in older CMS documents
- * never render outside the Contact page while preserving the official Contact TikTok social link.
+ * never render outside the Contact page while preserving admin-managed settings cleanly.
  */
 export function sanitizeNonContactTikTokContent(content: CmsContent): CmsContent {
   const defaults = buildDefaultCmsContent();
@@ -1248,7 +1284,7 @@ export function sanitizeNonContactTikTokContent(content: CmsContent): CmsContent
       defaults.siteCopy.contactPage.intro
     ),
     channels: content.siteCopy.contactPage.channels.map((ch) => {
-      if (ch.id === "tiktok") {
+      if (ch.id === "tiktok" || (ch.href && /tiktok\.com/i.test(ch.href))) {
         const isLegacyShoppingCopy =
           /pembelian|shopping|live/i.test(ch.label.ms) ||
           /pembelian|shopping|live/i.test(ch.label.en) ||
@@ -1259,13 +1295,35 @@ export function sanitizeNonContactTikTokContent(content: CmsContent): CmsContent
         const defaultTikTok = defaults.siteCopy.contactPage.channels.find(
           (item) => item.id === "tiktok"
         );
-        if (isLegacyShoppingCopy && defaultTikTok) {
-          return {
-            ...defaultTikTok,
-            href: ch.href || content.links.tiktokUrl,
-          };
-        }
-        return ch;
+        const baseChannel =
+          isLegacyShoppingCopy && defaultTikTok
+            ? {
+                ...defaultTikTok,
+                href: ch.href || content.links.tiktokUrl || null,
+              }
+            : ch;
+        const fallbackValue = defaultTikTok?.value ?? {
+          ms: "TikTok Rasmi Bylianiesa",
+          en: "Official Bylianiesa TikTok",
+        };
+        return {
+          ...baseChannel,
+          label: scrubTikTokHandleBilingual(
+            baseChannel.label,
+            defaultTikTok?.label ?? baseChannel.label
+          ),
+          value: scrubTikTokHandleBilingual(baseChannel.value, fallbackValue),
+          note: scrubTikTokHandleBilingual(
+            baseChannel.note,
+            defaultTikTok?.note ?? baseChannel.note
+          ),
+          actionLabel: baseChannel.actionLabel
+            ? scrubTikTokHandleBilingual(
+                baseChannel.actionLabel,
+                defaultTikTok?.actionLabel ?? baseChannel.actionLabel
+              )
+            : null,
+        };
       }
       const fallbackChannel =
         defaults.siteCopy.contactPage.channels.find((item) => item.id === ch.id) ?? ch;
@@ -1311,10 +1369,31 @@ export function sanitizeNonContactTikTokContent(content: CmsContent): CmsContent
     },
   };
 
+  // Scrub legacy TikTok Live / manual QR wording from stored paymentCopy
+  const rawPaymentCopySerialized = JSON.stringify(content.paymentCopy);
+  if (
+    LEGACY_TIKTOK_TEXT_RE.test(rawPaymentCopySerialized) ||
+    /pay tepi|saluran qr|maybank qr|tng qr/i.test(rawPaymentCopySerialized)
+  ) {
+    content.paymentCopy = structuredClone(defaults.paymentCopy);
+  }
+
   const seedById = new Map(defaults.products.map((item) => [item.id, item]));
   content.products = content.products.map((product) =>
     sanitizeProductTikTokCopy(product, seedById.get(product.id))
   );
 
   return content;
+}
+
+/**
+ * Produces a public-safe storefront copy of CMS content before serializing into
+ * RSC Flight payloads or public client state:
+ * - Never exposes TikTok @username handles or raw profile URLs in public HTML/JSON.
+ * - Routes configured Contact TikTok links through server-side /go/tiktok redirect.
+ * - Strips legacy archived manual QR/personal bank account records from public payloads.
+ */
+export function sanitizeCmsForPublicStorefront(content: CmsContent): CmsContent {
+  const sanitized = sanitizeNonContactTikTokContent(structuredClone(content));
+  return redactCmsForPublicPayload(sanitized);
 }

@@ -16,12 +16,15 @@ export function AdminCustomersSection() {
   const [savingNote, setSavingNote] = useState(false);
   const [noteStatus, setNoteStatus] = useState<string | null>(null);
 
-  const loadCustomers = useCallback(async (q: string) => {
+  const loadCustomers = useCallback(async (q: string, signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
       const sp = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
-      const res = await fetch(`/api/admin/customers${sp}`, { cache: "no-store" });
+      const res = await fetch(`/api/admin/customers${sp}`, {
+        cache: "no-store",
+        signal,
+      });
       const data = (await res.json()) as {
         ok?: boolean;
         customers?: AdminCustomerSummary[];
@@ -34,7 +37,8 @@ export function AdminCustomersSection() {
       }
       setCustomers(Array.isArray(data.customers) ? data.customers : []);
       setCanEditNotes(Boolean(data.canEditNotes));
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setError("Network error while loading customers.");
     } finally {
       setLoading(false);
@@ -42,7 +46,14 @@ export function AdminCustomersSection() {
   }, []);
 
   useEffect(() => {
-    void loadCustomers(query);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void loadCustomers(query, controller.signal);
+    }, query ? 220 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, loadCustomers]);
 
   const selected =
@@ -68,12 +79,15 @@ export function AdminCustomersSection() {
           note: noteInput.trim(),
         }),
       });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setNoteStatus("Unable to save customer note.");
+        setNoteStatus(data.error || "Unable to save customer note.");
         return;
       }
       setNoteStatus("Customer note saved.");
       await loadCustomers(query);
+    } catch {
+      setNoteStatus("Network error while saving customer note.");
     } finally {
       setSavingNote(false);
     }
@@ -91,7 +105,7 @@ export function AdminCustomersSection() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name, email, phone, or state..."
-            className="search-input-clean min-h-[42px] w-full rounded-full border border-steel bg-gallery-white px-4 text-[13px] text-ink placeholder:text-slate sm:w-72"
+            className="search-input-clean min-h-[44px] w-full rounded-full border border-steel bg-gallery-white px-4 text-[13px] text-ink placeholder:text-slate sm:w-72"
           />
         }
       >
@@ -109,7 +123,7 @@ export function AdminCustomersSection() {
           </div>
         ) : (
           <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
-            <table className="w-full border-collapse text-left text-[13px]">
+            <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
                   <th className="px-4 py-3">Customer</th>
@@ -152,7 +166,7 @@ export function AdminCustomersSection() {
                             prev === c.customerEmail ? null : c.customerEmail
                           )
                         }
-                        className="min-h-[36px] rounded-full border border-hairline-silver px-3 text-[12px] font-medium text-ink hover:bg-studio-mist"
+                        className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist"
                       >
                         {selectedEmail === c.customerEmail ? "Hide" : "Notes"}
                       </button>

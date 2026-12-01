@@ -4,7 +4,7 @@ import { PolicyDocumentClient } from "@/components/PolicyDocumentClient";
 export const metadata: Metadata = {
   title: "Terma & Syarat",
   description:
-    "Draf Terma & Syarat penggunaan laman web, harga MYR, stok, kod diskaun, dan pesanan Bayarcash Bylianiesa.",
+    "Terma & Syarat penggunaan laman web, harga MYR, stok, kod diskaun, dan pesanan Bayarcash Bylianiesa.",
   alternates: {
     canonical: "/terms",
   },
@@ -17,8 +17,8 @@ export default function TermsPage() {
       kickerEn="Terms & Conditions"
       titleMs="Terma & Syarat"
       titleEn="Terms & Conditions"
-      introMs="Draf terma asas bagi pembelian dalam talian, penggunaan kod promosi, dan pesanan katalog Bylianiesa."
-      introEn="Draft terms governing online purchases, promotional codes, and catalog orders on Bylianiesa."
+      introMs="Terma asas bagi pembelian dalam talian, penggunaan kod promosi, dan pesanan katalog Bylianiesa."
+      introEn="Terms governing online purchases, promotional codes, and catalog orders on Bylianiesa."
       sections={[
         {
           headingMs: "1. Harga, Mata Wang & Ketersediaan Stok",

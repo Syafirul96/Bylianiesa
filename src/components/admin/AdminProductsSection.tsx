@@ -34,7 +34,6 @@ import {
   getTopLevelCategories,
   type CatalogCategoryRecord,
 } from "@/lib/categoryEngine";
-import { AdminCategoriesPanel } from "./AdminCategoriesPanel";
 import {
   BilingualListField,
   BilingualTextField,
@@ -188,25 +187,27 @@ function MyrSenInput({
 function purchaseModeShortLabel(mode: ProductPurchaseMode): string {
   if (mode === "direct_buy") return "Direct Buy";
   if (mode === "both") return "Hybrid";
-  return "Live Only";
+  return "Inquiry Only";
 }
 
 export function AdminProductsSection({
   draft,
   onChange,
   initialCategories,
+  canEditContent = true,
 }: {
   draft: CmsContent;
   onChange: (next: CmsContent) => void;
   initialCategories?: CatalogCategoryRecord[];
+  canEditContent?: boolean;
 }) {
-  const [viewMode, setViewMode] = useState<"catalog" | "categories" | "page-copy">(
-    "catalog"
-  );
-  const [categories, setCategories] = useState<CatalogCategoryRecord[]>(() =>
-    initialCategories && initialCategories.length > 0
-      ? initialCategories
-      : buildDefaultCatalogCategories()
+  const [viewMode, setViewMode] = useState<"catalog" | "page-copy">("catalog");
+  const categories = useMemo(
+    () =>
+      initialCategories && initialCategories.length > 0
+        ? initialCategories
+        : buildDefaultCatalogCategories(),
+    [initialCategories]
   );
   const topCategories = useMemo(
     () => getTopLevelCategories(categories, false),
@@ -487,17 +488,15 @@ export function AdminProductsSection({
       event.key === "End"
     ) {
       event.preventDefault();
-      const modes: Array<"catalog" | "categories" | "page-copy"> = [
-        "catalog",
-        "categories",
-        "page-copy",
-      ];
+      const modes: Array<"catalog" | "page-copy"> = canEditContent
+        ? ["catalog", "page-copy"]
+        : ["catalog"];
       const idx = modes.indexOf(viewMode);
       const nextMode =
         event.key === "Home"
-          ? "catalog"
+          ? modes[0]
           : event.key === "End"
-            ? "page-copy"
+            ? modes[modes.length - 1]
             : event.key === "ArrowRight"
               ? modes[(idx + 1) % modes.length]
               : modes[(idx - 1 + modes.length) % modes.length];
@@ -527,40 +526,25 @@ export function AdminProductsSection({
           >
             {`Product Catalog (${draft.products.length})`}
           </button>
-          <button
-            id="products-tab-categories"
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "categories"}
-            aria-controls="products-panel-categories"
-            tabIndex={viewMode === "categories" ? 0 : -1}
-            onClick={() => setViewMode("categories")}
-            onKeyDown={handleModeKeyDown}
-            className={`min-h-[44px] rounded-full px-4 text-[13px] font-medium transition-colors ${
-              viewMode === "categories"
-                ? "bg-ink text-gallery-white"
-                : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
-            }`}
-          >
-            {`Categories (${categories.length})`}
-          </button>
-          <button
-            id="products-tab-page-copy"
-            type="button"
-            role="tab"
-            aria-selected={viewMode === "page-copy"}
-            aria-controls="products-panel-page-copy"
-            tabIndex={viewMode === "page-copy" ? 0 : -1}
-            onClick={() => setViewMode("page-copy")}
-            onKeyDown={handleModeKeyDown}
-            className={`min-h-[44px] rounded-full px-4 text-[13px] font-medium transition-colors ${
-              viewMode === "page-copy"
-                ? "bg-ink text-gallery-white"
-                : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
-            }`}
-          >
-            Products Page Copy
-          </button>
+          {canEditContent && (
+            <button
+              id="products-tab-page-copy"
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "page-copy"}
+              aria-controls="products-panel-page-copy"
+              tabIndex={viewMode === "page-copy" ? 0 : -1}
+              onClick={() => setViewMode("page-copy")}
+              onKeyDown={handleModeKeyDown}
+              className={`min-h-[44px] rounded-full px-4 text-[13px] font-medium transition-colors ${
+                viewMode === "page-copy"
+                  ? "bg-ink text-gallery-white"
+                  : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+              }`}
+            >
+              Products Page Copy
+            </button>
+          )}
         </div>
 
         <button
@@ -581,18 +565,7 @@ export function AdminProductsSection({
         </div>
       )}
 
-      {viewMode === "categories" ? (
-        <div
-          id="products-panel-categories"
-          role="tabpanel"
-          aria-labelledby="products-tab-categories"
-        >
-          <AdminCategoriesPanel
-            categories={categories}
-            onCategoriesSaved={setCategories}
-          />
-        </div>
-      ) : viewMode === "page-copy" ? (
+      {viewMode === "page-copy" && canEditContent ? (
         <div
           id="products-panel-page-copy"
           role="tabpanel"

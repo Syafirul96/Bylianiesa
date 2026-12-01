@@ -598,7 +598,7 @@ export function ProductsClient({
                     setSelectedSubcategory("all");
                     setPage(1);
                   }}
-                  className={`min-h-[38px] rounded-full px-3.5 text-[12px] font-medium transition-colors ${
+                  className={`min-h-[44px] rounded-full px-3.5 text-[12px] font-medium transition-colors ${
                     selectedSubcategory === "all"
                       ? "bg-ink text-gallery-white"
                       : "border border-hairline-silver bg-gallery-white text-ink hover:bg-studio-mist"
@@ -617,7 +617,7 @@ export function ProductsClient({
                         setSelectedSubcategory(sub.categoryId);
                         setPage(1);
                       }}
-                      className={`min-h-[38px] rounded-full px-3.5 text-[12px] font-medium transition-colors ${
+                      className={`min-h-[44px] rounded-full px-3.5 text-[12px] font-medium transition-colors ${
                         isSubSelected
                           ? "bg-ink text-gallery-white"
                           : "border border-hairline-silver bg-gallery-white text-ink hover:bg-studio-mist"

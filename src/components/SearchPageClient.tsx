@@ -25,10 +25,13 @@ export function SearchPageClient({
   const cms = useCmsContent();
 
   const initialQ = searchParams.get("q") ?? "";
+  const initialPage = Math.max(1, Number(searchParams.get("page") || "1") || 1);
   const [query, setQuery] = useState(initialQ);
+  const [page, setPage] = useState(initialPage);
 
   useEffect(() => {
     setQuery(searchParams.get("q") ?? "");
+    setPage(Math.max(1, Number(searchParams.get("page") || "1") || 1));
   }, [searchParams]);
 
   const activeProducts = useMemo(
@@ -49,18 +52,30 @@ export function SearchPageClient({
           availability: "all",
           badge: "all",
           sort: "featured",
-          page: 1,
+          page,
           pageSize: 24,
         },
         categories
       ),
-    [activeProducts, query, categories]
+    [activeProducts, query, page, categories]
   );
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const cleaned = query.trim();
+    setPage(1);
     router.replace(cleaned ? `/search?q=${encodeURIComponent(cleaned)}` : "/search");
+  };
+
+  const goToPage = (nextPage: number) => {
+    const safePage = Math.max(1, Math.min(results.totalPages, nextPage));
+    setPage(safePage);
+    const cleaned = query.trim();
+    const params = new URLSearchParams();
+    if (cleaned) params.set("q", cleaned);
+    if (safePage > 1) params.set("page", String(safePage));
+    const qs = params.toString();
+    router.replace(qs ? `/search?${qs}` : "/search");
   };
 
   return (
@@ -165,9 +180,9 @@ export function SearchPageClient({
                     )}
                   </div>
                   <div className="p-5">
-                    <p className="text-[17px] font-semibold text-ink group-hover:text-apple-blue">
+                    <h2 className="text-[17px] font-semibold text-ink group-hover:text-apple-blue">
                       {lang === "ms" ? p.nameMs : p.nameEn}
-                    </p>
+                    </h2>
                     <p className="mt-1 line-clamp-2 text-[13px] text-slate">
                       {lang === "ms" ? p.descriptionMs : p.descriptionEn}
                     </p>
@@ -181,6 +196,37 @@ export function SearchPageClient({
               );
             })}
           </div>
+        )}
+
+        {results.totalPages > 1 && (
+          <nav
+            aria-label={lang === "ms" ? "Halaman keputusan carian" : "Search results pagination"}
+            className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-hairline-silver pt-6"
+          >
+            <p className="text-[13px] text-slate tabular-nums">
+              {lang === "ms"
+                ? `Halaman ${results.page} daripada ${results.totalPages}`
+                : `Page ${results.page} of ${results.totalPages}`}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={results.page <= 1}
+                onClick={() => goToPage(results.page - 1)}
+                className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist disabled:opacity-45"
+              >
+                {lang === "ms" ? "Sebelum" : "Previous"}
+              </button>
+              <button
+                type="button"
+                disabled={results.page >= results.totalPages}
+                onClick={() => goToPage(results.page + 1)}
+                className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist disabled:opacity-45"
+              >
+                {lang === "ms" ? "Seterusnya" : "Next"}
+              </button>
+            </div>
+          </nav>
         )}
       </section>
     </div>

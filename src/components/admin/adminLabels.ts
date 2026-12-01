@@ -1,19 +1,21 @@
 export type AdminSectionId =
   | "overview"
   | "analytics"
+  | "health"
   | "products"
   | "categories"
   | "inventory"
   | "orders"
   | "customers"
   | "transactions"
+  | "payment"
   | "shipping"
   | "promotions"
   | "website"
-  | "payment"
+  | "media"
   | "users"
-  | "health"
-  | "activity";
+  | "activity"
+  | "backup";
 
 export const ADMIN_LABELS = {
   brandTitle: "Admin Panel",
@@ -33,6 +35,7 @@ export const ADMIN_LABELS = {
     commerce: "Commerce",
     payments: "Payments",
     operations: "Operations",
+    content: "Content",
     system: "System",
   },
   sections: {
@@ -47,6 +50,12 @@ export const ADMIN_LABELS = {
       label: "Analytics",
       description:
         "Verified revenue trends, average order value, payment success rate, and product performance.",
+    },
+    health: {
+      group: "Overview",
+      label: "System Health",
+      description:
+        "Live connectivity and row-count diagnostics for Neon PostgreSQL, Upstash Redis, Bayarcash, and storefront services.",
     },
     products: {
       group: "Commerce",
@@ -84,6 +93,12 @@ export const ADMIN_LABELS = {
       description:
         "Inspect Bayarcash transaction references, HMAC/API verification proof, and reconcile pending records.",
     },
+    payment: {
+      group: "Payments",
+      label: "Payment Settings",
+      description:
+        "Bayarcash API v3 configuration status, merchant-approved channels, and callback security.",
+    },
     shipping: {
       group: "Operations",
       label: "Shipping",
@@ -92,21 +107,21 @@ export const ADMIN_LABELS = {
     },
     promotions: {
       group: "Operations",
-      label: "Promotions",
+      label: "Promotions & Coupons",
       description:
-        "Manage promotional MYR pricing and compare-at discount percentages across products.",
+        "Manage discount codes, promotional MYR pricing, and compare-at discount percentages across products.",
     },
     website: {
-      group: "System",
-      label: "Website Settings",
+      group: "Content",
+      label: "CMS & Pages",
       description:
         "Edit Home & SEO content, storefront banners, WhatsApp support, and Contact social channels.",
     },
-    payment: {
-      group: "System",
-      label: "Payment Settings",
+    media: {
+      group: "Content",
+      label: "Media Library",
       description:
-        "Bayarcash API v3 configuration status, merchant-approved channels, and callback security.",
+        "Upload verified JPG, PNG, or WebP images and manage studio photography URLs across the storefront.",
     },
     users: {
       group: "System",
@@ -114,17 +129,17 @@ export const ADMIN_LABELS = {
       description:
         "Manage role-based admin accounts (super_admin, operations, finance, content_editor).",
     },
-    health: {
-      group: "System",
-      label: "System & API Health",
-      description:
-        "Live connectivity and row-count diagnostics for Neon PostgreSQL, Upstash Redis, Bayarcash, and storefront services.",
-    },
     activity: {
       group: "System",
-      label: "Activity Logs & Backup",
+      label: "Activity Logs",
       description:
-        "Admin audit trail, Neon PostgreSQL and Upstash Redis health, and JSON backup/restore.",
+        "Immutable audit trail of admin actions, order status updates, reconciliations, and role changes.",
+    },
+    backup: {
+      group: "System",
+      label: "Settings & Backup",
+      description:
+        "Neon PostgreSQL and Upstash Redis synchronization, cache controls, and JSON backup/restore.",
     },
   },
   login: {
@@ -134,7 +149,7 @@ export const ADMIN_LABELS = {
       "Manage products, Bayarcash orders, shipping rates, and storefront settings.",
     notConfiguredTitle: "Admin environment setup required",
     notConfiguredBody:
-      "Set ADMIN_PASSWORD (or ADMIN_PASSWORD_HASH) and ADMIN_SESSION_SECRET in .env.local or Vercel Project Settings before signing in.",
+      "Set ADMIN_PASSWORD_HASH (recommended) or ADMIN_PASSWORD and ADMIN_SESSION_SECRET in .env.local or Vercel Project Settings before signing in.",
     usernameLabel: "Username",
     passwordLabel: "Password",
     showPassword: "Show",

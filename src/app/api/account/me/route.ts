@@ -4,7 +4,10 @@ import {
   readJsonBodyWithLimit,
   verifySameOrigin,
 } from "@/lib/adminAuth";
-import { getAuthenticatedCustomer } from "@/lib/customerAuth";
+import {
+  getAuthenticatedCustomer,
+  getCurrentCustomerSessionId,
+} from "@/lib/customerAuth";
 import {
   listCustomerAddresses,
   updateCustomerProfile,
@@ -64,6 +67,7 @@ export async function PATCH(req: Request) {
   if (!bodyRes.ok) return bodyRes.response;
   const rec = bodyRes.data;
 
+  const currentSessionId = await getCurrentCustomerSessionId();
   const res = await updateCustomerProfile(customer.id, {
     fullName: typeof rec.fullName === "string" ? rec.fullName : undefined,
     phone: typeof rec.phone === "string" ? rec.phone : undefined,
@@ -71,6 +75,7 @@ export async function PATCH(req: Request) {
       typeof rec.currentPassword === "string" ? rec.currentPassword : undefined,
     newPassword:
       typeof rec.newPassword === "string" ? rec.newPassword : undefined,
+    keepSessionId: currentSessionId,
   });
 
   if (!res.ok) {

@@ -51,7 +51,20 @@ export function WishlistClient() {
           </Link>
         </div>
 
-        {hydrated && savedProducts.length === 0 ? (
+        {!hydrated ? (
+          <div aria-busy="true" className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-[24px] border border-hairline-silver bg-studio-mist p-5"
+              >
+                <div className="aspect-[4/3] w-full rounded-[14px] bg-control-gray" />
+                <div className="mt-4 h-4 w-2/3 rounded bg-control-gray" />
+                <div className="mt-2 h-4 w-1/3 rounded bg-control-gray" />
+              </div>
+            ))}
+          </div>
+        ) : savedProducts.length === 0 ? (
           <div className="mt-8 rounded-[28px] border border-hairline-silver bg-studio-mist px-6 py-16 text-center">
             <p className="text-[20px] font-semibold text-ink">
               {lang === "ms"
@@ -100,12 +113,14 @@ export function WishlistClient() {
                       )}
                     </Link>
                     <div className="p-5">
-                      <Link
-                        href={`/products/${p.slug}`}
-                        className="text-[17px] font-semibold text-ink hover:text-apple-blue"
-                      >
-                        {lang === "ms" ? p.nameMs : p.nameEn}
-                      </Link>
+                      <h2 className="text-[17px] font-semibold text-ink">
+                        <Link
+                          href={`/products/${p.slug}`}
+                          className="hover:text-apple-blue"
+                        >
+                          {lang === "ms" ? p.nameMs : p.nameEn}
+                        </Link>
+                      </h2>
                       <p className="mt-1 text-[15px] font-semibold tabular-nums text-ink">
                         {avail.effectivePriceSen !== null
                           ? formatSenToMyr(avail.effectivePriceSen)

@@ -150,7 +150,7 @@ export function CartPageClient() {
 
   return (
     <div className="bg-gallery-white">
-      <section className="mx-auto max-w-[1160px] px-4 pb-16 pt-10 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-[1160px] px-4 pb-16 pt-10 sm:px-6 sm:pt-14 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="type-kicker text-ink">
@@ -184,7 +184,25 @@ export function CartPageClient() {
           </div>
         )}
 
-        {hydrated && storedItems.length === 0 ? (
+        {!hydrated ? (
+          <div aria-busy="true" className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-7">
+              {[0, 1].map((idx) => (
+                <div
+                  key={idx}
+                  className="rounded-[24px] border border-hairline-silver bg-studio-mist p-6"
+                >
+                  <div className="h-4 w-1/2 rounded bg-control-gray" />
+                  <div className="mt-3 h-3 w-1/3 rounded bg-control-gray" />
+                </div>
+              ))}
+            </div>
+            <div className="rounded-[28px] border border-hairline-silver bg-studio-mist p-6 lg:col-span-5">
+              <div className="h-5 w-1/3 rounded bg-control-gray" />
+              <div className="mt-4 h-10 w-full rounded bg-control-gray" />
+            </div>
+          </div>
+        ) : storedItems.length === 0 ? (
           <div className="mt-8 rounded-[28px] border border-hairline-silver bg-studio-mist px-6 py-16 text-center">
             <p className="text-[20px] font-semibold text-ink">
               {lang === "ms"
@@ -391,14 +409,14 @@ export function CartPageClient() {
                     type="text"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                    placeholder="BYL10"
-                    className="min-h-[44px] flex-1 rounded-[10px] border border-steel bg-gallery-white px-3.5 font-mono text-[14px] uppercase text-ink placeholder:text-slate"
+                    placeholder={lang === "ms" ? "Masukkan kod" : "Enter code"}
+                    className="min-h-[46px] flex-1 rounded-[10px] border border-steel bg-gallery-white px-3.5 font-mono text-[14px] uppercase text-ink placeholder:text-slate"
                   />
                   <button
                     type="button"
                     disabled={couponLoading || !couponInput.trim() || !canCheckout}
                     onClick={() => void handleApplyCoupon()}
-                    className="min-h-[44px] shrink-0 rounded-full border border-ink bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-control-gray disabled:opacity-45"
+                    className="min-h-[46px] shrink-0 rounded-full border border-ink bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-control-gray disabled:opacity-45"
                   >
                     {couponLoading
                       ? "..."
@@ -413,7 +431,7 @@ export function CartPageClient() {
                   </p>
                 )}
                 {appliedCoupon && (
-                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-hairline-silver bg-gallery-white px-3 py-2 text-[12px]">
+                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-hairline-silver bg-gallery-white px-3 py-1 text-[12px]">
                     <span className="font-semibold text-ink">
                       {`${appliedCoupon.code} (-${formatSenToMyr(appliedCoupon.discountSen)})`}
                     </span>
@@ -423,7 +441,7 @@ export function CartPageClient() {
                         setAppliedCoupon(null);
                         setCouponInput("");
                       }}
-                      className="text-slate hover:text-launch-orange"
+                      className="inline-flex min-h-[44px] items-center px-2 text-slate hover:text-launch-orange"
                     >
                       {lang === "ms" ? "Buang" : "Remove"}
                     </button>

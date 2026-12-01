@@ -294,7 +294,7 @@ export async function saveProductsToNeon(
 ): Promise<void> {
   await sql.transaction((txn) => {
     const queries = [
-      txn`SELECT pg_advisory_xact_lock(72819404)`,
+      txn`SELECT pg_advisory_xact_lock(72819408)`,
       txn`DELETE FROM product_custom_options`,
       txn`DELETE FROM product_variants`,
       txn`DELETE FROM products`,

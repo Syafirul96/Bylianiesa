@@ -47,10 +47,10 @@ export function AboutClient() {
                     ? "Meja kraf dan komponen aksesori Bylianiesa"
                     : "Bylianiesa craft desk and accessory components"
                 }
-                width={1200}
-                height={896}
+                width={1376}
+                height={768}
                 loading="lazy"
-                className="block aspect-[4/3] w-full object-cover"
+                className="block aspect-[16/9] w-full object-cover"
               />
             </div>
           </div>

@@ -285,7 +285,7 @@ export function SiteHeader() {
       />
 
       <header className="sticky top-0 z-40 border-b border-control-gray bg-gallery-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Link
             href="/"
             className="inline-flex min-h-[44px] shrink-0 items-center rounded-[10px] py-1 pr-2 transition-opacity hover:opacity-80 active:opacity-65"
@@ -308,7 +308,7 @@ export function SiteHeader() {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center rounded-[10px] px-3 text-[13px] tracking-[-0.01em] transition-colors ${
+                  className={`inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center rounded-[10px] px-2 text-[13px] tracking-[-0.01em] transition-colors xl:px-3 ${
                     isActive
                       ? "font-semibold text-ink underline decoration-ink/60 decoration-[1.5px] underline-offset-8"
                       : "font-normal text-ink/80 hover:text-apple-blue active:text-ink"
@@ -320,7 +320,7 @@ export function SiteHeader() {
             })}
           </nav>
 
-          <div className="hidden items-center gap-1.5 lg:flex">
+          <div className="hidden items-center gap-1 lg:flex xl:gap-1.5">
             <button
               type="button"
               onClick={() => setSearchOpen((prev) => !prev)}
@@ -429,7 +429,7 @@ export function SiteHeader() {
           <div className="hidden border-t border-hairline-silver bg-gallery-white lg:block">
             <form
               onSubmit={handleSearchSubmit}
-              className="mx-auto flex max-w-[1200px] items-center gap-3 px-8 py-3"
+              className="mx-auto flex max-w-[1160px] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8"
             >
               <label htmlFor="header-search-input" className="sr-only">
                 {lang === "ms" ? "Cari produk Bylianiesa" : "Search Bylianiesa products"}
@@ -475,10 +475,10 @@ export function SiteHeader() {
               : "invisible pointer-events-none grid-rows-[0fr] border-t-0 opacity-0 duration-[220ms]"
           }`}
         >
-          <div className="min-h-0 max-h-[calc(100dvh-120px)] overflow-y-auto">
+          <div className="min-h-0 max-h-[calc(100dvh-57px)] overflow-y-auto">
             <nav
               aria-label={lang === "ms" ? "Navigasi mudah alih" : "Mobile navigation"}
-              className="px-4 pb-8 pt-3"
+              className="px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-6"
             >
               <div className="mx-auto flex max-w-[1160px] flex-col gap-1.5">
                 <form onSubmit={handleSearchSubmit} className="mb-2 flex gap-2">

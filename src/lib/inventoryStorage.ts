@@ -109,68 +109,85 @@ export async function adjustInventoryStockTransactional(input: {
   const cleanNote = (input.note || "").replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 240);
 
   if (input.variantId) {
-    const existing = (await sql`
-      SELECT variant_id, sku, stock_quantity
-      FROM product_variants
-      WHERE variant_id = ${input.variantId} AND product_id = ${input.productId}
-      LIMIT 1
-    `) as Array<{ variant_id?: string; sku?: string; stock_quantity?: number }>;
-    if (existing.length === 0) {
+    const [, prevRows] = (await sql.transaction((txn) => [
+      txn`SELECT pg_advisory_xact_lock(72819408)`,
+      txn`
+        WITH prev AS (
+          SELECT variant_id, sku, stock_quantity
+          FROM product_variants
+          WHERE variant_id = ${input.variantId} AND product_id = ${input.productId}
+          FOR UPDATE
+        ),
+        upd AS (
+          UPDATE product_variants pv
+          SET stock_quantity = ${input.newStock}, updated_at = NOW()
+          FROM prev
+          WHERE pv.variant_id = prev.variant_id AND pv.product_id = ${input.productId}
+          RETURNING prev.sku, prev.stock_quantity AS previous_stock
+        ),
+        ins AS (
+          INSERT INTO inventory_movements (
+            product_id, variant_id, sku, delta, previous_stock, new_stock,
+            reason, note, actor
+          )
+          SELECT
+            ${input.productId}, ${input.variantId}, upd.sku,
+            (${input.newStock} - upd.previous_stock), upd.previous_stock, ${input.newStock},
+            ${input.reason}, ${cleanNote}, ${input.actor}
+          FROM upd
+        )
+        SELECT sku, previous_stock FROM upd
+      `,
+    ])) as [unknown, Array<{ sku?: string; previous_stock?: number }>];
+
+    if (!prevRows || prevRows.length === 0) {
       return { ok: false, error: "Variant not found.", status: 404 };
     }
-    const previousStock = Number(existing[0].stock_quantity) || 0;
-    const sku = String(existing[0].sku || input.variantId);
+    const previousStock = Number(prevRows[0].previous_stock) || 0;
+    const sku = String(prevRows[0].sku || input.variantId);
     const delta = input.newStock - previousStock;
-
-    await sql.transaction((txn) => [
-      txn`SELECT pg_advisory_xact_lock(72819409)`,
-      txn`
-        UPDATE product_variants
-        SET stock_quantity = ${input.newStock}, updated_at = NOW()
-        WHERE variant_id = ${input.variantId} AND product_id = ${input.productId}
-      `,
-      txn`
-        INSERT INTO inventory_movements (
-          product_id, variant_id, sku, delta, previous_stock, new_stock,
-          reason, note, actor
-        ) VALUES (
-          ${input.productId}, ${input.variantId}, ${sku}, ${delta},
-          ${previousStock}, ${input.newStock}, ${input.reason}, ${cleanNote}, ${input.actor}
-        )
-      `,
-    ]);
 
     await invalidateCatalogCache();
     return { ok: true, previousStock, newStock: input.newStock, delta, sku };
   }
 
-  const existing = (await sql`
-    SELECT id, sku, stock_quantity FROM products WHERE id = ${input.productId} LIMIT 1
-  `) as Array<{ id?: string; sku?: string; stock_quantity?: number }>;
-  if (existing.length === 0) {
+  const [, prevRows] = (await sql.transaction((txn) => [
+    txn`SELECT pg_advisory_xact_lock(72819408)`,
+    txn`
+      WITH prev AS (
+        SELECT id, sku, stock_quantity
+        FROM products
+        WHERE id = ${input.productId}
+        FOR UPDATE
+      ),
+      upd AS (
+        UPDATE products p
+        SET stock_quantity = ${input.newStock}, updated_at = NOW()
+        FROM prev
+        WHERE p.id = prev.id
+        RETURNING prev.sku, prev.stock_quantity AS previous_stock
+      ),
+      ins AS (
+        INSERT INTO inventory_movements (
+          product_id, variant_id, sku, delta, previous_stock, new_stock,
+          reason, note, actor
+        )
+        SELECT
+          ${input.productId}, NULL, upd.sku,
+          (${input.newStock} - upd.previous_stock), upd.previous_stock, ${input.newStock},
+          ${input.reason}, ${cleanNote}, ${input.actor}
+        FROM upd
+      )
+      SELECT sku, previous_stock FROM upd
+    `,
+  ])) as [unknown, Array<{ sku?: string; previous_stock?: number }>];
+
+  if (!prevRows || prevRows.length === 0) {
     return { ok: false, error: "Product not found.", status: 404 };
   }
-  const previousStock = Number(existing[0].stock_quantity) || 0;
-  const sku = String(existing[0].sku || input.productId);
+  const previousStock = Number(prevRows[0].previous_stock) || 0;
+  const sku = String(prevRows[0].sku || input.productId);
   const delta = input.newStock - previousStock;
-
-  await sql.transaction((txn) => [
-    txn`SELECT pg_advisory_xact_lock(72819409)`,
-    txn`
-      UPDATE products
-      SET stock_quantity = ${input.newStock}, updated_at = NOW()
-      WHERE id = ${input.productId}
-    `,
-    txn`
-      INSERT INTO inventory_movements (
-        product_id, variant_id, sku, delta, previous_stock, new_stock,
-        reason, note, actor
-      ) VALUES (
-        ${input.productId}, NULL, ${sku}, ${delta},
-        ${previousStock}, ${input.newStock}, ${input.reason}, ${cleanNote}, ${input.actor}
-      )
-    `,
-  ]);
 
   await invalidateCatalogCache();
   return { ok: true, previousStock, newStock: input.newStock, delta, sku };

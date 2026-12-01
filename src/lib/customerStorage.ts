@@ -131,13 +131,8 @@ export async function registerCustomerAccount(input: {
     VALUES (${id}, ${email}, ${passwordHash}, ${fullName}, ${phone}, '[]'::jsonb, NOW(), NOW())
   `;
 
-  // Link any prior guest orders with the exact same verified email to this customer
-  await sql`
-    UPDATE orders
-    SET customer_id = ${id}
-    WHERE LOWER(customer_email) = LOWER(${email})
-      AND customer_id IS NULL
-  `;
+  // Security: do NOT auto-claim prior unverified guest orders by email on signup.
+  // Guest orders remain lookup-protected via order number + email/phone on /track-order.
 
   const created = (await sql`
     SELECT id, email, full_name, phone, wishlist_ids, created_at, updated_at
@@ -172,7 +167,13 @@ export async function authenticateCustomerAccount(
 
 export async function updateCustomerProfile(
   customerId: string,
-  input: { fullName?: string; phone?: string; currentPassword?: string; newPassword?: string }
+  input: {
+    fullName?: string;
+    phone?: string;
+    currentPassword?: string;
+    newPassword?: string;
+    keepSessionId?: string | null;
+  }
 ): Promise<
   | { ok: true; customer: CustomerProfile }
   | { ok: false; error: string; status: number }
@@ -223,6 +224,20 @@ export async function updateCustomerProfile(
         updated_at = NOW()
     WHERE id = ${customerId}
   `;
+
+  if (input.newPassword) {
+    if (input.keepSessionId) {
+      await sql`
+        DELETE FROM customer_sessions
+        WHERE customer_id = ${customerId} AND session_id <> ${input.keepSessionId}
+      `;
+    } else {
+      await sql`
+        DELETE FROM customer_sessions
+        WHERE customer_id = ${customerId}
+      `;
+    }
+  }
 
   const updated = (await sql`
     SELECT id, email, full_name, phone, wishlist_ids, created_at, updated_at
@@ -485,28 +500,30 @@ export async function completePasswordReset(
   const sql = await ensureNeonSchema(neonUrl);
   const tokenHash = crypto.createHash("sha256").update(token, "utf8").digest("hex");
 
-  const rows = (await sql`
-    SELECT r.customer_id, c.email, c.full_name
-    FROM customer_password_resets r
-    INNER JOIN customers c ON c.id = r.customer_id
-    WHERE r.token_hash = ${tokenHash}
-      AND r.used_at IS NULL
-      AND r.expires_at > NOW()
-    LIMIT 1
-  `) as Array<{ customer_id?: string; email?: string; full_name?: string }>;
+  const consumed = (await sql`
+    UPDATE customer_password_resets
+    SET used_at = NOW()
+    WHERE token_hash = ${tokenHash}
+      AND used_at IS NULL
+      AND expires_at > NOW()
+    RETURNING customer_id
+  `) as Array<{ customer_id?: string }>;
 
-  if (rows.length === 0 || !rows[0].customer_id) {
+  if (consumed.length === 0 || !consumed[0].customer_id) {
     return { ok: false, error: "Reset token is invalid or has expired.", status: 400 };
   }
 
+  const customerId = consumed[0].customer_id;
+  const custRows = (await sql`
+    SELECT email, full_name FROM customers WHERE id = ${customerId} LIMIT 1
+  `) as Array<{ email?: string; full_name?: string }>;
+
   const nextHash = hashPasswordScrypt(newPassword);
-  const customerId = rows[0].customer_id;
-  const customerEmail = String(rows[0].email || "");
-  const customerName = String(rows[0].full_name || "Pelanggan");
+  const customerEmail = String(custRows[0]?.email || "");
+  const customerName = String(custRows[0]?.full_name || "Pelanggan");
 
   await sql.transaction((txn) => [
     txn`UPDATE customers SET password_hash = ${nextHash}, updated_at = NOW() WHERE id = ${customerId}`,
-    txn`UPDATE customer_password_resets SET used_at = NOW() WHERE token_hash = ${tokenHash}`,
     txn`DELETE FROM customer_sessions WHERE customer_id = ${customerId}`,
   ]);
 

@@ -44,6 +44,25 @@ const TIMELINE_STAGES = [
   { key: "completed", ms: "Selesai", en: "Completed" },
 ] as const;
 
+const STATUS_LABELS: Record<string, { ms: string; en: string }> = {
+  pending_payment: { ms: "Menunggu Bayaran", en: "Pending Payment" },
+  pending: { ms: "Menunggu", en: "Pending" },
+  paid: { ms: "Dibayar", en: "Paid" },
+  processing: { ms: "Sedang Disediakan", en: "Processing" },
+  shipped: { ms: "Telah Dihantar", en: "Shipped" },
+  completed: { ms: "Selesai", en: "Completed" },
+  failed: { ms: "Gagal", en: "Failed" },
+  expired: { ms: "Tamat Tempoh", en: "Expired" },
+  cancelled: { ms: "Dibatalkan", en: "Cancelled" },
+  refunded: { ms: "Dipulangkan", en: "Refunded" },
+};
+
+function formatStatusLabel(status: string, lang: "ms" | "en"): string {
+  const mapped = STATUS_LABELS[status.toLowerCase()];
+  if (mapped) return mapped[lang];
+  return status.replace(/_/g, " ");
+}
+
 function getStageIndex(status: string, paymentStatus: string): number {
   if (status === "completed") return 4;
   if (status === "shipped") return 3;
@@ -231,11 +250,17 @@ export function TrackOrderClient() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <span className="rounded-full border border-ink bg-ink px-3.5 py-1 text-[12px] font-semibold capitalize text-gallery-white">
-                  {`${lang === "ms" ? "Bayaran" : "Payment"}: ${order.paymentStatus}`}
+                <span className="rounded-full border border-ink bg-ink px-3.5 py-1 text-[12px] font-semibold text-gallery-white">
+                  {`${lang === "ms" ? "Bayaran" : "Payment"}: ${formatStatusLabel(
+                    order.paymentStatus,
+                    lang
+                  )}`}
                 </span>
-                <span className="rounded-full border border-hairline-silver bg-gallery-white px-3.5 py-1 text-[12px] font-semibold capitalize text-ink">
-                  {`${lang === "ms" ? "Status" : "Order"}: ${order.status.replace("_", " ")}`}
+                <span className="rounded-full border border-hairline-silver bg-gallery-white px-3.5 py-1 text-[12px] font-semibold text-ink">
+                  {`${lang === "ms" ? "Status" : "Order"}: ${formatStatusLabel(
+                    order.status,
+                    lang
+                  )}`}
                 </span>
               </div>
             </div>
@@ -268,8 +293,8 @@ export function TrackOrderClient() {
             ) : (
               <div className="rounded-[16px] border border-launch-orange bg-gallery-white p-4 text-[13px] font-medium text-launch-orange">
                 {lang === "ms"
-                  ? `Status pesanan semasa ialah "${order.status}". Hubungi sokongan kami jika anda memerlukan bantuan.`
-                  : `This order is currently marked "${order.status}". Contact our support team if you need assistance.`}
+                  ? `Status pesanan semasa ialah "${formatStatusLabel(order.status, lang)}". Hubungi sokongan kami jika anda memerlukan bantuan.`
+                  : `This order is currently marked "${formatStatusLabel(order.status, lang)}". Contact our support team if you need assistance.`}
               </div>
             )}
 
@@ -343,7 +368,13 @@ export function TrackOrderClient() {
                 {order.discountSen > 0 && (
                   <div className="flex justify-between">
                     <span className="text-slate">
-                      {order.couponCode ? `Kupon (${order.couponCode})` : "Diskaun"}
+                      {order.couponCode
+                        ? lang === "ms"
+                          ? `Kupon (${order.couponCode})`
+                          : `Coupon (${order.couponCode})`
+                        : lang === "ms"
+                          ? "Diskaun"
+                          : "Discount"}
                     </span>
                     <span className="tabular-nums text-launch-orange">
                       {`-${formatSenToMyr(order.discountSen)}`}

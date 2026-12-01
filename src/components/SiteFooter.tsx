@@ -1,22 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { BylianiesaLogo } from "./BylianiesaLogo";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
 import { pickText } from "@/data/content";
 
 export function SiteFooter() {
+  const pathname = usePathname();
   const { lang, setLang } = useLanguage();
   const cms = useCmsContent();
   const footerCopy = cms.siteCopy.footer;
   const whatsappUrl = cms.links.whatsappUrl;
+  const hideBottomNav = pathname?.startsWith("/checkout") ?? false;
 
   return (
-    <footer className="border-t border-hairline-silver bg-studio-mist pb-20 text-ink lg:pb-0">
+    <footer
+      className={`border-t border-hairline-silver bg-studio-mist text-ink ${
+        hideBottomNav ? "pb-0" : "pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0"
+      }`}
+    >
       <div className="mx-auto max-w-[1160px] px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-8">
-          <div className="md:col-span-4">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+          <div className="sm:col-span-2 lg:col-span-4">
             <Link href="/" className="inline-flex min-h-[44px] items-center">
               <BylianiesaLogo />
             </Link>
@@ -44,7 +51,7 @@ export function SiteFooter() {
             </div>
           </div>
 
-          <div className="md:col-span-3">
+          <div className="lg:col-span-3">
             <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
               {lang === "ms" ? "Kedai & Katalog" : "Shop & Catalog"}
             </h2>
@@ -69,7 +76,7 @@ export function SiteFooter() {
             </ul>
           </div>
 
-          <div className="md:col-span-2">
+          <div className="lg:col-span-2">
             <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
               {lang === "ms" ? "Pelanggan" : "Customer Care"}
             </h2>
@@ -94,7 +101,7 @@ export function SiteFooter() {
             </ul>
           </div>
 
-          <div className="md:col-span-3">
+          <div className="sm:col-span-2 lg:col-span-3">
             <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
               {lang === "ms" ? "Polisi & Panduan" : "Policies"}
             </h2>

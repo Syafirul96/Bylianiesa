@@ -1,4 +1,4 @@
-import { getClientRateKey, noStoreJson } from "@/lib/adminAuth";
+import { getClientRateKey, noStoreJson, readJsonBodyWithLimit } from "@/lib/adminAuth";
 import { validateCartAgainstCatalog } from "@/lib/cartEngine";
 import { getCatalogProducts } from "@/lib/cmsStorage";
 import {
@@ -31,17 +31,9 @@ export async function POST(req: Request) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid request payload." }, 400);
-  }
-
-  const rec = body as Record<string, unknown>;
+  const bodyRes = await readJsonBodyWithLimit(req, 32_768);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
   const code = normalizeCouponCode(rec.code);
   if (!COUPON_CODE_RE.test(code)) {
     return noStoreJson(

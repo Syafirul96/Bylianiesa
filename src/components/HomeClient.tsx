@@ -539,7 +539,7 @@ export function HomeClient() {
       <section
         ref={storySectionRef}
         aria-labelledby="story-heading"
-        className="bg-studio-mist py-16 sm:py-20 lg:py-[90px]"
+        className="border-t border-hairline-silver bg-gallery-white py-16 sm:py-20 lg:py-[90px]"
       >
         <div className="mx-auto grid max-w-[1160px] grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
           <div className="lg:col-span-5">
@@ -598,7 +598,7 @@ export function HomeClient() {
       {/* Store Service & Shipping Highlights (strictly factual, no fabricated claims) */}
       <section
         aria-labelledby="home-service-heading"
-        className="border-t border-hairline-silver bg-studio-mist py-14 sm:py-16"
+        className="bg-gallery-white py-16 sm:py-20"
       >
         <div className="mx-auto max-w-[1160px] px-4 sm:px-6 lg:px-8">
           <h2 id="home-service-heading" className="type-feature-heading text-ink">
@@ -612,9 +612,9 @@ export function HomeClient() {
                 titleMs: "Pengesahan Bayarcash",
                 titleEn: "Bayarcash Verification",
                 bodyMs:
-                  "Pesanan dalam talian disahkan secara kriptografi melalui gerbang Bayarcash (FPX & DuitNow).",
+                  "Pesanan dalam talian disahkan secara automatik melalui gerbang pembayaran Bayarcash (FPX & DuitNow).",
                 bodyEn:
-                  "Online orders settle through Bayarcash with server-verified callbacks and transaction checks.",
+                  "Online orders settle through Bayarcash (FPX & DuitNow) with automatic payment verification.",
                 href: "/payment",
                 linkMs: "Maklumat pembayaran",
                 linkEn: "Payment details",
@@ -655,7 +655,7 @@ export function HomeClient() {
             ].map((item) => (
               <div
                 key={item.href}
-                className="flex flex-col justify-between rounded-[22px] border border-hairline-silver bg-gallery-white p-5"
+                className="flex flex-col justify-between rounded-[24px] border border-hairline-silver bg-studio-mist p-5"
               >
                 <div>
                   <h3 className="text-[16px] font-semibold text-ink">
@@ -679,9 +679,9 @@ export function HomeClient() {
 
       <section
         aria-labelledby="closing-heading"
-        className="bg-gallery-white py-16 sm:py-20 lg:py-[90px]"
+        className="border-t border-hairline-silver bg-gallery-white py-16 sm:py-20 lg:py-[90px]"
       >
-        <div className="mx-auto max-w-[820px] px-4 text-center sm:px-6">
+        <div className="mx-auto max-w-[820px] px-4 text-center sm:px-6 lg:px-8">
           <img
             src="/images/brand/bylianiesa-mark.svg"
             alt=""

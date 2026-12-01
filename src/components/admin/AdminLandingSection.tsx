@@ -203,12 +203,13 @@ export function AdminLandingSection({
             )}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <SingleTextField
-                label="Official TikTok Social URL (Contact Page Only)"
+                label="Internal TikTok Profile URL (Admin-Only; Hidden From Public HTML)"
                 type="url"
                 value={draft.links.tiktokUrl}
                 onChange={(val) =>
                   onChange({ ...draft, links: { ...draft.links, tiktokUrl: val } })
                 }
+                hint="Stored internally for admin use. Public Contact links route via /go/tiktok without exposing any username in public text, metadata, or HTML source. Leave blank to hide."
               />
               <SingleTextField
                 label="WhatsApp URL"

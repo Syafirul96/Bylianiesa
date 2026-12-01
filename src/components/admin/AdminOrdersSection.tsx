@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { APPROVED_BAYARCASH_CHANNELS } from "@/lib/bayarcashChannels";
 import type { OrderLifecycleStatus, OrderRecord } from "@/lib/orderStorage";
 import { formatSenToMyr } from "@/lib/productEngine";
-import { SectionCard } from "./AdminFieldPrimitives";
+import { ConfirmDialog, SectionCard } from "./AdminFieldPrimitives";
 
 type SafeOrderRecord = Omit<OrderRecord, "accessToken">;
 const ORDERS_PER_PAGE = 10;
@@ -29,11 +29,15 @@ function paymentStatusClass(paymentStatus: string): string {
   return "border-hairline-silver bg-studio-mist text-ink";
 }
 
-export function AdminOrdersSection() {
+export function AdminOrdersSection({ canWrite = true }: { canWrite?: boolean }) {
   const [orders, setOrders] = useState<SafeOrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
+  const [pendingStatusAction, setPendingStatusAction] = useState<{
+    orderNumber: string;
+    nextStatus: OrderLifecycleStatus;
+  } | null>(null);
 
   // Filters & pagination
   const [search, setSearch] = useState("");
@@ -283,7 +287,7 @@ export function AdminOrdersSection() {
         ) : (
           <>
             <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
-              <table className="w-full border-collapse text-left text-[13px]">
+              <table className="w-full min-w-[760px] border-collapse text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
                     <th className="px-4 py-3">Order #</th>
@@ -335,7 +339,7 @@ export function AdminOrdersSection() {
                               prev === o.orderNumber ? null : o.orderNumber
                             )
                           }
-                          className="min-h-[36px] rounded-full border border-hairline-silver px-3 text-[12px] font-medium text-ink hover:bg-studio-mist"
+                          className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist"
                         >
                           {selectedOrderNumber === o.orderNumber ? "Hide" : "Inspect"}
                         </button>
@@ -347,7 +351,7 @@ export function AdminOrdersSection() {
             </div>
 
             {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-2 text-[13px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[13px]">
                 <span className="tabular-nums text-slate">
                   {`Page ${safePage} of ${totalPages} (${filteredOrders.length} orders)`}
                 </span>
@@ -356,7 +360,7 @@ export function AdminOrdersSection() {
                     type="button"
                     disabled={safePage <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="min-h-[40px] rounded-full border border-steel px-4 text-[12px] font-medium text-ink disabled:opacity-45"
+                    className="min-h-[44px] rounded-full border border-steel px-4 text-[12px] font-medium text-ink disabled:opacity-45"
                   >
                     Previous
                   </button>
@@ -364,7 +368,7 @@ export function AdminOrdersSection() {
                     type="button"
                     disabled={safePage >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="min-h-[40px] rounded-full border border-steel px-4 text-[12px] font-medium text-ink disabled:opacity-45"
+                    className="min-h-[44px] rounded-full border border-steel px-4 text-[12px] font-medium text-ink disabled:opacity-45"
                   >
                     Next
                   </button>
@@ -522,116 +526,160 @@ export function AdminOrdersSection() {
             </ul>
           </div>
 
-          {/* Courier & Tracking Number Editor */}
-          <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4 space-y-3">
-            <p className="text-[12px] font-semibold uppercase text-slate">
-              Shipping Fulfillment &amp; Tracking
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label htmlFor="ord-courier" className="mb-1 block text-[12px] font-medium text-ink">
-                  Courier Name
-                </label>
-                <input
-                  id="ord-courier"
-                  type="text"
-                  value={courierInput}
-                  onChange={(e) => setCourierInput(e.target.value)}
-                  placeholder="J&T Express / PosLaju / Ninja Van"
-                  className="min-h-[40px] w-full rounded-[8px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
-                />
-              </div>
-              <div>
-                <label htmlFor="ord-tracking" className="mb-1 block text-[12px] font-medium text-ink">
-                  Tracking Number
-                </label>
-                <input
-                  id="ord-tracking"
-                  type="text"
-                  value={trackingInput}
-                  onChange={(e) => setTrackingInput(e.target.value)}
-                  placeholder="MY1234567890"
-                  className="min-h-[40px] w-full rounded-[8px] border border-steel bg-gallery-white px-3 font-mono text-[13px] text-ink"
-                />
-              </div>
-              <div>
-                <label htmlFor="ord-eta" className="mb-1 block text-[12px] font-medium text-ink">
-                  Estimated Delivery
-                </label>
-                <input
-                  id="ord-eta"
-                  type="text"
-                  value={etaInput}
-                  onChange={(e) => setEtaInput(e.target.value)}
-                  placeholder="2-4 working days"
-                  className="min-h-[40px] w-full rounded-[8px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
-                />
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={updatingOrder === selectedOrder.orderNumber}
-                onClick={() => void saveTrackingOnly(selectedOrder.orderNumber)}
-                className="min-h-[40px] rounded-full border border-ink bg-gallery-white px-4 text-[12px] font-medium text-ink hover:bg-control-gray"
-              >
-                Save Tracking Info
-              </button>
-              {trackingNotice && (
-                <span role="status" className="text-[12px] font-medium text-ink">
-                  {trackingNotice}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline-silver pt-4">
-            <p className="text-[12px] text-slate">
-              {selectedOrder.paymentStatus === "paid"
-                ? "Payment verified by Bayarcash. Update fulfillment stage:"
-                : "Manual override to PAID is disabled. Order must be verified via Bayarcash."}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {selectedOrder.paymentStatus === "paid" &&
-                (["processing", "shipped", "completed"] as OrderLifecycleStatus[]).map(
-                  (nextSt) => (
-                    <button
-                      key={nextSt}
-                      type="button"
-                      disabled={
-                        updatingOrder === selectedOrder.orderNumber ||
-                        selectedOrder.status === nextSt
-                      }
-                      onClick={() =>
-                        void updateFulfillment(selectedOrder.orderNumber, nextSt)
-                      }
-                      className={`min-h-[40px] rounded-full px-4 text-[12px] font-medium capitalize ${
-                        selectedOrder.status === nextSt
-                          ? "bg-ink text-gallery-white"
-                          : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
-                      }`}
-                    >
-                      {nextSt}
-                    </button>
-                  )
-                )}
-              {selectedOrder.status !== "cancelled" &&
-                selectedOrder.status !== "completed" && (
+          {/* Courier & Tracking Number Editor (operations & super_admin only) */}
+          {canWrite ? (
+            <>
+              <div className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4 space-y-3">
+                <p className="text-[12px] font-semibold uppercase text-slate">
+                  Shipping Fulfillment &amp; Tracking
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="ord-courier" className="mb-1 block text-[12px] font-medium text-ink">
+                      Courier Name
+                    </label>
+                    <input
+                      id="ord-courier"
+                      type="text"
+                      value={courierInput}
+                      onChange={(e) => setCourierInput(e.target.value)}
+                      placeholder="J&T Express / PosLaju / Ninja Van"
+                      className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ord-tracking" className="mb-1 block text-[12px] font-medium text-ink">
+                      Tracking Number
+                    </label>
+                    <input
+                      id="ord-tracking"
+                      type="text"
+                      value={trackingInput}
+                      onChange={(e) => setTrackingInput(e.target.value)}
+                      placeholder="MY1234567890"
+                      className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 font-mono text-[13px] text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ord-eta" className="mb-1 block text-[12px] font-medium text-ink">
+                      Estimated Delivery
+                    </label>
+                    <input
+                      id="ord-eta"
+                      type="text"
+                      value={etaInput}
+                      onChange={(e) => setEtaInput(e.target.value)}
+                      placeholder="2-4 working days"
+                      className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     disabled={updatingOrder === selectedOrder.orderNumber}
-                    onClick={() =>
-                      void updateFulfillment(selectedOrder.orderNumber, "cancelled")
-                    }
-                    className="min-h-[40px] rounded-full border border-hairline-silver bg-gallery-white px-4 text-[12px] font-medium text-launch-orange hover:bg-studio-mist"
+                    onClick={() => void saveTrackingOnly(selectedOrder.orderNumber)}
+                    className="min-h-[44px] rounded-full border border-ink bg-gallery-white px-4 text-[12px] font-medium text-ink hover:bg-control-gray"
                   >
-                    Cancel Order
+                    Save Tracking Info
                   </button>
-                )}
-            </div>
-          </div>
+                  {trackingNotice && (
+                    <span role="status" className="text-[12px] font-medium text-ink">
+                      {trackingNotice}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline-silver pt-4">
+                <p className="text-[12px] text-slate">
+                  {selectedOrder.paymentStatus === "paid"
+                    ? "Payment verified by Bayarcash. Update fulfillment stage:"
+                    : "Manual override to PAID is disabled. Order must be verified via Bayarcash."}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {selectedOrder.paymentStatus === "paid" &&
+                    (["processing", "shipped", "completed"] as OrderLifecycleStatus[]).map(
+                      (nextSt) => (
+                        <button
+                          key={nextSt}
+                          type="button"
+                          disabled={
+                            updatingOrder === selectedOrder.orderNumber ||
+                            selectedOrder.status === nextSt
+                          }
+                          onClick={() =>
+                            setPendingStatusAction({
+                              orderNumber: selectedOrder.orderNumber,
+                              nextStatus: nextSt,
+                            })
+                          }
+                          className={`min-h-[44px] rounded-full px-4 text-[12px] font-medium capitalize ${
+                            selectedOrder.status === nextSt
+                              ? "bg-ink text-gallery-white"
+                              : "border border-steel bg-gallery-white text-ink hover:bg-studio-mist"
+                          }`}
+                        >
+                          {nextSt}
+                        </button>
+                      )
+                    )}
+                  {selectedOrder.status !== "cancelled" &&
+                    selectedOrder.status !== "completed" && (
+                      <button
+                        type="button"
+                        disabled={updatingOrder === selectedOrder.orderNumber}
+                        onClick={() =>
+                          setPendingStatusAction({
+                            orderNumber: selectedOrder.orderNumber,
+                            nextStatus: "cancelled",
+                          })
+                        }
+                        className="min-h-[44px] rounded-full border border-hairline-silver bg-gallery-white px-4 text-[12px] font-medium text-launch-orange hover:bg-studio-mist"
+                      >
+                        Cancel Order
+                      </button>
+                    )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="border-t border-hairline-silver pt-4 text-[12px] text-slate">
+              Read-only order access for your role. Fulfillment updates require Operations or Super Admin permission.
+            </p>
+          )}
         </SectionCard>
       )}
+
+      <ConfirmDialog
+        open={pendingStatusAction !== null}
+        title={
+          pendingStatusAction?.nextStatus === "cancelled"
+            ? `Cancel order ${pendingStatusAction.orderNumber}?`
+            : `Update order ${pendingStatusAction?.orderNumber ?? ""} to "${pendingStatusAction?.nextStatus ?? ""}"?`
+        }
+        description={
+          pendingStatusAction?.nextStatus === "cancelled"
+            ? "This marks the order as cancelled and records the change in the admin activity log."
+            : pendingStatusAction?.nextStatus === "shipped"
+              ? "This updates the order to shipped and triggers a shipping notification email if transactional email is configured."
+              : "This updates the order fulfillment stage and records the action in the admin activity log."
+        }
+        confirmLabel={
+          pendingStatusAction?.nextStatus === "cancelled"
+            ? "Yes, Cancel Order"
+            : "Confirm Status Update"
+        }
+        cancelLabel="Cancel"
+        busy={updatingOrder !== null}
+        onConfirm={() => {
+          if (!pendingStatusAction) return;
+          const action = pendingStatusAction;
+          setPendingStatusAction(null);
+          void updateFulfillment(action.orderNumber, action.nextStatus);
+        }}
+        onCancel={() => setPendingStatusAction(null)}
+      />
     </div>
   );
 }

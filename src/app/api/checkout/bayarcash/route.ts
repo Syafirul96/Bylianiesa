@@ -114,53 +114,9 @@ export async function POST(req: Request) {
     80
   );
   const idempotencyKey =
-    rawIdempotencyKey && /^[a-zA-Z0-9_-]{8,80}$/.test(rawIdempotencyKey)
+    rawIdempotencyKey && /^[a-zA-Z0-9_-]{16,80}$/.test(rawIdempotencyKey)
       ? rawIdempotencyKey
       : null;
-
-  // Idempotency protection: prevent duplicate orders or duplicate payment redirects on rapid retries
-  let lockKey: string | null = null;
-  if (idempotencyKey) {
-    const existing = await getOrderByIdempotencyKey(idempotencyKey);
-    if (
-      existing &&
-      existing.paymentUrl &&
-      existing.paymentStatus !== "expired" &&
-      existing.paymentStatus !== "failed" &&
-      existing.paymentStatus !== "cancelled"
-    ) {
-      return noStoreJson(
-        {
-          ok: true,
-          reused: true,
-          orderNumber: existing.orderNumber,
-          accessToken: existing.accessToken,
-          paymentIntentId: existing.paymentIntentId,
-          paymentUrl: existing.paymentUrl,
-          subtotalSen: existing.subtotalSen,
-          shippingSen: existing.shippingSen,
-          totalSen: existing.totalSen,
-          currency: existing.currency,
-        },
-        200
-      );
-    }
-
-    lockKey = `bylianiesa:checkout:lock:${idempotencyKey}`;
-    const acquired = await acquireShortLock(lockKey, 20);
-    if (!acquired) {
-      return noStoreJson(
-        {
-          ok: false,
-          code: "DUPLICATE_REQUEST_IN_FLIGHT",
-          error: "Your payment request is already being processed. Please wait a moment.",
-        },
-        409
-      );
-    }
-  }
-
-  try {
 
   if (customerName.length < 2) {
     return noStoreJson({ ok: false, error: "Please enter your full name." }, 400);
@@ -190,6 +146,24 @@ export async function POST(req: Request) {
       400
     );
   }
+
+  let lockKey: string | null = null;
+  if (idempotencyKey) {
+    lockKey = `bylianiesa:checkout:lock:${idempotencyKey}`;
+    const acquired = await acquireShortLock(lockKey, 20);
+    if (!acquired) {
+      return noStoreJson(
+        {
+          ok: false,
+          code: "DUPLICATE_REQUEST_IN_FLIGHT",
+          error: "Your payment request is already being processed. Please wait a moment.",
+        },
+        409
+      );
+    }
+  }
+
+  try {
 
   // Verify Bayarcash is configured AND selected channel is enabled on the merchant account
   const bayarcashConfig = getBayarcashServerConfig();
@@ -317,34 +291,95 @@ export async function POST(req: Request) {
   }
 
   const loggedInCustomer = await getAuthenticatedCustomer().catch(() => null);
+  const expectedTotalSen = discountedSubtotalSen + shippingQuoteRes.quote.shippingSen;
 
-  const createdOrderRes = await createPendingOrder({
-    items: cartResult.cart.items,
-    subtotalSen: cartResult.cart.subtotalSen,
-    discountSen,
-    couponCode: appliedCouponCode,
-    shippingQuote: shippingQuoteRes.quote,
-    customer: {
-      customerName,
-      customerEmail,
-      customerPhone,
-      shippingAddressLine1,
-      shippingAddressLine2,
-      shippingCity,
-      shippingState: shippingQuoteRes.quote.stateCode,
-      shippingPostcode: shippingQuoteRes.quote.postcode || shippingPostcode,
-      customerNotes,
-      paymentChannel,
-      idempotencyKey,
-      customerId: loggedInCustomer?.id ?? null,
-    },
-  });
+  // Idempotency protection (bound strictly to matching customer email + authoritative total)
+  let order = null as Awaited<ReturnType<typeof getOrderByIdempotencyKey>>;
+  let reusedExistingOrder = false;
 
-  if (!createdOrderRes.ok) {
-    return noStoreJson({ ok: false, error: createdOrderRes.error }, createdOrderRes.status);
+  if (idempotencyKey) {
+    const existing = await getOrderByIdempotencyKey(idempotencyKey);
+    if (existing) {
+      const sameOwnerAndTotal =
+        existing.customerEmail.toLowerCase() === customerEmail.toLowerCase() &&
+        existing.totalSen === expectedTotalSen;
+      if (!sameOwnerAndTotal) {
+        return noStoreJson(
+          {
+            ok: false,
+            code: "IDEMPOTENCY_KEY_CONFLICT",
+            error: "Checkout session changed. Please submit payment again.",
+          },
+          409
+        );
+      }
+
+      if (
+        existing.paymentUrl &&
+        existing.paymentStatus !== "expired" &&
+        existing.paymentStatus !== "failed" &&
+        existing.paymentStatus !== "cancelled"
+      ) {
+        return noStoreJson(
+          {
+            ok: true,
+            reused: true,
+            orderNumber: existing.orderNumber,
+            accessToken: existing.accessToken,
+            paymentIntentId: existing.paymentIntentId,
+            paymentUrl: existing.paymentUrl,
+            subtotalSen: existing.subtotalSen,
+            discountSen: existing.discountSen,
+            couponCode: existing.couponCode,
+            shippingSen: existing.shippingSen,
+            totalSen: existing.totalSen,
+            currency: existing.currency,
+          },
+          200
+        );
+      }
+
+      // Recover cleanly if a previous Bayarcash intent creation failed before paymentUrl was stored
+      if (
+        existing.paymentStatus === "pending" &&
+        existing.status === "pending_payment" &&
+        !existing.paymentUrl
+      ) {
+        order = existing;
+        reusedExistingOrder = true;
+      }
+    }
   }
 
-  const order = createdOrderRes.order;
+  if (!order) {
+    const createdOrderRes = await createPendingOrder({
+      items: cartResult.cart.items,
+      subtotalSen: cartResult.cart.subtotalSen,
+      discountSen,
+      couponCode: appliedCouponCode,
+      shippingQuote: shippingQuoteRes.quote,
+      customer: {
+        customerName,
+        customerEmail,
+        customerPhone,
+        shippingAddressLine1,
+        shippingAddressLine2,
+        shippingCity,
+        shippingState: shippingQuoteRes.quote.stateCode,
+        shippingPostcode: shippingQuoteRes.quote.postcode || shippingPostcode,
+        customerNotes,
+        paymentChannel,
+        idempotencyKey,
+        customerId: loggedInCustomer?.id ?? null,
+      },
+    });
+
+    if (!createdOrderRes.ok) {
+      return noStoreJson({ ok: false, error: createdOrderRes.error }, createdOrderRes.status);
+    }
+    order = createdOrderRes.order;
+  }
+
   const origin = resolveBaseOrigin(req);
   const returnUrl = `${origin}/checkout/return?order=${encodeURIComponent(order.orderNumber)}&token=${encodeURIComponent(order.accessToken)}`;
   const callbackUrl = `${origin}/api/payments/bayarcash/callback`;
@@ -378,7 +413,9 @@ export async function POST(req: Request) {
     intentRes.paymentUrl
   );
 
-  void notifyOrderCreated(order).catch(() => {});
+  if (!reusedExistingOrder) {
+    void notifyOrderCreated(order).catch(() => {});
+  }
 
   return noStoreJson(
     {

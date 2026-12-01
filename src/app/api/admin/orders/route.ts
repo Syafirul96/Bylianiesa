@@ -2,6 +2,7 @@ import {
   noStoreJson,
   readJsonBodyWithLimit,
   requireAdminApiAuth,
+  roleHasPermission,
   verifySameOrigin,
 } from "@/lib/adminAuth";
 import { notifyOrderShipped } from "@/lib/orderNotificationService";
@@ -19,10 +20,20 @@ export async function GET() {
   const auth = await requireAdminApiAuth("orders:read");
   if (!auth.ok) return auth.response;
 
+  const canViewFullPii = roleHasPermission(auth.role, "orders:write");
   const orders = await listOrdersForAdmin(100);
   const safeOrders = orders.map(({ accessToken: _token, ...rest }) => {
     void _token;
-    return rest;
+    if (canViewFullPii) return rest;
+    const phone = rest.customerPhone || "";
+    const maskedPhone =
+      phone.length > 4 ? `${"*".repeat(Math.max(0, phone.length - 4))}${phone.slice(-4)}` : "****";
+    return {
+      ...rest,
+      customerPhone: maskedPhone,
+      shippingAddressLine1: "[Restricted]",
+      shippingAddressLine2: "",
+    };
   });
 
   return noStoreJson({ ok: true, count: safeOrders.length, orders: safeOrders }, 200);
