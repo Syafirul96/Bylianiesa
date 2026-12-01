@@ -5,6 +5,9 @@ export const metadata: Metadata = {
   title: "Polisi Penghantaran",
   description:
     "Panduan penghantaran Malaysia (Semenanjung serta Sabah & Sarawak), kadar pos, dan penjejakan kurier Bylianiesa.",
+  alternates: {
+    canonical: "/shipping-policy",
+  },
 };
 
 export default function ShippingPolicyPage() {

@@ -1,8 +1,10 @@
 import {
   noStoreJson,
+  readJsonBodyWithLimit,
   requireAdminApiAuth,
   verifySameOrigin,
 } from "@/lib/adminAuth";
+import { notifyOrderShipped } from "@/lib/orderNotificationService";
 import {
   listOrdersForAdmin,
   recordAdminActivity,
@@ -34,18 +36,9 @@ export async function PATCH(req: Request) {
   const auth = await requireAdminApiAuth("orders:write");
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid request payload." }, 400);
-  }
-
-  const rec = body as Record<string, unknown>;
+  const bodyRes = await readJsonBodyWithLimit(req, 16_384);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
   const orderNumber =
     typeof rec.orderNumber === "string" ? rec.orderNumber.trim().toUpperCase() : "";
   const status =
@@ -75,6 +68,9 @@ export async function PATCH(req: Request) {
 
     const { accessToken: _token, ...safeOrder } = updated.order;
     void _token;
+    if (status === "shipped") {
+      void notifyOrderShipped(updated.order).catch(() => {});
+    }
     await recordAdminActivity({
       actor: auth.username,
       action: "order.status_updated",
@@ -104,6 +100,9 @@ export async function PATCH(req: Request) {
     }
     const { accessToken: _token, ...safeOrder } = updated.order;
     void _token;
+    if (updated.order.status === "shipped" && safeOrder.trackingNumber) {
+      void notifyOrderShipped(updated.order).catch(() => {});
+    }
     await recordAdminActivity({
       actor: auth.username,
       action: "order.tracking_updated",

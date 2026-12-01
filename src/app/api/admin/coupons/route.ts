@@ -1,5 +1,6 @@
 import {
   noStoreJson,
+  readJsonBodyWithLimit,
   requireAdminApiAuth,
   verifySameOrigin,
 } from "@/lib/adminAuth";
@@ -28,14 +29,10 @@ export async function POST(req: Request) {
   const auth = await requireAdminApiAuth("promotions:write");
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
+  const bodyRes = await readJsonBodyWithLimit(req, 32_768);
+  if (!bodyRes.ok) return bodyRes.response;
 
-  const saved = await upsertDiscountCode(body);
+  const saved = await upsertDiscountCode(bodyRes.data);
   if (!saved.ok) {
     return noStoreJson({ ok: false, error: saved.error }, saved.status);
   }

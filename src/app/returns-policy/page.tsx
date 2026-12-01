@@ -5,6 +5,9 @@ export const metadata: Metadata = {
   title: "Polisi Pemulangan & Bayaran Balik",
   description:
     "Draf panduan pemulangan barang rosak, kesilapan pesanan, dan permintaan bayaran balik Bylianiesa.",
+  alternates: {
+    canonical: "/returns-policy",
+  },
 };
 
 export default function ReturnsPolicyPage() {

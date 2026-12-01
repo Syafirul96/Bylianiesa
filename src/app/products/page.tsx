@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProductsClient } from "@/components/ProductsClient";
 import { getCatalogCategories } from "@/lib/categoryStorage";
 import { getCatalogProducts } from "@/lib/cmsStorage";
-import { getSiteUrl } from "@/lib/siteUrl";
+import { buildCanonicalUrl, getCanonicalSiteUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,9 @@ export const metadata: Metadata = {
   title: "Katalog Produk Bylianiesa",
   description:
     "Terokai koleksi charm resin comel, pek borong charm, keychain custom, dan aksesori DIY Bylianiesa dengan carian pintar, penapis kategori, dan maklumat stok terkini.",
+  alternates: {
+    canonical: "/products",
+  },
 };
 
 export default async function ProductsPage() {
@@ -18,21 +21,19 @@ export default async function ProductsPage() {
     getCatalogCategories({ includeInactive: false }),
   ]);
 
-  const siteUrl = getSiteUrl();
+  const siteUrl = getCanonicalSiteUrl();
   const collectionJsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: "Katalog Produk Bylianiesa",
-    url: siteUrl ? `${siteUrl}/products` : "/products",
+    url: buildCanonicalUrl("/products", siteUrl),
     mainEntity: {
       "@type": "ItemList",
       numberOfItems: activeProducts.length,
       itemListElement: activeProducts.slice(0, 24).map((product, index) => ({
         "@type": "ListItem",
         position: index + 1,
-        url: siteUrl
-          ? `${siteUrl}/products/${product.slug}`
-          : `/products/${product.slug}`,
+        url: buildCanonicalUrl(`/products/${product.slug}`, siteUrl),
         name: product.nameMs,
       })),
     },

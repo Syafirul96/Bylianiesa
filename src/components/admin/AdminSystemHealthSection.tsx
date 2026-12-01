@@ -3,6 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { SectionCard } from "./AdminFieldPrimitives";
 
+interface EmailDeliveryDiag {
+  id: number;
+  eventType: string;
+  recipientRole: "customer" | "admin";
+  recipientMasked: string;
+  referenceId: string | null;
+  status: "pending" | "sent" | "skipped_unconfigured" | "failed";
+  attempts: number;
+  errorSummary: string;
+  createdAt: string;
+}
+
 interface HealthPayload {
   ok?: boolean;
   checkedAt?: string;
@@ -15,7 +27,18 @@ interface HealthPayload {
       enabledChannelsEnvSet: boolean;
     };
     customerAuth: { configured: boolean };
-    transactionalEmail: { configured: boolean };
+    transactionalEmail: {
+      configured: boolean;
+      customerDeliveryReady?: boolean;
+      sandboxMode?: boolean;
+      fromConfigured?: boolean;
+      customDomainConfigured?: boolean;
+      fromSender?: string;
+      adminNotificationConfigured?: boolean;
+      adminRecipientCount?: number;
+      stats?: { sent: number; failed: number; skipped: number };
+      recentDeliveries?: EmailDeliveryDiag[];
+    };
     siteUrl: { configured: boolean; value: string | null };
     maintenanceMode: boolean;
   };
@@ -109,10 +132,12 @@ export function AdminSystemHealthSection() {
               },
               {
                 name: "Transactional Email (Resend)",
-                ok: services.transactionalEmail.configured,
-                detail: services.transactionalEmail.configured
-                  ? "Configured"
-                  : "Optional add-on not configured",
+                ok: Boolean(services.transactionalEmail.customerDeliveryReady),
+                detail: services.transactionalEmail.customerDeliveryReady
+                  ? `Live (${services.transactionalEmail.fromSender || "verified domain"} · ${services.transactionalEmail.adminRecipientCount ?? 0} admin alert recipient)`
+                  : services.transactionalEmail.sandboxMode
+                    ? `Sandbox (owner alerts only; verify custom domain for customers · ${services.transactionalEmail.adminRecipientCount ?? 0} admin alert recipient)`
+                    : "Awaiting RESEND_API_KEY in server env",
               },
               {
                 name: "Canonical Site URL",
@@ -142,6 +167,69 @@ export function AdminSystemHealthSection() {
           </div>
         )}
       </SectionCard>
+
+      {services?.transactionalEmail && (
+        <SectionCard
+          title="Transactional Email Diagnostics (Resend)"
+          description="Safe 30-day delivery summary and recent masked dispatch logs. API keys and raw customer addresses are never shown."
+        >
+          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3 text-[13px]">
+            <div className="rounded-[16px] border border-hairline-silver bg-studio-mist p-3.5">
+              <p className="text-[11px] font-medium text-slate">Sent (30d)</p>
+              <p className="mt-1 text-[20px] font-semibold tabular-nums text-ink">
+                {services.transactionalEmail.stats?.sent ?? 0}
+              </p>
+            </div>
+            <div className="rounded-[16px] border border-hairline-silver bg-studio-mist p-3.5">
+              <p className="text-[11px] font-medium text-slate">Failed (30d)</p>
+              <p className="mt-1 text-[20px] font-semibold tabular-nums text-launch-orange">
+                {services.transactionalEmail.stats?.failed ?? 0}
+              </p>
+            </div>
+            <div className="rounded-[16px] border border-hairline-silver bg-studio-mist p-3.5">
+              <p className="text-[11px] font-medium text-slate">Skipped (Unconfigured)</p>
+              <p className="mt-1 text-[20px] font-semibold tabular-nums text-slate">
+                {services.transactionalEmail.stats?.skipped ?? 0}
+              </p>
+            </div>
+          </div>
+
+          {services.transactionalEmail.recentDeliveries &&
+          services.transactionalEmail.recentDeliveries.length > 0 ? (
+            <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
+              <table className="w-full min-w-[600px] border-collapse text-left text-[12px]">
+                <thead className="bg-studio-mist text-slate">
+                  <tr>
+                    <th className="border-b border-hairline-silver px-3.5 py-2.5 font-medium">Event</th>
+                    <th className="border-b border-hairline-silver px-3.5 py-2.5 font-medium">Recipient</th>
+                    <th className="border-b border-hairline-silver px-3.5 py-2.5 font-medium">Reference</th>
+                    <th className="border-b border-hairline-silver px-3.5 py-2.5 font-medium">Status</th>
+                    <th className="border-b border-hairline-silver px-3.5 py-2.5 font-medium">Tries</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {services.transactionalEmail.recentDeliveries.map((row) => (
+                    <tr key={row.id} className="border-b border-hairline-silver last:border-b-0">
+                      <td className="px-3.5 py-2.5 font-mono text-ink">{row.eventType}</td>
+                      <td className="px-3.5 py-2.5 text-slate">{row.recipientMasked}</td>
+                      <td className="px-3.5 py-2.5 font-mono text-slate">{row.referenceId || "-"}</td>
+                      <td className="px-3.5 py-2.5 font-medium text-ink">
+                        {row.status}
+                        {row.errorSummary ? ` (${row.errorSummary})` : ""}
+                      </td>
+                      <td className="px-3.5 py-2.5 tabular-nums text-slate">{row.attempts}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-[13px] text-slate">
+              No email dispatch records yet. Configure RESEND_API_KEY, RESEND_FROM_EMAIL, and ADMIN_NOTIFICATION_EMAIL in Vercel Project Settings when ready.
+            </p>
+          )}
+        </SectionCard>
+      )}
 
       {data?.tableCounts && Object.keys(data.tableCounts).length > 0 && (
         <SectionCard

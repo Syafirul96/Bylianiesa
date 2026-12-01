@@ -268,6 +268,31 @@ export async function clearDistributedLoginFailures(
   ]);
 }
 
+export async function revokeDistributedJti(
+  jti: string,
+  ttlSec: number
+): Promise<void> {
+  const safeJti = jti.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
+  if (!safeJti || ttlSec <= 0) return;
+  const creds = resolveUpstashCredentials();
+  if (!creds) return;
+  await runUpstashPipeline(creds, [
+    ["SET", `bylianiesa:revoked_jti:${safeJti}`, "1", "EX", String(Math.ceil(ttlSec))],
+  ]);
+}
+
+export async function isDistributedJtiRevoked(jti: string): Promise<boolean> {
+  const safeJti = jti.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
+  if (!safeJti) return true;
+  const creds = resolveUpstashCredentials();
+  if (!creds) return false;
+  const res = await runUpstashPipeline(creds, [
+    ["EXISTS", `bylianiesa:revoked_jti:${safeJti}`],
+  ]);
+  if (!res || res[0]?.error) return false;
+  return Number(res[0]?.result ?? 0) > 0;
+}
+
 export function resetMemoryRateLimitsForTest(): void {
   memoryBuckets.clear();
 }

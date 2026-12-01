@@ -1,10 +1,16 @@
-import { noStoreJson, verifySameOrigin } from "@/lib/adminAuth";
+import {
+  getClientRateKey,
+  noStoreJson,
+  readJsonBodyWithLimit,
+  verifySameOrigin,
+} from "@/lib/adminAuth";
 import { getAuthenticatedCustomer } from "@/lib/customerAuth";
 import {
   deleteCustomerAddress,
   listCustomerAddresses,
   saveCustomerAddress,
 } from "@/lib/customerStorage";
+import { consumeRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -26,17 +32,24 @@ export async function POST(req: Request) {
     return noStoreJson({ ok: false, error: "Please sign in first." }, 401);
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid payload." }, 400);
+  const rate = await consumeRateLimit({
+    namespace: "customer_addresses",
+    key: `${customer.id}:${getClientRateKey(req)}`,
+    limit: 30,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { ok: false, error: "Too many address updates. Please wait a moment." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
   }
 
-  const rec = body as Record<string, unknown>;
+  const bodyRes = await readJsonBodyWithLimit(req, 16_384);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
+
   const saved = await saveCustomerAddress(customer.id, {
     id: typeof rec.id === "string" ? rec.id : undefined,
     label: typeof rec.label === "string" ? rec.label : "Home",
@@ -64,6 +77,21 @@ export async function DELETE(req: Request) {
   if (!customer) {
     return noStoreJson({ ok: false, error: "Please sign in first." }, 401);
   }
+
+  const rate = await consumeRateLimit({
+    namespace: "customer_addresses",
+    key: `${customer.id}:${getClientRateKey(req)}`,
+    limit: 30,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { ok: false, error: "Too many address requests. Please wait a moment." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
+  }
+
   const url = new URL(req.url);
   const id = (url.searchParams.get("id") || "").trim();
   if (!id) return noStoreJson({ ok: false, error: "id is required." }, 400);

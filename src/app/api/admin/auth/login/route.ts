@@ -8,6 +8,7 @@ import {
   isAdminConfigured,
   isHttpsRequest,
   noStoreJson,
+  readJsonBodyWithLimit,
   recordLoginFailure,
   verifySameOrigin,
 } from "@/lib/adminAuth";
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
     return noStoreJson(
       {
         error:
-          "Admin authentication is not configured. Set ADMIN_PASSWORD and ADMIN_SESSION_SECRET in environment variables.",
+          "Admin authentication is not configured. Set ADMIN_PASSWORD_HASH (or ADMIN_PASSWORD) and a >= 32-character ADMIN_SESSION_SECRET in environment variables.",
       },
       503
     );
@@ -46,25 +47,14 @@ export async function POST(req: Request) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ error: "Invalid JSON request format." }, 400);
-  }
-
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ error: "Invalid request payload." }, 400);
-  }
+  const bodyRes = await readJsonBodyWithLimit(req, 8_192);
+  if (!bodyRes.ok) return bodyRes.response;
+  const body = bodyRes.data;
 
   const username =
-    typeof (body as Record<string, unknown>).username === "string"
-      ? ((body as Record<string, unknown>).username as string)
-      : "";
+    typeof body.username === "string" ? body.username : "";
   const password =
-    typeof (body as Record<string, unknown>).password === "string"
-      ? ((body as Record<string, unknown>).password as string)
-      : "";
+    typeof body.password === "string" ? body.password : "";
 
   if (!username.trim() || !password) {
     return noStoreJson(
@@ -83,7 +73,11 @@ export async function POST(req: Request) {
   }
 
   await clearDistributedLoginFailures(rateKey, clearLoginFailures);
-  const token = createSessionToken(authenticated.username, authenticated.role);
+  const token = createSessionToken(
+    authenticated.username,
+    authenticated.role,
+    authenticated.source
+  );
   await recordAdminActivity({
     actor: authenticated.username,
     action: "admin.login",

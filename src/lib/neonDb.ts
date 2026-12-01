@@ -115,7 +115,8 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       to_regclass('public.customer_password_resets') AS customer_password_resets_table,
       to_regclass('public.customer_notes') AS customer_notes_table,
       to_regclass('public.admin_users') AS admin_users_table,
-      to_regclass('public.revoked_admin_tokens') AS revoked_admin_tokens_table
+      to_regclass('public.revoked_admin_tokens') AS revoked_admin_tokens_table,
+      to_regclass('public.email_deliveries') AS email_deliveries_table
   `;
   const row = rows[0] as Record<string, unknown> | undefined;
   return Boolean(
@@ -139,7 +140,8 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       row?.customer_password_resets_table &&
       row?.customer_notes_table &&
       row?.admin_users_table &&
-      row?.revoked_admin_tokens_table
+      row?.revoked_admin_tokens_table &&
+      row?.email_deliveries_table
   );
 }
 
@@ -580,6 +582,26 @@ export async function ensureNeonSchema(connectionString: string): Promise<NeonSq
         )
       `,
       txn`CREATE INDEX IF NOT EXISTS revoked_admin_tokens_exp_idx ON revoked_admin_tokens (expires_at)`,
+      txn`
+        CREATE TABLE IF NOT EXISTS email_deliveries (
+          id BIGSERIAL PRIMARY KEY,
+          idempotency_key TEXT NOT NULL UNIQUE,
+          event_type TEXT NOT NULL,
+          recipient_role TEXT NOT NULL,
+          recipient_masked TEXT NOT NULL,
+          reference_id TEXT NULL,
+          status TEXT NOT NULL,
+          provider_message_id TEXT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          error_summary TEXT NOT NULL DEFAULT '',
+          last_attempt_at TIMESTAMPTZ NULL,
+          sent_at TIMESTAMPTZ NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`CREATE INDEX IF NOT EXISTS email_deliveries_created_idx ON email_deliveries (created_at DESC)`,
+      txn`CREATE INDEX IF NOT EXISTS email_deliveries_status_idx ON email_deliveries (status, created_at DESC)`,
+      txn`CREATE INDEX IF NOT EXISTS email_deliveries_event_idx ON email_deliveries (event_type, created_at DESC)`,
     ]);
   })().catch((err) => {
     schemaInitPromises.delete(connectionString);

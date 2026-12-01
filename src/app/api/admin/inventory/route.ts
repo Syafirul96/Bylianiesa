@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import {
   noStoreJson,
+  readJsonBodyWithLimit,
   requireAdminApiAuth,
   verifySameOrigin,
 } from "@/lib/adminAuth";
@@ -29,17 +30,9 @@ export async function POST(req: Request) {
   const auth = await requireAdminApiAuth("inventory:write");
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid request payload." }, 400);
-  }
-  const rec = body as Record<string, unknown>;
+  const bodyRes = await readJsonBodyWithLimit(req, 16_384);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
   const productId = typeof rec.productId === "string" ? rec.productId.trim() : "";
   const variantId =
     typeof rec.variantId === "string" && rec.variantId.trim()

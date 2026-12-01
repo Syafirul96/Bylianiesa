@@ -1,4 +1,9 @@
-import { getClientRateKey, noStoreJson, verifySameOrigin } from "@/lib/adminAuth";
+import {
+  getClientRateKey,
+  noStoreJson,
+  readJsonBodyWithLimit,
+  verifySameOrigin,
+} from "@/lib/adminAuth";
 import {
   completePasswordReset,
   createPasswordResetRequest,
@@ -24,17 +29,9 @@ export async function POST(req: Request) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid payload." }, 400);
-  }
-
-  const rec = body as Record<string, unknown>;
+  const bodyRes = await readJsonBodyWithLimit(req, 8_192);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
 
   // Complete reset when token + newPassword are provided
   if (typeof rec.token === "string" && typeof rec.newPassword === "string") {
@@ -67,9 +64,9 @@ export async function POST(req: Request) {
       ok: true,
       emailProviderConfigured: true,
       messageMs:
-        "Jika emel tersebut berdaftar, arahan tetapan semula kata laluan telah direkodkan.",
+        "Jika emel tersebut berdaftar, pautan tetapan semula kata laluan telah dihantar ke peti masuk anda.",
       messageEn:
-        "If an account exists for that email, a password reset request has been recorded.",
+        "If an account exists for that email, a password reset link has been sent to your inbox.",
     },
     200
   );

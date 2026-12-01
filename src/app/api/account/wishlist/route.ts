@@ -1,6 +1,12 @@
-import { noStoreJson, verifySameOrigin } from "@/lib/adminAuth";
+import {
+  getClientRateKey,
+  noStoreJson,
+  readJsonBodyWithLimit,
+  verifySameOrigin,
+} from "@/lib/adminAuth";
 import { getAuthenticatedCustomer } from "@/lib/customerAuth";
 import { updateCustomerWishlist } from "@/lib/customerStorage";
+import { consumeRateLimit } from "@/lib/rateLimit";
 
 export async function PUT(req: Request) {
   if (!verifySameOrigin(req)) {
@@ -11,17 +17,24 @@ export async function PUT(req: Request) {
     return noStoreJson({ ok: false, error: "Please sign in first." }, 401);
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid payload." }, 400);
+  const rate = await consumeRateLimit({
+    namespace: "customer_wishlist",
+    key: `${customer.id}:${getClientRateKey(req)}`,
+    limit: 60,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { ok: false, error: "Too many wishlist updates. Please wait a moment." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
   }
 
-  const rawIds = (body as Record<string, unknown>).wishlistIds;
+  const bodyRes = await readJsonBodyWithLimit(req, 16_384);
+  if (!bodyRes.ok) return bodyRes.response;
+
+  const rawIds = bodyRes.data.wishlistIds;
   if (!Array.isArray(rawIds)) {
     return noStoreJson({ ok: false, error: "wishlistIds array is required." }, 400);
   }

@@ -17,10 +17,14 @@ export {
 
 export const ADMIN_SESSION_COOKIE = "bylianiesa_admin_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
+export const MIN_ADMIN_SESSION_SECRET_LENGTH = 32;
+
+export type AdminSessionSource = "db" | "env";
 
 interface SessionPayload {
   sub: string;
   role: AdminRole;
+  src?: AdminSessionSource;
   iat: number;
   exp: number;
   jti: string;
@@ -78,13 +82,27 @@ function getConfiguredUsername(): string {
   return (process.env.ADMIN_USERNAME || "admin").trim() || "admin";
 }
 
+export function isSessionSecretStrong(): boolean {
+  return getSessionSecret().length >= MIN_ADMIN_SESSION_SECRET_LENGTH;
+}
+
+export function isUsingHashedAdminPassword(): boolean {
+  return (process.env.ADMIN_PASSWORD_HASH || "").trim().startsWith("scrypt$");
+}
+
+export function isPlaintextAdminPasswordFallbackActive(): boolean {
+  return (
+    !isUsingHashedAdminPassword() &&
+    Boolean((process.env.ADMIN_PASSWORD || "").trim())
+  );
+}
+
 export function isAdminConfigured(): boolean {
   const secret = getSessionSecret();
   const hasPassword = Boolean(
-    (process.env.ADMIN_PASSWORD_HASH || "").trim() ||
-      (process.env.ADMIN_PASSWORD || "").trim()
+    isUsingHashedAdminPassword() || (process.env.ADMIN_PASSWORD || "").trim()
   );
-  return secret.length >= 16 && hasPassword;
+  return secret.length >= MIN_ADMIN_SESSION_SECRET_LENGTH && hasPassword;
 }
 
 export function verifyAdminCredentials(
@@ -105,7 +123,7 @@ export function verifyAdminCredentials(
   let passwordMatches = false;
   if (hashEnv.startsWith("scrypt$")) {
     passwordMatches = verifyPasswordScrypt(password, hashEnv);
-  } else if (plainEnv) {
+  } else if (plainEnv.length >= 8) {
     passwordMatches = timingSafeEqualString(password, plainEnv);
   }
 
@@ -114,16 +132,18 @@ export function verifyAdminCredentials(
 
 export function createSessionToken(
   username: string,
-  role: AdminRole = "super_admin"
+  role: AdminRole = "super_admin",
+  source: AdminSessionSource = "env"
 ): string {
   const secret = getSessionSecret();
-  if (secret.length < 16) {
+  if (secret.length < MIN_ADMIN_SESSION_SECRET_LENGTH) {
     throw new Error("ADMIN_SESSION_SECRET is not configured");
   }
   const nowSec = Math.floor(Date.now() / 1000);
   const payload: SessionPayload = {
     sub: username,
     role,
+    src: source,
     iat: nowSec,
     exp: nowSec + SESSION_TTL_SECONDS,
     jti: crypto.randomBytes(12).toString("hex"),
@@ -141,7 +161,14 @@ export function createSessionToken(
 export function verifySessionToken(
   token: string | undefined | null
 ):
-  | { valid: true; username: string; role: AdminRole; exp: number; jti: string }
+  | {
+      valid: true;
+      username: string;
+      role: AdminRole;
+      source: AdminSessionSource;
+      exp: number;
+      jti: string;
+    }
   | { valid: false } {
   if (!token || !isAdminConfigured()) return { valid: false };
   const parts = token.split(".");
@@ -173,18 +200,18 @@ export function verifySessionToken(
       typeof decoded.exp !== "number" ||
       typeof decoded.jti !== "string" ||
       !decoded.jti ||
+      !isAdminRole(decoded.role) ||
       decoded.exp <= nowSec ||
       decoded.iat > nowSec + 60
     ) {
       return { valid: false };
     }
-    const role: AdminRole = isAdminRole(decoded.role)
-      ? decoded.role
-      : "super_admin";
+    const source: AdminSessionSource = decoded.src === "db" ? "db" : "env";
     return {
       valid: true,
       username: decoded.sub,
-      role,
+      role: decoded.role,
+      source,
       exp: decoded.exp,
       jti: decoded.jti,
     };
@@ -243,13 +270,15 @@ export function verifySameOrigin(req: Request): boolean {
     }
   }
 
-  // When both Origin and Referer are omitted, only allow same-origin or direct non-browser calls
-  // without hostile Sec-Fetch-Site headers.
-  if (secFetchSite && secFetchSite.toLowerCase() !== "same-origin" && secFetchSite.toLowerCase() !== "none") {
-    return false;
+  // For state-changing requests, require at least one positive same-origin header
+  // rather than failing open when Origin, Referer, and Sec-Fetch-Site are all absent.
+  const method = (req.method || "GET").toUpperCase();
+  const isMutating = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+  if (secFetchSite) {
+    return secFetchSite.toLowerCase() === "same-origin";
   }
 
-  return true;
+  return !isMutating;
 }
 
 export function getClientRateKey(req: Request): string {

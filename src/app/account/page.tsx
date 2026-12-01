@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Akaun Pelanggan",
   description:
     "Urus profil, buku alamat penghantaran Malaysia, sejarah pesanan Bayarcash, dan senarai hajat Bylianiesa anda.",
+  alternates: { canonical: "/account" },
   robots: { index: false, follow: false },
 };
 

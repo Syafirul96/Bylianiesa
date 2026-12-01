@@ -1,12 +1,18 @@
+import type { Metadata } from "next";
 import { HomeClient } from "@/components/HomeClient";
 import { getCmsContent } from "@/lib/cmsStorage";
-import { getSiteUrl } from "@/lib/siteUrl";
+import { getCanonicalSiteUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
+
 export default async function HomePage() {
-  const [cms, siteUrl] = [await getCmsContent(), getSiteUrl()];
-  const baseUrl = siteUrl || "https://bylianiesa.vercel.app";
+  const [cms, baseUrl] = [await getCmsContent(), getCanonicalSiteUrl()];
 
   const orgJsonLd = {
     "@context": "https://schema.org",

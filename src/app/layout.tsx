@@ -7,7 +7,7 @@ import { CartProvider } from "@/context/CartContext";
 import { StorefrontPrefsProvider } from "@/context/StorefrontPrefsContext";
 import { StorefrontShell } from "@/components/StorefrontShell";
 import { getCmsContent } from "@/lib/cmsStorage";
-import { getSiteUrl } from "@/lib/siteUrl";
+import { getCanonicalSiteUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const siteUrl = getSiteUrl();
+  const siteUrl = getCanonicalSiteUrl();
   const cms = await getCmsContent();
   const titleDefault = cms.seo.siteTitleDefault.ms;
   const description = cms.seo.siteDescription.ms;
@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const ogImageAlt = cms.seo.ogImageAlt.ms;
 
   return {
-    ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
+    metadataBase: new URL(siteUrl),
     title: {
       default: titleDefault,
       template: "%s | Bylianiesa",

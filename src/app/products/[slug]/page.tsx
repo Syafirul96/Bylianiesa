@@ -8,13 +8,12 @@ import {
   formatSenToDecimalInput,
   getActiveVariants,
 } from "@/lib/productEngine";
-import { getSiteUrl } from "@/lib/siteUrl";
+import { buildCanonicalUrl, getCanonicalSiteUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
 
-function toAbsoluteUrl(pathOrUrl: string, siteUrl: string | null): string {
+function toAbsoluteUrl(pathOrUrl: string, siteUrl: string): string {
   if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
-  if (!siteUrl) return pathOrUrl;
   return `${siteUrl}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
 }
 
@@ -33,9 +32,8 @@ export async function generateMetadata({
     };
   }
 
-  const siteUrl = getSiteUrl();
-  const canonicalPath = `/products/${product.slug}`;
-  const canonicalUrl = siteUrl ? `${siteUrl}${canonicalPath}` : canonicalPath;
+  const siteUrl = getCanonicalSiteUrl();
+  const canonicalUrl = buildCanonicalUrl(`/products/${product.slug}`, siteUrl);
   const primaryImg = product.images[0];
 
   return {
@@ -102,8 +100,8 @@ export default async function ProductDetailPage({
     })
     .slice(0, 3);
 
-  const siteUrl = getSiteUrl();
-  const pageUrl = toAbsoluteUrl(`/products/${product.slug}`, siteUrl);
+  const siteUrl = getCanonicalSiteUrl();
+  const pageUrl = buildCanonicalUrl(`/products/${product.slug}`, siteUrl);
   const activeVariants = getActiveVariants(product);
   const availability = evaluateProductAvailability(
     product,

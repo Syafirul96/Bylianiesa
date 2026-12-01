@@ -1,10 +1,16 @@
-import { noStoreJson, verifySameOrigin } from "@/lib/adminAuth";
+import {
+  getClientRateKey,
+  noStoreJson,
+  readJsonBodyWithLimit,
+  verifySameOrigin,
+} from "@/lib/adminAuth";
 import { getAuthenticatedCustomer } from "@/lib/customerAuth";
 import {
   listCustomerAddresses,
   updateCustomerProfile,
 } from "@/lib/customerStorage";
 import { listOrdersForCustomer } from "@/lib/orderStorage";
+import { consumeRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -40,17 +46,24 @@ export async function PATCH(req: Request) {
     return noStoreJson({ ok: false, error: "Please sign in first." }, 401);
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid payload." }, 400);
+  const rate = await consumeRateLimit({
+    namespace: "customer_profile",
+    key: `${customer.id}:${getClientRateKey(req)}`,
+    limit: 20,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { ok: false, error: "Too many profile updates. Please wait a moment." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
   }
 
-  const rec = body as Record<string, unknown>;
+  const bodyRes = await readJsonBodyWithLimit(req, 12_288);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
+
   const res = await updateCustomerProfile(customer.id, {
     fullName: typeof rec.fullName === "string" ? rec.fullName : undefined,
     phone: typeof rec.phone === "string" ? rec.phone : undefined,

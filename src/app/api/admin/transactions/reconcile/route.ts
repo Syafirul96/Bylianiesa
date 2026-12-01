@@ -7,6 +7,7 @@ import {
   fetchBayarcashTransactionFromApi,
   getBayarcashServerConfig,
 } from "@/lib/bayarcash";
+import { notifyBayarcashOutcome } from "@/lib/orderNotificationService";
 import {
   applyVerifiedBayarcashTransaction,
   getOrderByNumber,
@@ -99,6 +100,12 @@ export async function POST(req: Request) {
   if (!applied.ok) {
     return noStoreJson({ ok: false, error: applied.error }, applied.status);
   }
+
+  void notifyBayarcashOutcome({
+    order: applied.order,
+    transitionedToPaid: applied.transitionedToPaid,
+    transactionId: verifiedTx.transactionId,
+  }).catch(() => {});
 
   await recordAdminActivity({
     actor: auth.username,

@@ -1,4 +1,8 @@
-import { getClientRateKey, noStoreJson } from "@/lib/adminAuth";
+import {
+  getClientRateKey,
+  noStoreJson,
+  readJsonBodyWithLimit,
+} from "@/lib/adminAuth";
 import { findVerifiedOrderForTracking } from "@/lib/orderStorage";
 import { consumeRateLimit } from "@/lib/rateLimit";
 
@@ -24,17 +28,9 @@ export async function POST(req: Request) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid payload." }, 400);
-  }
-
-  const rec = body as Record<string, unknown>;
+  const bodyRes = await readJsonBodyWithLimit(req, 8_192);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
   const orderNumber =
     typeof rec.orderNumber === "string" ? rec.orderNumber.trim().toUpperCase() : "";
   const contact =

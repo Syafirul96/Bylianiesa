@@ -15,6 +15,7 @@ import {
 } from "@/lib/couponEngine";
 import { getDiscountCodeByCode } from "@/lib/couponStorage";
 import { getAuthenticatedCustomer } from "@/lib/customerAuth";
+import { notifyOrderCreated } from "@/lib/orderNotificationService";
 import {
   attachBayarcashPaymentIntent,
   createPendingOrder,
@@ -376,6 +377,8 @@ export async function POST(req: Request) {
     intentRes.paymentIntentId,
     intentRes.paymentUrl
   );
+
+  void notifyOrderCreated(order).catch(() => {});
 
   return noStoreJson(
     {

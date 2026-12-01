@@ -5,6 +5,9 @@ export const metadata: Metadata = {
   title: "Terma & Syarat",
   description:
     "Draf Terma & Syarat penggunaan laman web, harga MYR, stok, kod diskaun, dan pesanan Bayarcash Bylianiesa.",
+  alternates: {
+    canonical: "/terms",
+  },
 };
 
 export default function TermsPage() {

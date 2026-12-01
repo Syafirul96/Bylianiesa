@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "Pembayaran Selamat Bayarcash",
   description:
     "Saluran pembayaran dalam talian Bylianiesa melalui Bayarcash: FPX Perbankan Peribadi, DuitNow Online Banking / E-Dompet, dan DuitNow QR.",
+  alternates: {
+    canonical: "/payment",
+  },
 };
 
 export default async function PaymentPage() {

@@ -5,11 +5,20 @@ import type {
   CustomerProfile,
 } from "@/lib/customerAuth";
 import {
+  isCustomerEmailDeliveryReady,
+  sendTransactionalEmail,
+} from "@/lib/emailService";
+import {
+  renderAccountSecurityEmail,
+  renderPasswordResetEmail,
+} from "@/lib/emailTemplates";
+import {
   ensureNeonSchema,
   getNeonConnectionString,
   parseNeonTimestamp,
 } from "@/lib/neonDb";
 import { MALAYSIA_STATES } from "@/lib/shippingEngine";
+import { getCanonicalSiteUrl } from "@/lib/siteUrl";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^[0-9+\-\s()]{8,20}$/;
@@ -220,7 +229,29 @@ export async function updateCustomerProfile(
     FROM customers WHERE id = ${customerId} LIMIT 1
   `) as Record<string, unknown>[];
 
-  return { ok: true, customer: hydrateCustomer(updated[0]) };
+  const profile = hydrateCustomer(updated[0]);
+  if (input.newPassword && profile.email) {
+    const siteUrl = getCanonicalSiteUrl();
+    const nowIso = new Date().toISOString();
+    const secTpl = renderAccountSecurityEmail({
+      siteUrl,
+      customerName: profile.fullName,
+      actionType: "password_changed",
+      occurredAtIso: nowIso,
+    });
+    void sendTransactionalEmail({
+      idempotencyKey: `account_security:${customerId}:pw_change:${nowIso.slice(0, 16)}:${crypto.randomBytes(4).toString("hex")}`,
+      eventType: "account_security",
+      recipientRole: "customer",
+      to: profile.email,
+      subject: secTpl.subject,
+      html: secTpl.html,
+      text: secTpl.text,
+      referenceId: customerId,
+    }).catch(() => {});
+  }
+
+  return { ok: true, customer: profile };
 }
 
 export async function updateCustomerWishlist(
@@ -380,7 +411,7 @@ export async function createPasswordResetRequest(rawEmail: string): Promise<{
   emailProviderConfigured: boolean;
 }> {
   const email = cleanText(rawEmail, 160).toLowerCase();
-  const emailProviderConfigured = Boolean((process.env.RESEND_API_KEY || "").trim());
+  const emailProviderConfigured = isCustomerEmailDeliveryReady();
   if (!EMAIL_RE.test(email)) {
     return { accountFound: false, emailProviderConfigured };
   }
@@ -390,20 +421,49 @@ export async function createPasswordResetRequest(rawEmail: string): Promise<{
   }
   const sql = await ensureNeonSchema(neonUrl);
   const rows = (await sql`
-    SELECT id FROM customers WHERE LOWER(email) = LOWER(${email}) LIMIT 1
-  `) as Array<{ id?: string }>;
+    SELECT id, full_name FROM customers WHERE LOWER(email) = LOWER(${email}) LIMIT 1
+  `) as Array<{ id?: string; full_name?: string }>;
   if (rows.length === 0 || !rows[0].id) {
     return { accountFound: false, emailProviderConfigured };
   }
 
+  const customerId = rows[0].id;
+  const customerName = String(rows[0].full_name || "Pelanggan");
   const rawToken = crypto.randomBytes(24).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
   const expiresIso = new Date(Date.now() + 30 * 60_000).toISOString();
 
-  await sql`
-    INSERT INTO customer_password_resets (token_hash, customer_id, expires_at, created_at)
-    VALUES (${tokenHash}, ${rows[0].id}, ${expiresIso}::timestamptz, NOW())
-  `;
+  await sql.transaction((txn) => [
+    txn`
+      UPDATE customer_password_resets
+      SET used_at = NOW()
+      WHERE customer_id = ${customerId} AND used_at IS NULL
+    `,
+    txn`
+      INSERT INTO customer_password_resets (token_hash, customer_id, expires_at, created_at)
+      VALUES (${tokenHash}, ${customerId}, ${expiresIso}::timestamptz, NOW())
+    `,
+  ]);
+
+  if (emailProviderConfigured) {
+    const siteUrl = getCanonicalSiteUrl();
+    const resetUrl = `${siteUrl}/account?resetToken=${encodeURIComponent(rawToken)}`;
+    const tpl = renderPasswordResetEmail({
+      siteUrl,
+      customerName,
+      resetUrl,
+    });
+    await sendTransactionalEmail({
+      idempotencyKey: `password_reset:${customerId}:${tokenHash.slice(0, 16)}`,
+      eventType: "password_reset",
+      recipientRole: "customer",
+      to: email,
+      subject: tpl.subject,
+      html: tpl.html,
+      text: tpl.text,
+      referenceId: customerId,
+    });
+  }
 
   return { accountFound: true, emailProviderConfigured };
 }
@@ -426,12 +486,14 @@ export async function completePasswordReset(
   const tokenHash = crypto.createHash("sha256").update(token, "utf8").digest("hex");
 
   const rows = (await sql`
-    SELECT customer_id FROM customer_password_resets
-    WHERE token_hash = ${tokenHash}
-      AND used_at IS NULL
-      AND expires_at > NOW()
+    SELECT r.customer_id, c.email, c.full_name
+    FROM customer_password_resets r
+    INNER JOIN customers c ON c.id = r.customer_id
+    WHERE r.token_hash = ${tokenHash}
+      AND r.used_at IS NULL
+      AND r.expires_at > NOW()
     LIMIT 1
-  `) as Array<{ customer_id?: string }>;
+  `) as Array<{ customer_id?: string; email?: string; full_name?: string }>;
 
   if (rows.length === 0 || !rows[0].customer_id) {
     return { ok: false, error: "Reset token is invalid or has expired.", status: 400 };
@@ -439,12 +501,35 @@ export async function completePasswordReset(
 
   const nextHash = hashPasswordScrypt(newPassword);
   const customerId = rows[0].customer_id;
+  const customerEmail = String(rows[0].email || "");
+  const customerName = String(rows[0].full_name || "Pelanggan");
 
   await sql.transaction((txn) => [
     txn`UPDATE customers SET password_hash = ${nextHash}, updated_at = NOW() WHERE id = ${customerId}`,
     txn`UPDATE customer_password_resets SET used_at = NOW() WHERE token_hash = ${tokenHash}`,
     txn`DELETE FROM customer_sessions WHERE customer_id = ${customerId}`,
   ]);
+
+  if (customerEmail) {
+    const siteUrl = getCanonicalSiteUrl();
+    const nowIso = new Date().toISOString();
+    const secTpl = renderAccountSecurityEmail({
+      siteUrl,
+      customerName,
+      actionType: "password_reset",
+      occurredAtIso: nowIso,
+    });
+    void sendTransactionalEmail({
+      idempotencyKey: `account_security:${customerId}:pw_reset:${tokenHash.slice(0, 16)}`,
+      eventType: "account_security",
+      recipientRole: "customer",
+      to: customerEmail,
+      subject: secTpl.subject,
+      html: secTpl.html,
+      text: secTpl.text,
+      referenceId: customerId,
+    }).catch(() => {});
+  }
 
   return { ok: true };
 }

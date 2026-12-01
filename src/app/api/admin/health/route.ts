@@ -1,7 +1,15 @@
-import { noStoreJson, requireAdminApiAuth } from "@/lib/adminAuth";
+import {
+  isAdminConfigured,
+  isPlaintextAdminPasswordFallbackActive,
+  isSessionSecretStrong,
+  isUsingHashedAdminPassword,
+  noStoreJson,
+  requireAdminApiAuth,
+} from "@/lib/adminAuth";
 import { getBayarcashServerConfig } from "@/lib/bayarcash";
 import { getStorageStatus } from "@/lib/cmsStorage";
 import { isCustomerAuthConfigured } from "@/lib/customerAuth";
+import { getEmailHealthDiagnostics } from "@/lib/emailService";
 import { ensureNeonSchema, getNeonConnectionString } from "@/lib/neonDb";
 import { getSiteUrl } from "@/lib/siteUrl";
 
@@ -11,9 +19,10 @@ export async function GET() {
   const auth = await requireAdminApiAuth("system:read");
   if (!auth.ok) return auth.response;
 
-  const [storage, bayarcash] = await Promise.all([
+  const [storage, bayarcash, emailDiagnostics] = await Promise.all([
     getStorageStatus(),
     Promise.resolve(getBayarcashServerConfig()),
+    getEmailHealthDiagnostics(15),
   ]);
 
   let tableCounts: Record<string, number> = {};
@@ -30,6 +39,7 @@ export async function GET() {
           (SELECT COUNT(*)::int FROM customers) AS customers,
           (SELECT COUNT(*)::int FROM discount_codes) AS coupons,
           (SELECT COUNT(*)::int FROM inventory_movements) AS inventory_movements,
+          (SELECT COUNT(*)::int FROM email_deliveries) AS email_deliveries,
           (SELECT COUNT(*)::int FROM admin_users) AS admin_users,
           (SELECT COUNT(*)::int FROM admin_activity_logs) AS activity_logs,
           (SELECT COUNT(*)::int FROM cms_media) AS media_files
@@ -59,9 +69,13 @@ export async function GET() {
         customerAuth: {
           configured: isCustomerAuthConfigured(),
         },
-        transactionalEmail: {
-          configured: Boolean((process.env.RESEND_API_KEY || "").trim()),
+        adminAuth: {
+          configured: isAdminConfigured(),
+          passwordHashConfigured: isUsingHashedAdminPassword(),
+          plaintextFallbackActive: isPlaintextAdminPasswordFallbackActive(),
+          sessionSecretStrong: isSessionSecretStrong(),
         },
+        transactionalEmail: emailDiagnostics,
         siteUrl: {
           configured: Boolean(getSiteUrl()),
           value: getSiteUrl() || null,

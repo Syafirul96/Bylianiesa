@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Penyelenggaraan Berjadual",
   description: "Laman web Bylianiesa sedang menjalani penyelenggaraan sementara.",
+  alternates: { canonical: "/maintenance" },
   robots: { index: false, follow: false },
 };
 

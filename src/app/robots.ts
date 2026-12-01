@@ -1,8 +1,10 @@
 import type { MetadataRoute } from "next";
-import { getSiteUrl } from "@/lib/siteUrl";
+import { getCanonicalSiteUrl } from "@/lib/siteUrl";
+
+export const dynamic = "force-dynamic";
 
 export default function robots(): MetadataRoute.Robots {
-  const siteUrl = getSiteUrl();
+  const siteUrl = getCanonicalSiteUrl();
 
   return {
     rules: {
@@ -18,8 +20,13 @@ export default function robots(): MetadataRoute.Robots {
         "/maintenance",
         "/api/orders",
         "/api/account",
+        "/api/checkout",
+        "/api/payments",
+        "/api/cart",
+        "/api/coupons",
+        "/api/shipping",
       ],
     },
-    ...(siteUrl ? { sitemap: `${siteUrl}/sitemap.xml` } : {}),
+    sitemap: `${siteUrl}/sitemap.xml`,
   };
 }

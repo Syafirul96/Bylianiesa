@@ -46,7 +46,10 @@ function hydrateAdminUser(row: Record<string, unknown>): AdminUserRecord {
 export async function authenticateAdminAccount(
   username: string,
   password: string
-): Promise<{ ok: true; username: string; role: AdminRole } | { ok: false }> {
+): Promise<
+  | { ok: true; username: string; role: AdminRole; source: "db" | "env" }
+  | { ok: false }
+> {
   const cleanUser = username.trim();
   if (!cleanUser || !password) return { ok: false };
 
@@ -84,18 +87,20 @@ export async function authenticateAdminAccount(
             ok: true,
             username: String(rec.username || cleanUser),
             role: rec.role,
+            source: "db",
           };
         }
-        // If username exists in DB but inactive or wrong password, do not silently fall through unless env matches
+        // Username exists in DB: block login immediately if inactive or password mismatches
+        return { ok: false };
       }
     } catch {
-      // Fall through to env credentials if DB check fails
+      // Fall through to env credentials only if DB is unavailable
     }
   }
 
   // 2. Environment super_admin bootstrap account
   if (verifyAdminCredentials(cleanUser, password)) {
-    return { ok: true, username: cleanUser, role: "super_admin" };
+    return { ok: true, username: cleanUser, role: "super_admin", source: "env" };
   }
 
   return { ok: false };
@@ -242,6 +247,11 @@ export async function deleteAdminUser(
     return { ok: false, error: "Database unavailable.", status: 503 };
   }
   const sql = await ensureNeonSchema(neonUrl);
-  await sql`DELETE FROM admin_users WHERE id = ${id}`;
+  const deleted = (await sql`
+    DELETE FROM admin_users WHERE id = ${id} RETURNING id
+  `) as Array<{ id?: string }>;
+  if (deleted.length === 0) {
+    return { ok: false, error: "Admin user not found.", status: 404 };
+  }
   return { ok: true };
 }

@@ -1,6 +1,11 @@
 import { revalidatePath } from "next/cache";
 import { buildDefaultCmsContent } from "@/data/defaultCms";
-import { noStoreJson, requireAdminApiAuth, verifySameOrigin } from "@/lib/adminAuth";
+import {
+  noStoreJson,
+  requireAdminApiAuth,
+  roleHasPermission,
+  verifySameOrigin,
+} from "@/lib/adminAuth";
 import { syncAndTranslateCmsBilingual } from "@/lib/autoTranslate";
 import { getCmsContent, getStorageStatus, saveCmsContent } from "@/lib/cmsStorage";
 import { normalizeCmsContent } from "@/lib/cmsValidation";
@@ -79,7 +84,14 @@ export async function PUT(req: Request) {
   }
 
   const previousContent = await getCmsContent({ preferPrimary: true });
-  const synced = await syncAndTranslateCmsBilingual(normalized.data, previousContent);
+  const canEditSiteContent = roleHasPermission(auth.role, "content:write");
+  const scopedPayload = canEditSiteContent
+    ? normalized.data
+    : {
+        ...previousContent,
+        products: normalized.data.products,
+      };
+  const synced = await syncAndTranslateCmsBilingual(scopedPayload, previousContent);
 
   const result = await saveCmsContent(synced.content);
   if (!result.ok) {

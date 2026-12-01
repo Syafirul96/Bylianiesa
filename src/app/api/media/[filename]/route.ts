@@ -11,13 +11,16 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
+  const safeHeaderFilename = filename.replace(/[^a-zA-Z0-9._-]/g, "");
+
   return new NextResponse(new Uint8Array(media.bytes), {
     status: 200,
     headers: {
       "Content-Type": media.mime,
       "Content-Length": String(media.bytes.byteLength),
       "X-Content-Type-Options": "nosniff",
-      "Content-Disposition": `inline; filename="${filename}"`,
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Disposition": `inline; filename="${safeHeaderFilename}"`,
       "Cache-Control": "public, max-age=31536000, immutable",
     },
   });

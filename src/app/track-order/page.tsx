@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "Jejak Pesanan",
   description:
     "Semak status pembayaran Bayarcash, peringkat penyediaan, dan nombor tracking kurier bagi pesanan Bylianiesa anda.",
+  alternates: {
+    canonical: "/track-order",
+  },
 };
 
 export default function TrackOrderPage() {

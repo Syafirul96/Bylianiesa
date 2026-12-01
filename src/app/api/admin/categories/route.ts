@@ -1,5 +1,6 @@
 import {
   noStoreJson,
+  readJsonBodyWithLimit,
   requireAdminApiAuth,
   verifySameOrigin,
 } from "@/lib/adminAuth";
@@ -29,18 +30,10 @@ export async function PUT(req: Request) {
   const auth = await requireAdminApiAuth("categories:write");
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
+  const bodyRes = await readJsonBodyWithLimit(req, 100_000);
+  if (!bodyRes.ok) return bodyRes.response;
 
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid request payload." }, 400);
-  }
-
-  const categoriesInput = (body as Record<string, unknown>).categories;
+  const categoriesInput = bodyRes.data.categories;
   const saved = await saveCatalogCategories(categoriesInput);
   if (!saved.ok) {
     return noStoreJson({ ok: false, error: saved.error }, saved.status);

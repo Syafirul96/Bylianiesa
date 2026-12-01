@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Troli Beli-Belah",
   description:
     "Semak produk, kuantiti, kod diskaun, dan anggaran penghantaran Malaysia sebelum pembayaran Bayarcash.",
+  alternates: { canonical: "/cart" },
   robots: { index: false, follow: false },
 };
 

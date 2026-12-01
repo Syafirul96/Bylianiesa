@@ -4,6 +4,7 @@ import {
   fetchBayarcashTransactionFromApi,
   getBayarcashServerConfig,
 } from "@/lib/bayarcash";
+import { notifyBayarcashOutcome } from "@/lib/orderNotificationService";
 import {
   applyVerifiedBayarcashTransaction,
   getOrderByNumber,
@@ -81,6 +82,11 @@ export async function GET(
         });
         if (applied.ok) {
           order = applied.order;
+          void notifyBayarcashOutcome({
+            order: applied.order,
+            transitionedToPaid: applied.transitionedToPaid,
+            transactionId: verifiedTx.transactionId,
+          }).catch(() => {});
         }
       }
     }

@@ -9,7 +9,7 @@ import type { OrderRecord } from "@/lib/orderStorage";
 import { formatSenToMyr } from "@/lib/productEngine";
 import { MALAYSIA_STATES } from "@/lib/shippingEngine";
 
-type AuthMode = "login" | "register" | "forgot";
+type AuthMode = "login" | "register" | "forgot" | "reset";
 type AccountTab = "orders" | "addresses" | "profile";
 type SafeOrder = Omit<OrderRecord, "accessToken">;
 
@@ -33,6 +33,8 @@ export function AccountClient() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [resetNewPassword, setResetNewPassword] = useState("");
 
   // Profile edit fields
   const [editName, setEditName] = useState("");
@@ -82,6 +84,14 @@ export function AccountClient() {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tok = (params.get("resetToken") || "").trim();
+      if (tok) {
+        setResetToken(tok);
+        setAuthMode("reset");
+      }
+    }
     void loadAccount();
   }, [loadAccount]);
 
@@ -92,6 +102,36 @@ export function AccountClient() {
     setNotice(null);
 
     try {
+      if (authMode === "reset") {
+        const res = await fetch("/api/account/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token: resetToken.trim(),
+            newPassword: resetNewPassword,
+          }),
+        });
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          setError(
+            data.error ||
+              (lang === "ms"
+                ? "Token tidak sah atau telah tamat tempoh."
+                : "Reset token is invalid or expired.")
+          );
+          return;
+        }
+        setResetToken("");
+        setResetNewPassword("");
+        setAuthMode("login");
+        setNotice(
+          lang === "ms"
+            ? "Kata laluan baharu telah disimpan. Sila log masuk."
+            : "Your password has been updated. Please sign in."
+        );
+        return;
+      }
+
       if (authMode === "forgot") {
         const res = await fetch("/api/account/forgot-password", {
           method: "POST",
@@ -361,25 +401,49 @@ export function AccountClient() {
                 </>
               )}
 
-              <div>
-                <label
-                  htmlFor="acc-email"
-                  className="mb-1.5 block text-[13px] font-medium text-ink"
-                >
-                  {lang === "ms" ? "Alamat Emel *" : "Email Address *"}
-                </label>
-                <input
-                  id="acc-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink"
-                />
-              </div>
+              {authMode === "reset" ? (
+                <div>
+                  <label
+                    htmlFor="acc-reset-password"
+                    className="mb-1.5 block text-[13px] font-medium text-ink"
+                  >
+                    {lang === "ms" ? "Kata Laluan Baharu *" : "New Password *"}
+                  </label>
+                  <input
+                    id="acc-reset-password"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={resetNewPassword}
+                    onChange={(e) => setResetNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink"
+                  />
+                  <p className="mt-1 text-[12px] text-slate">
+                    {lang === "ms" ? "Minimum 8 aksara." : "Minimum 8 characters."}
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <label
+                    htmlFor="acc-email"
+                    className="mb-1.5 block text-[13px] font-medium text-ink"
+                  >
+                    {lang === "ms" ? "Alamat Emel *" : "Email Address *"}
+                  </label>
+                  <input
+                    id="acc-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    className="min-h-[46px] w-full rounded-[10px] border border-steel bg-gallery-white px-4 text-[15px] text-ink"
+                  />
+                </div>
+              )}
 
-              {authMode !== "forgot" && (
+              {authMode !== "forgot" && authMode !== "reset" && (
                 <div>
                   <label
                     htmlFor="acc-password"
@@ -439,7 +503,11 @@ export function AccountClient() {
                     ? lang === "ms"
                       ? "Cipta Akaun"
                       : "Create Account"
-                    : authMode === "forgot"
+                    : authMode === "reset"
+                      ? lang === "ms"
+                        ? "Simpan Kata Laluan Baharu"
+                        : "Save New Password"
+                      : authMode === "forgot"
                       ? lang === "ms"
                         ? "Hantar Permintaan Tetapan Semula"
                         : "Request Password Reset"

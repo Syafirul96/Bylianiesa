@@ -1,9 +1,9 @@
 import {
   isAdminRole,
   noStoreJson,
+  readJsonBodyWithLimit,
   requireAdminApiAuth,
   verifySameOrigin,
-  type AdminRole,
 } from "@/lib/adminAuth";
 import {
   createAdminUser,
@@ -42,23 +42,23 @@ export async function POST(req: Request) {
   const auth = await requireAdminApiAuth("users:manage");
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid payload." }, 400);
-  }
+  const bodyRes = await readJsonBodyWithLimit(req, 16_384);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
 
-  const rec = body as Record<string, unknown>;
   const username = typeof rec.username === "string" ? rec.username : "";
   const displayName = typeof rec.displayName === "string" ? rec.displayName : "";
   const password = typeof rec.password === "string" ? rec.password : "";
-  const role: AdminRole = isAdminRole(rec.role) ? rec.role : "operations";
+  if (!isAdminRole(rec.role)) {
+    return noStoreJson({ ok: false, error: "Valid admin role is required." }, 400);
+  }
 
-  const created = await createAdminUser({ username, displayName, password, role });
+  const created = await createAdminUser({
+    username,
+    displayName,
+    password,
+    role: rec.role,
+  });
   if (!created.ok) {
     return noStoreJson({ ok: false, error: created.error }, created.status);
   }
@@ -82,19 +82,30 @@ export async function PATCH(req: Request) {
   const auth = await requireAdminApiAuth("users:manage");
   if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid payload." }, 400);
-  }
+  const bodyRes = await readJsonBodyWithLimit(req, 16_384);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
 
-  const rec = body as Record<string, unknown>;
   const id = typeof rec.id === "string" ? rec.id.trim() : "";
   if (!id) return noStoreJson({ ok: false, error: "id is required." }, 400);
+
+  if (rec.role !== undefined && !isAdminRole(rec.role)) {
+    return noStoreJson({ ok: false, error: "Invalid admin role." }, 400);
+  }
+
+  const existingUsers = await listAdminUsers();
+  const targetUser = existingUsers.find((u) => u.id === id);
+  if (
+    targetUser &&
+    targetUser.username.toLowerCase() === auth.username.toLowerCase()
+  ) {
+    if (rec.active === false || (rec.role !== undefined && rec.role !== "super_admin")) {
+      return noStoreJson(
+        { ok: false, error: "You cannot deactivate or demote your own active super_admin account." },
+        400
+      );
+    }
+  }
 
   const updated = await updateAdminUser({
     id,
@@ -129,6 +140,18 @@ export async function DELETE(req: Request) {
   const url = new URL(req.url);
   const id = (url.searchParams.get("id") || "").trim();
   if (!id) return noStoreJson({ ok: false, error: "id is required." }, 400);
+
+  const existingUsers = await listAdminUsers();
+  const targetUser = existingUsers.find((u) => u.id === id);
+  if (
+    targetUser &&
+    targetUser.username.toLowerCase() === auth.username.toLowerCase()
+  ) {
+    return noStoreJson(
+      { ok: false, error: "You cannot delete your own active admin account." },
+      400
+    );
+  }
 
   const res = await deleteAdminUser(id);
   if (!res.ok) return noStoreJson({ ok: false, error: res.error }, res.status);

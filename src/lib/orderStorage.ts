@@ -540,6 +540,11 @@ export async function applyVerifiedBayarcashTransaction(params: {
     };
   }
 
+  const txId = params.transactionId.trim().slice(0, 120);
+  if (!txId || !Number.isInteger(params.amountSen) || params.amountSen <= 0) {
+    return { ok: false, error: "Invalid transaction reference or amount.", status: 400 };
+  }
+
   const currency = (params.currency || "MYR").trim().toUpperCase();
   if (!isValidBayarcashCurrency(currency)) {
     return {
@@ -567,6 +572,22 @@ export async function applyVerifiedBayarcashTransaction(params: {
     return { ok: false, error: "Database unavailable.", status: 503 };
   }
   const sql = await ensureNeonSchema(neonUrl);
+
+  // Prevent cross-order transaction ID replay
+  const existingTx = (await sql`
+    SELECT order_number FROM payment_transactions
+    WHERE provider = 'bayarcash'
+      AND transaction_id = ${txId}
+      AND status_code = ${params.statusCode}
+    LIMIT 1
+  `) as Array<{ order_number?: string }>;
+  if (existingTx.length > 0 && existingTx[0].order_number !== order.orderNumber) {
+    return {
+      ok: false,
+      error: "Transaction ID is already associated with a different order.",
+      status: 409,
+    };
+  }
   const mappedPayment = mapBayarcashStatusCode(params.statusCode);
   const isSuccess = isBayarcashTransactionSuccessful(params.statusCode);
   const alreadyPaid = order.paymentStatus === "paid";

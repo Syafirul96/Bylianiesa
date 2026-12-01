@@ -2,6 +2,7 @@ import {
   getClientRateKey,
   isHttpsRequest,
   noStoreJson,
+  readJsonBodyWithLimit,
   verifySameOrigin,
 } from "@/lib/adminAuth";
 import {
@@ -38,17 +39,9 @@ export async function POST(req: Request) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400);
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return noStoreJson({ ok: false, error: "Invalid payload." }, 400);
-  }
-
-  const rec = body as Record<string, unknown>;
+  const bodyRes = await readJsonBodyWithLimit(req, 8_192);
+  if (!bodyRes.ok) return bodyRes.response;
+  const rec = bodyRes.data;
   const email = typeof rec.email === "string" ? rec.email : "";
   const password = typeof rec.password === "string" ? rec.password : "";
 

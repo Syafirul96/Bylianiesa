@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Status Pembayaran Pesanan",
   description: "Semak pengesahan transaksi Bayarcash bagi pesanan Bylianiesa anda.",
+  alternates: { canonical: "/checkout/return" },
   robots: {
     index: false,
     follow: false,

@@ -5,6 +5,9 @@ export const metadata: Metadata = {
   title: "Polisi Privasi",
   description:
     "Draf Polisi Privasi Bylianiesa mengenai pengumpulan maklumat pesanan, akaun pelanggan, dan transaksi pembayaran Bayarcash.",
+  alternates: {
+    canonical: "/privacy-policy",
+  },
 };
 
 export default function PrivacyPolicyPage() {

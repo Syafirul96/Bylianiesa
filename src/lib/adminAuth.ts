@@ -3,12 +3,14 @@ import { NextResponse } from "next/server";
 import {
   ADMIN_SESSION_COOKIE,
   isAdminConfigured,
+  isAdminRole,
   roleHasPermission,
   verifySessionToken,
   type AdminPermission,
   type AdminRole,
 } from "./adminAuthCore";
 import { ensureNeonSchema, getNeonConnectionString } from "./neonDb";
+import { isDistributedJtiRevoked, revokeDistributedJti } from "./rateLimit";
 
 export {
   ADMIN_ROLE_PERMISSIONS,
@@ -22,6 +24,9 @@ export {
   isAdminConfigured,
   isAdminRole,
   isHttpsRequest,
+  isPlaintextAdminPasswordFallbackActive,
+  isSessionSecretStrong,
+  isUsingHashedAdminPassword,
   recordLoginFailure,
   roleHasPermission,
   verifyAdminCredentials,
@@ -30,6 +35,7 @@ export {
   verifySessionToken,
   type AdminPermission,
   type AdminRole,
+  type AdminSessionSource,
 } from "./adminAuthCore";
 
 const localRevokedJtis = new Map<string, number>();
@@ -41,6 +47,9 @@ export async function revokeAdminSessionToken(
   if (!verified.valid) return;
 
   localRevokedJtis.set(verified.jti, verified.exp * 1000);
+  const ttlSec = Math.max(60, verified.exp - Math.floor(Date.now() / 1000));
+  await revokeDistributedJti(verified.jti, ttlSec).catch(() => {});
+
   const neonUrl = getNeonConnectionString();
   if (!neonUrl) return;
   try {
@@ -54,13 +63,16 @@ export async function revokeAdminSessionToken(
     // Opportunistic cleanup of expired revocation entries
     await sql`DELETE FROM revoked_admin_tokens WHERE expires_at < NOW()`;
   } catch {
-    // Keep local revocation active even if DB is momentarily unreachable
+    // Local + Upstash revocation remain active even if DB is momentarily unreachable
   }
 }
 
 async function isJtiRevoked(jti: string): Promise<boolean> {
   const localExp = localRevokedJtis.get(jti);
   if (localExp && localExp > Date.now()) {
+    return true;
+  }
+  if (await isDistributedJtiRevoked(jti).catch(() => false)) {
     return true;
   }
   const neonUrl = getNeonConnectionString();
@@ -74,7 +86,8 @@ async function isJtiRevoked(jti: string): Promise<boolean> {
     `) as Array<{ jti?: string }>;
     return rows.length > 0;
   } catch {
-    return false;
+    // Fail closed when revocation store cannot be verified
+    return true;
   }
 }
 
@@ -97,10 +110,36 @@ export async function getAdminSession(): Promise<{
   if (await isJtiRevoked(verified.jti)) {
     return { authenticated: false, username: null, role: null, configured: true };
   }
+
+  let effectiveRole: AdminRole = verified.role;
+  const neonUrl = getNeonConnectionString();
+  if (neonUrl) {
+    try {
+      const sql = await ensureNeonSchema(neonUrl);
+      const rows = (await sql`
+        SELECT role, active FROM admin_users
+        WHERE LOWER(username) = LOWER(${verified.username})
+        LIMIT 1
+      `) as Array<{ role?: string; active?: boolean }>;
+
+      if (rows.length > 0) {
+        if (!rows[0].active || !isAdminRole(rows[0].role)) {
+          return { authenticated: false, username: null, role: null, configured: true };
+        }
+        effectiveRole = rows[0].role;
+      } else if (verified.source === "db") {
+        // DB-backed user was deleted after token issuance
+        return { authenticated: false, username: null, role: null, configured: true };
+      }
+    } catch {
+      return { authenticated: false, username: null, role: null, configured: true };
+    }
+  }
+
   return {
     authenticated: true,
     username: verified.username,
-    role: verified.role,
+    role: effectiveRole,
     configured: true,
   };
 }
@@ -118,7 +157,7 @@ export async function requireAdminApiAuth(
       response: noStoreJson(
         {
           error:
-            "Admin security environment variables are not configured (ADMIN_PASSWORD / ADMIN_SESSION_SECRET).",
+            "Admin security environment variables are not configured (ADMIN_PASSWORD_HASH and ADMIN_SESSION_SECRET).",
         },
         503
       ),
@@ -142,6 +181,58 @@ export async function requireAdminApiAuth(
     };
   }
   return { ok: true, username: session.username, role: session.role };
+}
+
+export async function readJsonBodyWithLimit(
+  req: Request,
+  maxBytes = 100_000
+): Promise<
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; response: NextResponse }
+> {
+  const contentLength = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    return {
+      ok: false,
+      response: noStoreJson({ ok: false, error: "Request payload is too large." }, 413),
+    };
+  }
+
+  let rawText: string;
+  try {
+    rawText = await req.text();
+  } catch {
+    return {
+      ok: false,
+      response: noStoreJson({ ok: false, error: "Unable to read request body." }, 400),
+    };
+  }
+
+  if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+    return {
+      ok: false,
+      response: noStoreJson({ ok: false, error: "Request payload is too large." }, 413),
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return {
+      ok: false,
+      response: noStoreJson({ ok: false, error: "Invalid JSON payload." }, 400),
+    };
+  }
+
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return {
+      ok: false,
+      response: noStoreJson({ ok: false, error: "Invalid request payload." }, 400),
+    };
+  }
+
+  return { ok: true, data: parsed as Record<string, unknown> };
 }
 
 export function noStoreJson(
