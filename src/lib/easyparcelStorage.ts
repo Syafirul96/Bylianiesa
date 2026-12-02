@@ -412,6 +412,63 @@ export async function resolveEasyParcelActiveAuthMode(
   return { mode: "unconfigured", env: "demo" };
 }
 
+const DIAGNOSTICS_CACHE_KEY = "bylianiesa:easyparcel:diagnostics:v1";
+const DIAGNOSTICS_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+export interface EasyParcelDiagnosticsSnapshot {
+  environment: "live" | "sandbox" | "demo";
+  lastResponseAt: string | null;
+  lastOriginPostcode: string | null;
+  lastDestinationPostcode: string | null;
+  availableCourierCount: number | null;
+  lastSuccess: {
+    at: string;
+    originPostcode: string;
+    destinationPostcode: string;
+    availableCourierCount: number;
+    rawCourierCount: number;
+    fulfilmentMode: EasyParcelFulfilmentMode;
+    lowestPriceSen: number | null;
+    fromCache: boolean;
+  } | null;
+  lastError: {
+    at: string;
+    code: string;
+    message: string;
+    httpStatus: number;
+    originPostcode: string;
+    destinationPostcode: string;
+  } | null;
+}
+
+let inMemoryDiagnostics: EasyParcelDiagnosticsSnapshot | null = null;
+
+export async function getEasyParcelDiagnostics(): Promise<EasyParcelDiagnosticsSnapshot | null> {
+  const cached = await getCachedJson<EasyParcelDiagnosticsSnapshot>(
+    DIAGNOSTICS_CACHE_KEY
+  );
+  if (cached && typeof cached === "object") {
+    inMemoryDiagnostics = cached;
+    return cached;
+  }
+  return inMemoryDiagnostics;
+}
+
+async function saveEasyParcelDiagnostics(
+  updater: (
+    prev: EasyParcelDiagnosticsSnapshot | null
+  ) => EasyParcelDiagnosticsSnapshot
+): Promise<void> {
+  try {
+    const prev = await getEasyParcelDiagnostics();
+    const next = updater(prev);
+    inMemoryDiagnostics = next;
+    await setCachedJson(DIAGNOSTICS_CACHE_KEY, next, DIAGNOSTICS_TTL_SECONDS);
+  } catch {
+    // Non-fatal diagnostic telemetry
+  }
+}
+
 export async function isEasyParcelProviderReady(): Promise<boolean> {
   const auth = await resolveEasyParcelActiveAuthMode();
   return auth.mode === "oauth" || auth.mode === "legacy_api_key";
@@ -468,13 +525,22 @@ export async function fetchControlledEasyParcelQuotation(params: {
     collectDate,
   })}`;
 
+  const diagEnv: "live" | "sandbox" | "demo" =
+    authMode.mode === "oauth"
+      ? authMode.oauth.environment
+      : authMode.env === "live"
+        ? "live"
+        : "demo";
+
   let rates: EasyParcelCourierRate[] | null = null;
+  let rawCourierCount = 0;
   let fromCache = false;
 
   if (!params.bypassCache) {
     const cached = await getCachedJson<{ rates: EasyParcelCourierRate[] }>(cacheKey);
     if (cached && Array.isArray(cached.rates) && cached.rates.length > 0) {
       rates = cached.rates;
+      rawCourierCount = cached.rates.length;
       fromCache = true;
     }
   }
@@ -512,6 +578,23 @@ export async function fetchControlledEasyParcelQuotation(params: {
           });
 
     if (!liveRes.ok) {
+      const errorAt = new Date().toISOString();
+      await saveEasyParcelDiagnostics((prev) => ({
+        environment: diagEnv,
+        lastResponseAt: errorAt,
+        lastOriginPostcode: origin.postcode,
+        lastDestinationPostcode: params.destinationPostcode,
+        availableCourierCount: 0,
+        lastSuccess: prev?.lastSuccess ?? null,
+        lastError: {
+          at: errorAt,
+          code: liveRes.code,
+          message: liveRes.error.slice(0, 220),
+          httpStatus: liveRes.status,
+          originPostcode: origin.postcode,
+          destinationPostcode: params.destinationPostcode,
+        },
+      }));
       return {
         ok: false,
         code: liveRes.code,
@@ -521,17 +604,36 @@ export async function fetchControlledEasyParcelQuotation(params: {
       };
     }
 
+    rawCourierCount = liveRes.data.rates.length;
     const filtered = filterRatesByFulfilmentMode(
       liveRes.data.rates,
       origin.fulfilmentMode
     );
     if (filtered.length === 0) {
+      const errorAt = new Date().toISOString();
+      const errMsg = `EasyParcel returned ${rawCourierCount} courier(s), but none support ${origin.fulfilmentMode === "dropoff" ? "Drop-off" : "Pickup"} for postcode ${params.destinationPostcode}.`;
+      await saveEasyParcelDiagnostics((prev) => ({
+        environment: diagEnv,
+        lastResponseAt: errorAt,
+        lastOriginPostcode: origin.postcode,
+        lastDestinationPostcode: params.destinationPostcode,
+        availableCourierCount: 0,
+        lastSuccess: prev?.lastSuccess ?? null,
+        lastError: {
+          at: errorAt,
+          code: "NO_COURIER_FOR_FULFILMENT_MODE",
+          message: errMsg.slice(0, 220),
+          httpStatus: 422,
+          originPostcode: origin.postcode,
+          destinationPostcode: params.destinationPostcode,
+        },
+      }));
       return {
         ok: false,
-        code: "NO_COURIER_AVAILABLE",
+        code: "NO_COURIER_FOR_FULFILMENT_MODE",
         status: 422,
-        error: `No EasyParcel courier supports ${origin.fulfilmentMode === "dropoff" ? "Drop-off" : "Pickup"} for postcode ${params.destinationPostcode}.`,
-        retryable: false,
+        error: errMsg,
+        retryable: true,
       };
     }
 
@@ -541,9 +643,29 @@ export async function fetchControlledEasyParcelQuotation(params: {
   }
 
   const nowMs = Date.now();
+  const quotedAtIso = new Date(nowMs).toISOString();
+  await saveEasyParcelDiagnostics((prev) => ({
+    environment: diagEnv,
+    lastResponseAt: quotedAtIso,
+    lastOriginPostcode: origin.postcode,
+    lastDestinationPostcode: params.destinationPostcode,
+    availableCourierCount: rates.length,
+    lastSuccess: {
+      at: quotedAtIso,
+      originPostcode: origin.postcode,
+      destinationPostcode: params.destinationPostcode,
+      availableCourierCount: rates.length,
+      rawCourierCount: Math.max(rawCourierCount, rates.length),
+      fulfilmentMode: origin.fulfilmentMode,
+      lowestPriceSen: rates[0]?.priceSen ?? null,
+      fromCache,
+    },
+    lastError: prev?.lastError ?? null,
+  }));
+
   const quotation: EasyParcelQuotationSnapshot = {
     quotationId: `epq_${crypto.randomBytes(10).toString("hex")}`,
-    quotedAt: new Date(nowMs).toISOString(),
+    quotedAt: quotedAtIso,
     expiresAt: new Date(nowMs + QUOTATION_TTL_MINUTES * 60_000).toISOString(),
     env: authMode.env,
     fulfilmentMode: origin.fulfilmentMode,

@@ -262,32 +262,80 @@ export async function POST(req: Request) {
     });
 
     if (!epQuoteRes.ok) {
-      const isTimeout = epQuoteRes.code === "EASYPARCEL_TIMEOUT";
-      const isAuthFail = epQuoteRes.status === 401;
+      const code = epQuoteRes.code;
+      const isTimeout = code === "EASYPARCEL_TIMEOUT";
+      const isNetwork = code === "EASYPARCEL_NETWORK_ERROR";
+      const isRateLimited = code === "EASYPARCEL_RATE_LIMITED" || epQuoteRes.status === 429;
+      const isAuthFail =
+        epQuoteRes.status === 401 ||
+        code === "OAUTH_UNAUTHORIZED" ||
+        code === "OAUTH_REAUTH_REQUIRED" ||
+        code === "OAUTH_NOT_CONNECTED" ||
+        code === "OAUTH_NOT_CONFIGURED" ||
+        code === "OAUTH_ENCRYPTION_KEY_INVALID" ||
+        code === "EASYPARCEL_NOT_CONFIGURED";
+      const isInvalidParam =
+        code === "INVALID_SENDER_POSTCODE" ||
+        code === "INVALID_POSTCODE" ||
+        code === "UNSUPPORTED_DESTINATION" ||
+        code === "POSTCODE_STATE_MISMATCH";
+      const isUnparsable =
+        code === "EASYPARCEL_UNPARSABLE_RATES" ||
+        code === "EASYPARCEL_INVALID_RESPONSE";
       const isNoCourier =
-        epQuoteRes.code === "NO_COURIER_AVAILABLE" ||
-        epQuoteRes.code === "NO_COURIER_RATES";
+        code === "NO_COURIER_AVAILABLE" ||
+        code === "NO_COURIER_FOR_FULFILMENT_MODE" ||
+        code === "NO_COURIER_RATES";
+
+      let messageMs =
+        "Gagal mendapatkan kadar penghantaran semasa daripada kurier. Sila tekan Cuba Semula sebentar lagi.";
+      let messageEn =
+        "Unable to retrieve live courier shipping rates right now. Please click Retry shortly.";
+
+      if (isTimeout) {
+        messageMs =
+          "Semakan kadar kurier mengambil masa terlalu lama. Sila tekan Cuba Semula.";
+        messageEn = "Live courier rate lookup timed out. Please click Retry.";
+      } else if (isNetwork) {
+        messageMs =
+          "Sambungan ke pelayan kurier tergendala sementara. Sila tekan Cuba Semula.";
+        messageEn =
+          "Temporary connection error reaching courier server. Please click Retry.";
+      } else if (isRateLimited) {
+        messageMs =
+          "Terlalu banyak semakan kadar kurier serentak. Tunggu beberapa saat dan tekan Cuba Semula.";
+        messageEn =
+          "Courier rate service is temporarily busy. Please wait a moment and click Retry.";
+      } else if (isAuthFail) {
+        messageMs =
+          "Perkhidmatan kadar kurier memerlukan pengesahan semula oleh pihak studio. Sila hubungi kami.";
+        messageEn =
+          "Live courier rate service is temporarily unavailable due to provider authentication. Please contact support.";
+      } else if (isInvalidParam) {
+        messageMs =
+          "Poskod atau negeri destinasi tidak sah. Sila semak semula alamat penghantaran anda.";
+        messageEn =
+          "Destination postcode or state is invalid. Please double-check your delivery address.";
+      } else if (isUnparsable) {
+        messageMs =
+          "Respon kadar kurier tidak lengkap buat masa ini. Sila tekan Cuba Semula.";
+        messageEn =
+          "Courier rate response could not be processed. Please click Retry.";
+      } else if (isNoCourier) {
+        messageMs =
+          "Tiada servis kurier dipulangkan untuk laluan penghantaran ini buat masa ini. Anda boleh tekan Cuba Semula atau semak poskod.";
+        messageEn =
+          "No courier services were returned for this route right now. You may click Retry or verify the postcode.";
+      }
 
       return noStoreJson(
         {
           ok: false,
-          code: epQuoteRes.code,
-          retryable: epQuoteRes.retryable,
+          code,
+          retryable: Boolean(epQuoteRes.retryable || isTimeout || isNetwork || isRateLimited || isUnparsable || isNoCourier),
           error: epQuoteRes.error,
-          messageMs: isTimeout
-            ? "Semakan kadar kurier mengambil masa terlalu lama. Sila tekan Cuba Semula."
-            : isAuthFail
-              ? "Perkhidmatan kadar kurier tidak tersedia buat masa ini. Sila hubungi pihak studio."
-              : isNoCourier
-                ? "Tiada servis kurier tersedia untuk poskod destinasi ini buat masa ini."
-                : "Gagal mendapatkan kadar penghantaran semasa daripada kurier. Sila cuba semula sebentar lagi.",
-          messageEn: isTimeout
-            ? "Live courier rate lookup timed out. Please click Retry."
-            : isAuthFail
-              ? "Courier rate service is temporarily unavailable. Please contact our support team."
-              : isNoCourier
-                ? "No courier services are currently available for this destination postcode."
-                : "Unable to retrieve live courier shipping rates right now. Please retry shortly.",
+          messageMs,
+          messageEn,
         },
         epQuoteRes.status
       );

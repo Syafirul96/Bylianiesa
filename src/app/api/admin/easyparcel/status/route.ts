@@ -13,6 +13,7 @@ import {
   resolveEasyParcelAppOrigin,
 } from "@/lib/easyparcelOpenApi";
 import {
+  getEasyParcelDiagnostics,
   getEasyParcelSettings,
   listProductsMissingParcelSpecs,
   resolveEasyParcelActiveAuthMode,
@@ -40,10 +41,11 @@ export async function GET(req: Request) {
   }
 
   const originUrl = resolveEasyParcelAppOrigin(new URL(req.url).origin);
-  const [authMode, settings, missingParcelSpecs] = await Promise.all([
+  const [authMode, settings, missingParcelSpecs, diagnostics] = await Promise.all([
     resolveEasyParcelActiveAuthMode(originUrl),
     getEasyParcelSettings(),
     listProductsMissingParcelSpecs(),
+    getEasyParcelDiagnostics(),
   ]);
 
   let apiHost = "api.easyparcel.com";
@@ -158,6 +160,7 @@ export async function GET(req: Request) {
               lastError: oauthSummary.lastError,
             }
           : null,
+        diagnostics: diagnostics ?? null,
       },
       settings,
       productsMissingParcelSpecs: missingParcelSpecs,

@@ -12,6 +12,7 @@ import type {
 import type { EasyParcelShipmentRecord } from "@/lib/easyparcelBookingCore";
 import type {
   AdminEasyParcelShipmentListItem,
+  EasyParcelDiagnosticsSnapshot,
   ProductParcelSpecWarning,
 } from "@/lib/easyparcelStorage";
 import { formatSenToMyr } from "@/lib/productEngine";
@@ -55,6 +56,7 @@ interface EasyParcelStatusSummary {
   senderReadyForBooking: boolean;
   remoteCancelSupported: boolean;
   oauth?: EasyParcelOAuthUiSummary | null;
+  diagnostics?: EasyParcelDiagnosticsSnapshot | null;
 }
 
 const CONNECTION_STATE_META: Record<
@@ -910,6 +912,81 @@ export function AdminEasyParcelSection() {
                       {disconnectingOAuth ? "Disconnecting..." : "Disconnect"}
                     </button>
                   </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Safe Non-Secret Live Quotation Diagnostics */}
+        {epStatus && (
+          <div className="rounded-[20px] border border-hairline-silver bg-studio-mist p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] font-semibold text-ink">
+                Live Quotation Diagnostics
+              </p>
+              <p className="text-[11px] tabular-nums text-slate">
+                {epStatus.diagnostics?.lastResponseAt
+                  ? `Last API response: ${new Date(epStatus.diagnostics.lastResponseAt).toLocaleString("en-MY")}`
+                  : "No live checkout quotation recorded yet"}
+              </p>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 text-[12px] sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-[14px] border border-hairline-silver bg-gallery-white p-3">
+                <p className="text-[11px] font-medium text-slate">API Environment & Status</p>
+                <p className="mt-1 font-semibold text-ink">
+                  {`${
+                    isOAuthMode
+                      ? epStatus.oauth?.connected
+                        ? epStatus.oauth.environment === "live"
+                          ? "Live"
+                          : "Sandbox"
+                        : "Unconnected"
+                      : epStatus.env === "live"
+                        ? "Live"
+                        : "Demo"
+                  } · ${connectionMeta?.label || epStatus.connectionState}`}
+                </p>
+              </div>
+              <div className="rounded-[14px] border border-hairline-silver bg-gallery-white p-3">
+                <p className="text-[11px] font-medium text-slate">Last Route & Couriers</p>
+                <p className="mt-1 font-semibold tabular-nums text-ink">
+                  {epStatus.diagnostics?.lastOriginPostcode &&
+                  epStatus.diagnostics?.lastDestinationPostcode
+                    ? `${epStatus.diagnostics.lastOriginPostcode} -> ${epStatus.diagnostics.lastDestinationPostcode} (${epStatus.diagnostics.availableCourierCount ?? 0} couriers)`
+                    : `${epStatus.effectiveOriginPostcode || "40200"} -> Awaiting quote`}
+                </p>
+              </div>
+              <div className="rounded-[14px] border border-hairline-silver bg-gallery-white p-3">
+                <p className="text-[11px] font-medium text-slate">Last Successful Quotation</p>
+                <p className="mt-1 font-semibold tabular-nums text-ink">
+                  {epStatus.diagnostics?.lastSuccess
+                    ? `${epStatus.diagnostics.lastSuccess.availableCourierCount} couriers${
+                        epStatus.diagnostics.lastSuccess.lowestPriceSen !== null
+                          ? ` from ${formatSenToMyr(epStatus.diagnostics.lastSuccess.lowestPriceSen)}`
+                          : ""
+                      }`
+                    : "None recorded yet"}
+                </p>
+                {epStatus.diagnostics?.lastSuccess && (
+                  <p className="mt-0.5 text-[11px] tabular-nums text-slate">
+                    {`${epStatus.diagnostics.lastSuccess.originPostcode} -> ${epStatus.diagnostics.lastSuccess.destinationPostcode} · ${new Date(epStatus.diagnostics.lastSuccess.at).toLocaleString("en-MY")}`}
+                  </p>
+                )}
+              </div>
+              <div className="rounded-[14px] border border-hairline-silver bg-gallery-white p-3">
+                <p className="text-[11px] font-medium text-slate">Last API Error</p>
+                {epStatus.diagnostics?.lastError ? (
+                  <>
+                    <p className="mt-1 font-semibold text-launch-orange">
+                      {`${epStatus.diagnostics.lastError.code} (HTTP ${epStatus.diagnostics.lastError.httpStatus})`}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-[11px] text-slate">
+                      {epStatus.diagnostics.lastError.message}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-1 font-semibold text-ink">None</p>
                 )}
               </div>
             </div>

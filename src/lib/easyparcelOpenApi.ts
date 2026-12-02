@@ -209,6 +209,38 @@ function cleanSafeUrl(v: unknown): string {
   }
 }
 
+export function formatOpenApiDeliveryDuration(raw: unknown): string {
+  if (raw === null || raw === undefined) return "";
+  if (isRecord(raw)) {
+    const type = cleanText(raw.type, 24).toLowerCase();
+    const val =
+      typeof raw.value === "number"
+        ? String(raw.value)
+        : cleanText(raw.value, 40);
+    if (!val) return "";
+    if (type === "days" || type === "day") {
+      return val === "1" ? "1 working day" : `${val} working days`;
+    }
+    if (type === "hours" || type === "hour") {
+      return val === "1" ? "1 hour" : `${val} hours`;
+    }
+    return type ? `${val} ${type}` : val;
+  }
+  const text = cleanText(raw, 120);
+  if (!text) return "";
+  if (text.startsWith("{") && text.endsWith("}")) {
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      if (isRecord(parsed)) {
+        return formatOpenApiDeliveryDuration(parsed);
+      }
+    } catch {
+      // Fall through to plain text cleaning
+    }
+  }
+  return text.slice(0, 80);
+}
+
 function parseAmountToSen(raw: unknown): number | null {
   if (typeof raw === "number" && Number.isFinite(raw)) {
     const parsed = parseMyrStringToSen(raw.toFixed(2), { allowZero: true });
@@ -1149,21 +1181,52 @@ export async function openApiGetQuotations(
   const rawQuotes = Array.isArray(firstEntry.quotations)
     ? firstEntry.quotations
     : [];
+  if (rawQuotes.length === 0) {
+    return {
+      ok: false,
+      code: "NO_COURIER_RATES",
+      error: "EasyParcel returned no courier services for this origin and destination route.",
+      status: 422,
+      retryable: true,
+    };
+  }
+
   const rates: EasyParcelCourierRate[] = [];
   const seen = new Set<string>();
+  let skippedDeliverToPointOnly = 0;
 
   for (const raw of rawQuotes) {
     if (!isRecord(raw)) continue;
-    const serviceId = cleanText(raw.service_id, 80);
-    const courierName = cleanText(raw.courier_name, 100);
+    // EasyParcel Open API 2026-09 nests metadata under `courier` and amounts under `pricing`.
+    // Support both the official nested 2026-09 response and legacy flat mock structures.
+    const courierObj = isRecord(raw.courier) ? raw.courier : raw;
+    const pricingObj = isRecord(raw.pricing) ? raw.pricing : raw;
+
+    const serviceId = cleanText(courierObj.service_id, 80);
+    const courierName = cleanText(courierObj.courier_name, 100);
+    const supportsDropoff =
+      courierObj.is_dropoff === true ||
+      courierObj.is_dropoff === 1 ||
+      courierObj.is_dropoff === "1";
+    const supportsPickup =
+      courierObj.is_pickup === true ||
+      courierObj.is_pickup === 1 ||
+      courierObj.is_pickup === "1";
+    const deliverToPoint =
+      courierObj.is_deliver_to_point === true ||
+      courierObj.is_deliver_to_point === 1 ||
+      courierObj.is_deliver_to_point === "1";
+
     // Exclude deliver-to-point-only services that require customer-selected receiver.point_code
-    if (raw.is_deliver_to_point === true && raw.is_dropoff !== true && raw.is_pickup !== true) {
+    if (deliverToPoint && !supportsDropoff && !supportsPickup) {
+      skippedDeliverToPointOnly += 1;
       continue;
     }
+
     const priceSen =
-      parseAmountToSen(raw.total_amount) ??
-      parseAmountToSen(raw.seller_payable_amount) ??
-      parseAmountToSen(raw.shipment_price);
+      parseAmountToSen(pricingObj.total_amount) ??
+      parseAmountToSen(pricingObj.seller_payable_amount) ??
+      parseAmountToSen(pricingObj.shipment_price);
 
     if (!serviceId || !courierName || priceSen === null || priceSen <= 0) {
       continue;
@@ -1171,8 +1234,6 @@ export async function openApiGetQuotations(
     if (seen.has(serviceId)) continue;
     seen.add(serviceId);
 
-    const supportsDropoff = raw.is_dropoff === true;
-    const supportsPickup = raw.is_pickup === true;
     const serviceDetail =
       supportsDropoff && supportsPickup
         ? "dropoff/pickup"
@@ -1182,22 +1243,24 @@ export async function openApiGetQuotations(
             ? "pickup"
             : "";
 
-    const shipmentPriceSen = parseAmountToSen(raw.shipment_price) ?? priceSen;
-    const addonPriceSen = parseAmountToSen(raw.total_features_price) ?? 0;
+    const shipmentPriceSen =
+      parseAmountToSen(pricingObj.shipment_price) ?? priceSen;
+    const addonPriceSen =
+      parseAmountToSen(pricingObj.total_features_price) ?? 0;
 
     rates.push({
       rateId: serviceId,
       serviceId,
-      serviceName: cleanText(raw.service_name, 120) || courierName,
+      serviceName: cleanText(courierObj.service_name, 120) || courierName,
       serviceType: "parcel",
       serviceDetail,
       supportsDropoff,
       supportsPickup,
       dropoffPoints: [],
-      courierId: cleanText(raw.courier_id, 80),
+      courierId: cleanText(courierObj.courier_id, 80),
       courierName,
-      courierLogo: cleanSafeUrl(raw.courier_logo) || null,
-      deliveryEta: cleanText(raw.delivery_duration, 80) || "",
+      courierLogo: cleanSafeUrl(courierObj.courier_logo) || null,
+      deliveryEta: formatOpenApiDeliveryDuration(courierObj.delivery_duration),
       pickupDate: null,
       priceSen,
       shipmentPriceSen,
@@ -1208,12 +1271,22 @@ export async function openApiGetQuotations(
   rates.sort((a, b) => a.priceSen - b.priceSen || a.courierName.localeCompare(b.courierName));
 
   if (rates.length === 0) {
+    if (skippedDeliverToPointOnly === rawQuotes.length) {
+      return {
+        ok: false,
+        code: "NO_COURIER_RATES",
+        error:
+          "EasyParcel only returned deliver-to-point courier services for this route.",
+        status: 422,
+        retryable: true,
+      };
+    }
     return {
       ok: false,
-      code: "NO_COURIER_RATES",
-      error: "No EasyParcel couriers are currently available for this destination.",
-      status: 422,
-      retryable: false,
+      code: "EASYPARCEL_UNPARSABLE_RATES",
+      error: `EasyParcel returned ${rawQuotes.length} quotation entries but none contained valid MYR courier pricing.`,
+      status: 502,
+      retryable: true,
     };
   }
 

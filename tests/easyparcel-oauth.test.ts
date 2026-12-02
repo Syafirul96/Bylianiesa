@@ -11,6 +11,7 @@ import {
   encryptEasyParcelToken,
   exchangeEasyParcelAuthorizationCode,
   formatMalaysiaOpenApiPhone,
+  formatOpenApiDeliveryDuration,
   getEasyParcelOAuthConfig,
   mapOpenApiShipmentStatusCode,
   openApiCancelShipment,
@@ -708,5 +709,137 @@ describe("EasyParcel Open API 2026-09: Wallet, Quotations, Drop-off, Submit, Det
       const devEnc = encryptEasyParcelToken(token, devFallbackEnv);
       assert.equal(decryptEasyParcelToken(devEnc, devFallbackEnv), token);
     }
+  });
+
+  it("parses official nested EasyParcel Open API 2026-09 courier + pricing quotations and formats JSON ETA", async () => {
+    const res = await openApiGetQuotations(
+      "test_bearer_token",
+      {
+        pickPostcode: "40200",
+        pickState: "SGR",
+        sendPostcode: "40200",
+        sendState: "SGR",
+        weightKg: 0.5,
+        widthCm: 15,
+        lengthCm: 20,
+        heightCm: 5,
+        parcelValueSen: 1000,
+      },
+      {
+        fetchImpl: async () =>
+          mockJson({
+            status_code: 200,
+            message: "1 request success, 0 request error.",
+            data: [
+              {
+                status: "success",
+                quotations: [
+                  {
+                    courier: {
+                      service_id: "EP-CS050",
+                      service_name: "J&T Express (Drop-Off) (From Point to Door)",
+                      courier_id: "EP-CR0JT",
+                      courier_name: "J&T Express (Malaysia) Sdn. Bhd.",
+                      courier_logo: "https://static.easyparcel.com/jt.jpg",
+                      delivery_duration: '{"type":"days","value":"3"}',
+                      is_pickup: false,
+                      is_dropoff: true,
+                      is_deliver_to_point: false,
+                    },
+                    pricing: {
+                      currency: "MYR",
+                      total_amount: 8.45,
+                      shipment_price: 7.41,
+                      seller_payable_amount: 8.45,
+                      total_features_price: 0.43,
+                    },
+                  },
+                  {
+                    courier: {
+                      service_id: "EP-CS094",
+                      service_name: "Pos MELPlus (Drop Off) (From Point to Door)",
+                      courier_id: "EP-CR0PM",
+                      courier_name: "Pos Malaysia Berhad (Melplus)",
+                      courier_logo: "https://static.easyparcel.com/pos.jpg",
+                      delivery_duration: null,
+                      is_pickup: false,
+                      is_dropoff: true,
+                      is_deliver_to_point: false,
+                    },
+                    pricing: {
+                      currency: "MYR",
+                      total_amount: 7.63,
+                      shipment_price: 6.63,
+                      seller_payable_amount: 7.63,
+                    },
+                  },
+                  {
+                    courier: {
+                      service_id: "EP-CS096",
+                      service_name: "Aramex (Pick Up) (From Door to Door)",
+                      courier_id: "EP-CR0AP",
+                      courier_name: "Aramex",
+                      courier_logo: "https://static.easyparcel.com/aramex.jpg",
+                      delivery_duration: '{"type":"days","value":"1"}',
+                      is_pickup: true,
+                      is_dropoff: false,
+                      is_deliver_to_point: false,
+                    },
+                    pricing: {
+                      currency: "MYR",
+                      total_amount: 13.43,
+                      shipment_price: 12.25,
+                    },
+                  },
+                ],
+              },
+            ],
+          }),
+      }
+    );
+
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      assert.equal(res.data.rates.length, 3);
+      assert.equal(res.data.rates[0].serviceId, "EP-CS094");
+      assert.equal(res.data.rates[0].priceSen, 763);
+      assert.equal(res.data.rates[0].supportsDropoff, true);
+      assert.equal(res.data.rates[0].deliveryEta, "");
+      assert.equal(res.data.rates[1].serviceId, "EP-CS050");
+      assert.equal(res.data.rates[1].priceSen, 845);
+      assert.equal(res.data.rates[1].deliveryEta, "3 working days");
+      assert.equal(res.data.rates[2].serviceId, "EP-CS096");
+      assert.equal(res.data.rates[2].supportsPickup, true);
+      assert.equal(res.data.rates[2].deliveryEta, "1 working day");
+    }
+
+    // Distinguishes unparsable quotation items from an empty route response
+    const badSchemaRes = await openApiGetQuotations(
+      "test_bearer_token",
+      {
+        pickPostcode: "40200",
+        pickState: "SGR",
+        sendPostcode: "40200",
+        sendState: "SGR",
+        weightKg: 0.5,
+      },
+      {
+        fetchImpl: async () =>
+          mockJson({
+            status_code: 200,
+            data: [{ status: "success", quotations: [{ unexpected: true }] }],
+          }),
+      }
+    );
+    assert.equal(badSchemaRes.ok, false);
+    if (!badSchemaRes.ok) {
+      assert.equal(badSchemaRes.code, "EASYPARCEL_UNPARSABLE_RATES");
+      assert.equal(badSchemaRes.status, 502);
+      assert.equal(badSchemaRes.retryable, true);
+    }
+
+    assert.equal(formatOpenApiDeliveryDuration('{"type":"days","value":"3"}'), "3 working days");
+    assert.equal(formatOpenApiDeliveryDuration("1-3 working days"), "1-3 working days");
+    assert.equal(formatOpenApiDeliveryDuration(null), "");
   });
 });
