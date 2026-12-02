@@ -5,9 +5,9 @@ import { getCatalogCategories } from "@/lib/categoryStorage";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Koleksi",
+  title: "Collections",
   description:
-    "Teroka koleksi charm borong, keychain, alat DIY, dan tempahan custom Bylianiesa mengikut kategori.",
+    "Browse Bylianiesa bulk charm packs, custom keychains, DIY craft tools, and curated accessories by category.",
   alternates: {
     canonical: "/collections",
   },

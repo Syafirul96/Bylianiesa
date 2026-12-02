@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ContactClient } from "@/components/ContactClient";
 
 export const metadata: Metadata = {
-  title: "Hubungi Studio & Pertanyaan Pelanggan",
+  title: "Contact & Customer Service",
   description:
-    "Hubungi studio Bylianiesa melalui WhatsApp, borang pertanyaan, atau saluran sosial rasmi kami untuk soalan produk, tempahan custom, dan sokongan pesanan.",
+    "Reach Bylianiesa customer service via WhatsApp or our enquiry form for product questions, shipping enquiries, and after-sales support.",
   alternates: {
     canonical: "/contact",
   },

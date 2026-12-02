@@ -6,9 +6,9 @@ import { getCatalogCategories } from "@/lib/categoryStorage";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Carian Produk",
+  title: "Search Products",
   description:
-    "Cari charm, keychain, dan alat DIY Bylianiesa mengikut nama, kategori, atau SKU.",
+    "Search Bylianiesa charms, keychains, and DIY supplies by product name, category, or SKU.",
   alternates: {
     canonical: "/search",
   },

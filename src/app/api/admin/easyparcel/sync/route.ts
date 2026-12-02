@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   getClientRateKey,
   noStoreJson,
@@ -6,7 +7,8 @@ import {
   verifySameOrigin,
 } from "@/lib/adminAuth";
 import { syncEasyParcelShipmentStatus } from "@/lib/easyparcelStorage";
-import { recordAdminActivity } from "@/lib/orderStorage";
+import { notifyOrderShipped } from "@/lib/orderNotificationService";
+import { getOrderByNumber, recordAdminActivity } from "@/lib/orderStorage";
 import { consumeRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +52,18 @@ export async function POST(req: Request) {
       { ok: false, code: synced.code, error: synced.error },
       synced.status
     );
+  }
+
+  if (
+    synced.shipment.shipmentStatus === "collected" ||
+    synced.shipment.shipmentStatus === "in_transit"
+  ) {
+    after(async () => {
+      const order = await getOrderByNumber(orderNumber).catch(() => null);
+      if (order && order.status === "shipped") {
+        await notifyOrderShipped(order).catch(() => {});
+      }
+    });
   }
 
   await recordAdminActivity({

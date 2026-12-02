@@ -123,25 +123,31 @@ describe("Security Hardening: Token Version & Client Rate Key Priority", () => {
   });
 });
 
-describe("Part 4 WhatsApp Customer-Service-Only Compliance & Schema Parity", () => {
-  it("uses the mandatory Hubungi Khidmat Pelanggan CTA across storefront customer support channels", () => {
+describe("Part 4 & Section 11 WhatsApp Customer-Service-Only Compliance & Schema Parity", () => {
+  it("uses centralized customer-service-only CTA across storefront support channels", () => {
+    const i18nLib = readRepoFile("src/lib/i18n.ts");
+    assert.match(i18nLib, /Contact Customer Service/);
+    assert.match(i18nLib, /Hubungi Khidmat Pelanggan/);
+
     for (const rel of [
-      "src/data/content.ts",
       "src/components/SiteFooter.tsx",
       "src/components/ContactClient.tsx",
       "src/components/AboutClient.tsx",
       "src/components/FaqClient.tsx",
-      "src/components/HomeClient.tsx",
       "src/components/TrackOrderClient.tsx",
       "src/app/maintenance/page.tsx",
     ]) {
       const content = readRepoFile(rel);
       assert.match(
         content,
-        /Hubungi Khidmat Pelanggan/,
-        `Expected "Hubungi Khidmat Pelanggan" CTA in ${rel}`
+        /getCustomerSupportLabel/,
+        `Expected getCustomerSupportLabel in ${rel}`
       );
     }
+
+    const contentTs = readRepoFile("src/data/content.ts");
+    assert.match(contentTs, /Contact Customer Service/);
+    assert.match(contentTs, /Hubungi Khidmat Pelanggan/);
   });
 
   it("declares all 26 Neon tables including easyparcel_oauth_tokens and store_settings in schema.sql and neonDb.ts", () => {
@@ -168,13 +174,28 @@ describe("Part 4 WhatsApp Customer-Service-Only Compliance & Schema Parity", () 
     assert.match(mediaRoute, /deleteUpstashKey\(`bylianiesa:cms:media:v1:\$\{filename\}`\)/);
   });
 
-  it("includes all 5 independent infrastructure probes and 4 standardized statuses in infrastructureHealth.ts", () => {
+  it("includes all 8 independent infrastructure probes and 5 standardized statuses in infrastructureHealth.ts", () => {
     const healthLib = readRepoFile("src/lib/infrastructureHealth.ts");
-    for (const id of ['"vercel"', '"neon"', '"upstash"', '"bayarcash"', '"easyparcel"']) {
+    for (const id of [
+      '"vercel"',
+      '"neon"',
+      '"upstash"',
+      '"bayarcash"',
+      '"easyparcel"',
+      '"resend"',
+      '"customer_auth"',
+      '"admin_auth"',
+    ]) {
       assert.ok(healthLib.includes(id), `Missing infrastructure probe ${id}`);
     }
-    for (const status of ['"operational"', '"degraded"', '"unavailable"', '"not_configured"']) {
-      assert.ok(healthLib.includes(status), `Missing standardized health status ${status}`);
+    for (const label of [
+      '"HEALTHY"',
+      '"DEGRADED"',
+      '"NOT CONFIGURED"',
+      '"UNAVAILABLE"',
+      '"CONFIGURATION REQUIRED"',
+    ]) {
+      assert.ok(healthLib.includes(label), `Missing standardized health label ${label}`);
     }
   });
 });

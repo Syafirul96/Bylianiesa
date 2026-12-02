@@ -7,6 +7,7 @@ import {
   getStorageStatus,
   saveCmsContent,
 } from "@/lib/cmsStorage";
+import { recordAdminActivity } from "@/lib/orderStorage";
 import { validateStructuredProductCatalog } from "@/lib/productEngine";
 
 const MAX_PRODUCTS_BODY_BYTES = 500_000;
@@ -99,6 +100,17 @@ export async function PUT(req: Request) {
     ])
   );
   revalidateProductRoutes(affectedSlugs);
+
+  await recordAdminActivity({
+    actor: auth.username,
+    action: "products.catalog_updated",
+    targetType: "product",
+    targetId: "catalog",
+    details: {
+      count: saved.content.products.length,
+      affectedSlugs: affectedSlugs.slice(0, 20),
+    },
+  });
 
   return noStoreJson(
     {

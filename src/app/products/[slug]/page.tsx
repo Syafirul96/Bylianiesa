@@ -27,7 +27,7 @@ export async function generateMetadata({
 
   if (!product || product.archivedAt) {
     return {
-      title: "Produk Tidak Ditemui",
+      title: "Product Not Found",
       robots: { index: false, follow: false },
     };
   }
@@ -35,35 +35,38 @@ export async function generateMetadata({
   const siteUrl = getCanonicalSiteUrl();
   const canonicalUrl = buildCanonicalUrl(`/products/${product.slug}`, siteUrl);
   const primaryImg = product.images[0];
+  const sourceName = product.nameEn || product.nameMs;
+  const sourceDescription = product.descriptionEn || product.descriptionMs;
 
   return {
-    title: product.nameMs,
-    description: product.descriptionMs,
+    title: sourceName,
+    description: sourceDescription,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
       type: "website",
-      locale: "ms_MY",
+      locale: "en_MY",
+      alternateLocale: ["ms_MY"],
       siteName: "Bylianiesa",
       url: canonicalUrl,
-      title: `${product.nameMs} | Bylianiesa`,
-      description: product.descriptionMs,
+      title: `${sourceName} | Bylianiesa`,
+      description: sourceDescription,
       images: primaryImg
         ? [
             {
               url: toAbsoluteUrl(primaryImg.url, siteUrl),
               width: primaryImg.width,
               height: primaryImg.height,
-              alt: primaryImg.altMs || product.nameMs,
+              alt: primaryImg.altEn || primaryImg.altMs || sourceName,
             },
           ]
         : [],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${product.nameMs} | Bylianiesa`,
-      description: product.descriptionMs,
+      title: `${sourceName} | Bylianiesa`,
+      description: sourceDescription,
       images: primaryImg ? [toAbsoluteUrl(primaryImg.url, siteUrl)] : [],
     },
   };
@@ -124,13 +127,16 @@ export default async function ProductDetailPage({
         }
       : undefined;
 
+  const sourceName = product.nameEn || product.nameMs;
+  const sourceDescription = product.descriptionEn || product.descriptionMs;
+
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: product.nameMs,
+    name: sourceName,
     alternateName:
-      product.nameEn !== product.nameMs ? product.nameEn : undefined,
-    description: product.descriptionMs,
+      product.nameMs && product.nameMs !== sourceName ? product.nameMs : undefined,
+    description: sourceDescription,
     sku: availability.effectiveSku,
     url: pageUrl,
     image: product.images.map((img) => toAbsoluteUrl(img.url, siteUrl)),
@@ -149,19 +155,19 @@ export default async function ProductDetailPage({
       {
         "@type": "ListItem",
         position: 1,
-        name: "Utama",
+        name: "Home",
         item: toAbsoluteUrl("/", siteUrl),
       },
       {
         "@type": "ListItem",
         position: 2,
-        name: "Produk",
+        name: "Products",
         item: toAbsoluteUrl("/products", siteUrl),
       },
       {
         "@type": "ListItem",
         position: 3,
-        name: product.nameMs,
+        name: sourceName,
         item: pageUrl,
       },
     ],

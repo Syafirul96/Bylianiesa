@@ -4,9 +4,9 @@ import { CartPageClient } from "@/components/CartPageClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Troli Beli-Belah",
+  title: "Shopping Cart",
   description:
-    "Semak produk, kuantiti, kod diskaun, dan anggaran penghantaran Malaysia sebelum pembayaran Bayarcash.",
+    "Review items, quantities, discount codes, and Malaysia shipping estimates before Bayarcash checkout.",
   alternates: { canonical: "/cart" },
   robots: { index: false, follow: false },
 };

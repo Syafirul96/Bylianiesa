@@ -29,14 +29,22 @@ export function cleanEnvValue(raw: string | undefined, expectedName?: string): s
   ) {
     val = val.slice(1, -1).trim();
   }
-  return val;
+  return val.replace(/[\r\n]+/g, "").trim();
+}
+
+export function cleanUpstashToken(raw: string | undefined, expectedName?: string): string {
+  return cleanEnvValue(raw, expectedName)
+    .replace(/^Bearer\s+/i, "")
+    .replace(/\s+/g, "");
 }
 
 export function isValidUpstashUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
     return (
-      parsed.protocol === "https:" &&
+      (parsed.protocol === "https:" ||
+        (parsed.protocol === "http:" &&
+          (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost"))) &&
       Boolean(parsed.hostname) &&
       parsed.hostname !== "-"
     );
@@ -53,6 +61,22 @@ export function getUpstashHost(rawUrl: string): string | undefined {
   }
 }
 
+/**
+ * Reports legacy Vercel KV variable names currently present in the runtime environment.
+ * Returns variable names only (never values) to diagnose historical 401/403 KV mismatches.
+ */
+export function detectLegacyKvEnvVariables(): string[] {
+  const legacyKeys = [
+    "KV_REST_API_URL",
+    "KV_REST_API_TOKEN",
+    "KV_REST_API_READ_ONLY_TOKEN",
+    "KV_URL",
+    "BYLIANIESA_KV_REST_API_URL",
+    "BYLIANIESA_KV_REST_API_TOKEN",
+  ];
+  return legacyKeys.filter((key) => Boolean((process.env[key] || "").trim()));
+}
+
 export function getUpstashCredentials(): UpstashCredentials | null {
   const pairs: Array<[string, string]> = [
     ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],
@@ -62,7 +86,7 @@ export function getUpstashCredentials(): UpstashCredentials | null {
 
   for (const [urlKey, tokenKey] of pairs) {
     const url = cleanEnvValue(process.env[urlKey], urlKey).replace(/\/+$/, "");
-    const token = cleanEnvValue(process.env[tokenKey], tokenKey);
+    const token = cleanUpstashToken(process.env[tokenKey], tokenKey);
     if (url && token && isValidUpstashUrl(url)) {
       return { url, token, urlSource: urlKey, tokenSource: tokenKey };
     }
@@ -79,6 +103,7 @@ export function getUpstashConfigDiagnostics(): {
   host?: string;
   urlSource?: string;
   tokenSource?: string;
+  legacyEnvNames: string[];
   circuit: CircuitBreakerSnapshot;
 } {
   const urlKeys = [
@@ -106,7 +131,7 @@ export function getUpstashConfigDiagnostics(): {
   let foundToken = "";
   let tokenSource: string | undefined;
   for (const key of tokenKeys) {
-    const cleaned = cleanEnvValue(process.env[key], key);
+    const cleaned = cleanUpstashToken(process.env[key], key);
     if (cleaned) {
       foundToken = cleaned;
       tokenSource = key;
@@ -123,6 +148,7 @@ export function getUpstashConfigDiagnostics(): {
     host: urlValid ? getUpstashHost(foundUrl) : undefined,
     urlSource,
     tokenSource,
+    legacyEnvNames: detectLegacyKvEnvVariables(),
     circuit: getCircuitBreakerSnapshot("upstash"),
   };
 }
@@ -133,8 +159,18 @@ export async function runUpstashCommand<T = unknown>(
     timeoutMs?: number;
     creds?: UpstashCredentials | null;
     bypassCircuit?: boolean;
+    fetchFn?: typeof fetch;
   }
-): Promise<{ ok: true; result: T } | { ok: false; error: string; circuitOpen?: boolean }> {
+): Promise<
+  | { ok: true; result: T }
+  | {
+      ok: false;
+      error: string;
+      circuitOpen?: boolean;
+      httpStatus?: number;
+      authError?: boolean;
+    }
+> {
   const creds = options?.creds !== undefined ? options.creds : getUpstashCredentials();
   if (!creds) {
     return { ok: false, error: "Upstash Redis is not configured." };
@@ -162,7 +198,8 @@ export async function runUpstashCommand<T = unknown>(
         body: JSON.stringify(args),
         cache: "no-store",
       },
-      timeoutMs
+      timeoutMs,
+      options?.fetchFn
     );
 
     const payload = (await res.json().catch(() => null)) as {
@@ -171,9 +208,17 @@ export async function runUpstashCommand<T = unknown>(
     } | null;
 
     if (!res.ok || payload?.error) {
-      const errMsg = payload?.error || `Upstash HTTP ${res.status}`;
+      const authError = res.status === 401 || res.status === 403;
+      const errMsg = authError
+        ? `Upstash authentication rejected (HTTP ${res.status}) using ${creds.urlSource}. Check token validity or remove stale KV variables.`
+        : payload?.error || `Upstash HTTP ${res.status}`;
       breaker.recordFailure(errMsg);
-      return { ok: false, error: errMsg };
+      return {
+        ok: false,
+        error: errMsg,
+        httpStatus: res.status,
+        ...(authError ? { authError: true } : {}),
+      };
     }
 
     breaker.recordSuccess();
@@ -196,10 +241,17 @@ export async function runUpstashPipeline(
     timeoutMs?: number;
     creds?: UpstashCredentials | null;
     bypassCircuit?: boolean;
+    fetchFn?: typeof fetch;
   }
 ): Promise<
   | { ok: true; results: Array<{ result?: unknown; error?: string }> }
-  | { ok: false; error: string; circuitOpen?: boolean }
+  | {
+      ok: false;
+      error: string;
+      circuitOpen?: boolean;
+      httpStatus?: number;
+      authError?: boolean;
+    }
 > {
   const creds = options?.creds !== undefined ? options.creds : getUpstashCredentials();
   if (!creds) {
@@ -228,7 +280,8 @@ export async function runUpstashPipeline(
         body: JSON.stringify(commands),
         cache: "no-store",
       },
-      timeoutMs
+      timeoutMs,
+      options?.fetchFn
     );
 
     const payload = (await res.json().catch(() => null)) as
@@ -237,12 +290,19 @@ export async function runUpstashPipeline(
       | null;
 
     if (!res.ok || !Array.isArray(payload)) {
-      const errMsg =
-        !Array.isArray(payload) && payload?.error
+      const authError = res.status === 401 || res.status === 403;
+      const errMsg = authError
+        ? `Upstash pipeline authentication rejected (HTTP ${res.status}) using ${creds.urlSource}.`
+        : !Array.isArray(payload) && payload?.error
           ? payload.error
           : `Upstash pipeline HTTP ${res.status}`;
       breaker.recordFailure(errMsg);
-      return { ok: false, error: errMsg };
+      return {
+        ok: false,
+        error: errMsg,
+        httpStatus: res.status,
+        ...(authError ? { authError: true } : {}),
+      };
     }
 
     const firstCmdError = payload.find((item) => item?.error)?.error;
@@ -265,11 +325,18 @@ export async function runUpstashPipeline(
   }
 }
 
-export async function pingUpstash(timeoutMs = 2_500): Promise<{
+export async function pingUpstash(
+  timeoutMs = 2_500,
+  options?: { fetchFn?: typeof fetch }
+): Promise<{
   configured: boolean;
   connected: boolean;
   latencyMs?: number;
   host?: string;
+  urlSource?: string;
+  legacyEnvNames: string[];
+  httpStatus?: number;
+  authError?: boolean;
   error?: string;
   circuit: CircuitBreakerSnapshot;
 }> {
@@ -287,6 +354,8 @@ export async function pingUpstash(timeoutMs = 2_500): Promise<{
       configured: false,
       connected: false,
       host: diag.host,
+      urlSource: diag.urlSource,
+      legacyEnvNames: diag.legacyEnvNames,
       error: missingError,
       circuit: diag.circuit,
     };
@@ -296,6 +365,7 @@ export async function pingUpstash(timeoutMs = 2_500): Promise<{
   const res = await runUpstashCommand<string>(["PING"], {
     timeoutMs,
     bypassCircuit: true,
+    fetchFn: options?.fetchFn,
   });
   const latencyMs = Date.now() - startedAt;
 
@@ -305,6 +375,10 @@ export async function pingUpstash(timeoutMs = 2_500): Promise<{
       connected: false,
       latencyMs,
       host: diag.host,
+      urlSource: diag.urlSource,
+      legacyEnvNames: diag.legacyEnvNames,
+      httpStatus: res.httpStatus,
+      authError: res.authError,
       error: res.error,
       circuit: getCircuitBreakerSnapshot("upstash"),
     };
@@ -315,6 +389,8 @@ export async function pingUpstash(timeoutMs = 2_500): Promise<{
     connected: String(res.result || "").toUpperCase() === "PONG",
     latencyMs,
     host: diag.host,
+    urlSource: diag.urlSource,
+    legacyEnvNames: diag.legacyEnvNames,
     circuit: getCircuitBreakerSnapshot("upstash"),
   };
 }

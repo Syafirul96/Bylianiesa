@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
+import { getCustomerSupportLabel } from "@/lib/i18n";
 import { pickText } from "@/data/content";
 import { buildWhatsAppUrlWithText, isExternalHttpUrl } from "@/lib/urlHelpers";
 
@@ -277,7 +278,7 @@ export function ContactClient() {
                           }
                         >
                           {channel.id === "whatsapp"
-                            ? "Hubungi Khidmat Pelanggan"
+                            ? getCustomerSupportLabel(lang)
                             : pickText(channel.actionLabel, lang)}
                         </a>
                       ) : (
@@ -345,7 +346,7 @@ export function ContactClient() {
                     rel="noopener noreferrer"
                     className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-85"
                   >
-                    Hubungi Khidmat Pelanggan
+                    {getCustomerSupportLabel(lang)}
                   </a>
                   <button
                     type="button"

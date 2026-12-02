@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCmsContent } from "@/context/CmsContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { getCustomerSupportLabel } from "@/lib/i18n";
 import { formatSenToMyr } from "@/lib/productEngine";
 
 interface TrackedShipmentInfo {
@@ -338,7 +339,7 @@ export function TrackOrderClient() {
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[44px] items-center rounded-full border border-launch-orange px-4 text-[12px] font-semibold text-launch-orange hover:bg-studio-mist"
                 >
-                  Hubungi Khidmat Pelanggan
+                  {getCustomerSupportLabel(lang)}
                 </a>
               </div>
             )}

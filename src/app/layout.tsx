@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { cookies, headers } from "next/headers";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { CmsProvider } from "@/context/CmsContext";
@@ -8,6 +9,7 @@ import { StorefrontPrefsProvider } from "@/context/StorefrontPrefsContext";
 import { StorefrontShell } from "@/components/StorefrontShell";
 import { getCmsContent } from "@/lib/cmsStorage";
 import { sanitizeCmsForPublicStorefront } from "@/lib/cmsValidation";
+import { LOCALE_COOKIE_NAME, resolveInitialLocale } from "@/lib/i18n";
 import { getCanonicalSiteUrl } from "@/lib/siteUrl";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +24,10 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getCanonicalSiteUrl();
   const cms = sanitizeCmsForPublicStorefront(await getCmsContent());
-  const titleDefault = cms.seo.siteTitleDefault.ms;
-  const description = cms.seo.siteDescription.ms;
+  const titleDefault = cms.seo.siteTitleDefault.en || cms.seo.siteTitleDefault.ms;
+  const description = cms.seo.siteDescription.en || cms.seo.siteDescription.ms;
   const ogImage = cms.seo.ogImage;
-  const ogImageAlt = cms.seo.ogImageAlt.ms;
+  const ogImageAlt = cms.seo.ogImageAlt.en || cms.seo.ogImageAlt.ms;
 
   return {
     metadataBase: new URL(siteUrl),
@@ -47,7 +49,8 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     openGraph: {
       type: "website",
-      locale: "ms_MY",
+      locale: "en_MY",
+      alternateLocale: ["ms_MY"],
       siteName: "Bylianiesa",
       title: titleDefault,
       description,
@@ -79,12 +82,21 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cms = sanitizeCmsForPublicStorefront(await getCmsContent());
+  const [cmsRaw, cookieStore, headerStore] = await Promise.all([
+    getCmsContent(),
+    cookies(),
+    headers(),
+  ]);
+  const cms = sanitizeCmsForPublicStorefront(cmsRaw);
+  const { locale, source } = resolveInitialLocale({
+    cookieLocale: cookieStore.get(LOCALE_COOKIE_NAME)?.value,
+    acceptLanguageHeader: headerStore.get("accept-language"),
+  });
 
   return (
-    <html lang="ms" className={plusJakartaSans.variable}>
+    <html lang={locale} className={plusJakartaSans.variable}>
       <body className="min-h-screen bg-gallery-white text-ink antialiased">
-        <LanguageProvider>
+        <LanguageProvider initialLocale={locale} initialSource={source}>
           <CmsProvider initialContent={cms}>
             <StorefrontPrefsProvider>
               <CartProvider>

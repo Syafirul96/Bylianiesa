@@ -34,6 +34,34 @@ export function getNeonConnectionString(): string | null {
   return getNeonConnectionInfo()?.url ?? null;
 }
 
+export function getNeonEnvHygieneDiagnostics(): {
+  activeSource: NeonEnvSource | null;
+  sslRequired: boolean;
+  pooledHost: boolean;
+  duplicateEnvNames: string[];
+} {
+  const info = getNeonConnectionInfo();
+  const redundantKeys = [
+    "NEON_DATABASE_URL",
+    "POSTGRES_URL",
+    "POSTGRES_PRISMA_URL",
+    "POSTGRES_URL_NON_POOLING",
+    "DATABASE_URL_UNPOOLED",
+    "PGPASSWORD",
+  ];
+  const duplicateEnvNames = redundantKeys.filter(
+    (key) => key !== info?.source && Boolean((process.env[key] || "").trim())
+  );
+  const url = info?.url ?? "";
+  const host = url ? getNeonHost(url) ?? "" : "";
+  return {
+    activeSource: info?.source ?? null,
+    sslRequired: /sslmode=require/i.test(url) || host.endsWith(".neon.tech"),
+    pooledHost: host.includes("-pooler."),
+    duplicateEnvNames,
+  };
+}
+
 export function getNeonHost(raw: string): string | undefined {
   try {
     const protocolMatch = raw.match(/^(postgres|postgresql):\/\//i);

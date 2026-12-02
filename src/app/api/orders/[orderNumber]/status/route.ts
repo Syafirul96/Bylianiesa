@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { after } from "next/server";
 import { getClientRateKey, noStoreJson } from "@/lib/adminAuth";
 import {
   fetchBayarcashTransactionFromApi,
@@ -98,11 +99,16 @@ export async function GET(
             await maybeAutoBookEasyParcelForPaidOrder(applied.order).catch(() => {});
             order = (await getOrderByNumber(order.orderNumber)) ?? order;
           }
-          void notifyBayarcashOutcome({
-            order,
-            transitionedToPaid: applied.transitionedToPaid,
-            transactionId: verifiedTx.transactionId,
-          }).catch(() => {});
+          const notifiedOrder = order;
+          const transitionedToPaid = applied.transitionedToPaid;
+          const verifiedTransactionId = verifiedTx.transactionId;
+          after(async () => {
+            await notifyBayarcashOutcome({
+              order: notifiedOrder,
+              transitionedToPaid,
+              transactionId: verifiedTransactionId,
+            }).catch(() => {});
+          });
         }
       }
     }

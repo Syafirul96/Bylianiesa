@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { PolicyDocumentClient } from "@/components/PolicyDocumentClient";
 
 export const metadata: Metadata = {
-  title: "Terma & Syarat",
+  title: "Terms & Conditions",
   description:
-    "Terma & Syarat penggunaan laman web, harga MYR, stok, kod diskaun, dan pesanan Bayarcash Bylianiesa.",
+    "Terms and conditions governing website usage, MYR pricing, stock availability, discount codes, and Bayarcash orders on Bylianiesa.",
   alternates: {
     canonical: "/terms",
   },

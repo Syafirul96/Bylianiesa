@@ -5,9 +5,9 @@ import { resolveEnabledBayarcashChannels } from "@/lib/bayarcashChannelsServer";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Pembayaran Selamat Bayarcash",
+  title: "Secure Bayarcash Payment",
   description:
-    "Saluran pembayaran dalam talian Bylianiesa melalui Bayarcash: FPX Perbankan Peribadi, DuitNow Online Banking / E-Dompet, dan DuitNow QR.",
+    "Official Bylianiesa online payment channels powered by Bayarcash: FPX Personal Banking, DuitNow Online Banking / Wallets, and DuitNow QR.",
   alternates: {
     canonical: "/payment",
   },

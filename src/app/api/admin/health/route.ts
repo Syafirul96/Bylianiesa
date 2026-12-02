@@ -71,6 +71,7 @@ export async function GET() {
       ? infraSettled.value
       : {
           overallStatus: "unavailable" as const,
+          overallHealthLabel: "UNAVAILABLE" as const,
           checkedAt: new Date().toISOString(),
           infrastructures: [],
         };
@@ -89,6 +90,7 @@ export async function GET() {
     {
       ok: true,
       overallStatus: infra.overallStatus,
+      overallHealthLabel: infra.overallHealthLabel,
       checkedAt: infra.checkedAt,
       infrastructures: infra.infrastructures,
       services: {

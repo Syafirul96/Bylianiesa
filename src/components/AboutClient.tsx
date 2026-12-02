@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCmsContent } from "@/context/CmsContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { getCustomerSupportLabel } from "@/lib/i18n";
 import { pickText } from "@/data/content";
 
 export function AboutClient() {
@@ -100,7 +101,7 @@ export function AboutClient() {
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
                 >
-                  Hubungi Khidmat Pelanggan
+                  {getCustomerSupportLabel(lang)}
                 </a>
                 <Link
                   href="/track-order"

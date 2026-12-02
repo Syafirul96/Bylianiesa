@@ -4,9 +4,9 @@ import { AccountClient } from "@/components/AccountClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Akaun Pelanggan",
+  title: "Customer Account",
   description:
-    "Urus profil, buku alamat penghantaran Malaysia, sejarah pesanan Bayarcash, dan senarai hajat Bylianiesa anda.",
+    "Manage your profile, Malaysia shipping address book, Bayarcash order history, and Bylianiesa wishlist.",
   alternates: { canonical: "/account" },
   robots: { index: false, follow: false },
 };

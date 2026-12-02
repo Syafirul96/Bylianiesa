@@ -660,7 +660,7 @@ export function HomeClient() {
                   "Product enquiries, order assistance, shipping questions, and after-sales support via our support page or WhatsApp.",
                 href: "/contact",
                 linkMs: "Hubungi Khidmat Pelanggan",
-                linkEn: "Hubungi Khidmat Pelanggan",
+                linkEn: "Contact Customer Service",
               },
             ].map((item) => (
               <div

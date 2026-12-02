@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   getClientRateKey,
   noStoreJson,
@@ -114,11 +115,13 @@ export async function POST(req: Request) {
     await maybeAutoBookEasyParcelForPaidOrder(applied.order).catch(() => {});
   }
 
-  void notifyBayarcashOutcome({
-    order: applied.order,
-    transitionedToPaid: applied.transitionedToPaid,
-    transactionId: verifiedTx.transactionId,
-  }).catch(() => {});
+  after(async () => {
+    await notifyBayarcashOutcome({
+      order: applied.order,
+      transitionedToPaid: applied.transitionedToPaid,
+      transactionId: verifiedTx.transactionId,
+    }).catch(() => {});
+  });
 
   await recordAdminActivity({
     actor: auth.username,

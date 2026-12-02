@@ -4,9 +4,9 @@ import { CheckoutClient } from "@/components/CheckoutClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Pembayaran Bayarcash",
+  title: "Bayarcash Checkout",
   description:
-    "Lengkapkan butiran penghantaran Malaysia dan bayar dengan selamat melalui Bayarcash (FPX Perbankan Peribadi, DuitNow Online Banking / E-Dompet, atau DuitNow QR).",
+    "Enter your Malaysia shipping details and pay securely via Bayarcash (FPX Personal Banking, DuitNow Online Banking / Wallets, or DuitNow QR).",
   alternates: { canonical: "/checkout" },
   robots: {
     index: false,

@@ -5,6 +5,7 @@
 
 ## Records (Newest First)
 
+- [2026-12-02: Master production health audit, English-source localization, legacy KV consolidation, and 8-service Health Center](2026-12-02-production-health-audit-english-i18n-and-service-isolation.md)
 - [2026-12-02: Master e-commerce platform hardening, storefront compliance, and Admin Control Center](2026-12-02-master-ecommerce-platform-hardening-and-admin-control-center.md)
 - [2026-12-02: EasyParcel Open API 2026-09 OAuth 2.0 integration and production hardening](2026-12-02-easyparcel-open-api-oauth2.md)
 - [2026-12-01: EasyParcel Malaysia Individual API v1.4.0.0 full-stack integration](2026-12-01-easyparcel-malaysia-api-integration.md)

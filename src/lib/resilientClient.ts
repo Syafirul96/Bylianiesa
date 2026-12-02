@@ -151,12 +151,13 @@ export function computeBackoffDelayMs(
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit,
-  timeoutMs: number
+  timeoutMs: number,
+  fetchFn: typeof fetch = fetch
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(250, timeoutMs));
   try {
-    return await fetch(url, {
+    return await fetchFn(url, {
       ...init,
       signal: controller.signal,
     });

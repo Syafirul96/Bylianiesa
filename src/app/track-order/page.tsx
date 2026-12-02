@@ -5,16 +5,16 @@ import { TrackOrderClient } from "@/components/TrackOrderClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Jejak Pesanan",
+  title: "Track Order",
   description:
-    "Semak status pembayaran Bayarcash, peringkat penyediaan, dan nombor tracking kurier bagi pesanan Bylianiesa anda.",
+    "Check Bayarcash payment status, order preparation progress, and courier tracking numbers for your Bylianiesa order.",
   alternates: {
     canonical: "/track-order",
   },
   openGraph: {
-    title: "Jejak Pesanan | Bylianiesa",
+    title: "Track Order | Bylianiesa",
     description:
-      "Semak status pembayaran Bayarcash, peringkat penyediaan, dan nombor tracking kurier bagi pesanan Bylianiesa anda.",
+      "Check Bayarcash payment status, order preparation progress, and courier tracking numbers for your Bylianiesa order.",
     url: "/track-order",
   },
 };

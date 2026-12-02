@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCmsContent } from "@/context/CmsContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { FAQ_ITEMS } from "@/data/faq";
+import { getCustomerSupportLabel } from "@/lib/i18n";
 
 export function FaqClient() {
   const { lang } = useLanguage();
@@ -61,7 +62,7 @@ export function FaqClient() {
               rel="noopener noreferrer"
               className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-5 text-[14px] font-medium text-gallery-white hover:bg-apple-blue transition-colors"
             >
-              Hubungi Khidmat Pelanggan
+              {getCustomerSupportLabel(lang)}
             </a>
             <Link
               href="/track-order"

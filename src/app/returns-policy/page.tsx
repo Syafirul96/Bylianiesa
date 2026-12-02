@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { PolicyDocumentClient } from "@/components/PolicyDocumentClient";
 
 export const metadata: Metadata = {
-  title: "Polisi Pemulangan & Bayaran Balik",
+  title: "Returns & Refund Policy",
   description:
-    "Panduan pemulangan barang rosak, kesilapan pesanan, dan permintaan bayaran balik Bylianiesa.",
+    "Guidelines for reporting damaged items, order discrepancies, and refund requests on Bylianiesa.",
   alternates: {
     canonical: "/returns-policy",
   },

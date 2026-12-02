@@ -10,6 +10,7 @@ export interface EmailOrderItemSummary {
   nameMs: string;
   nameEn: string;
   variantNameMs?: string | null;
+  variantNameEn?: string | null;
   quantity: number;
   lineTotalSen: number;
 }
@@ -26,8 +27,8 @@ export function escapeHtml(raw: string): string {
 function renderEmailShell(params: {
   preheader: string;
   kicker: string;
-  titleMs: string;
-  titleEn: string;
+  title: string;
+  subtitle?: string;
   bodyHtml: string;
   ctaLabel?: string;
   ctaUrl?: string;
@@ -35,8 +36,8 @@ function renderEmailShell(params: {
 }): string {
   const safePreheader = escapeHtml(params.preheader);
   const safeKicker = escapeHtml(params.kicker);
-  const safeTitleMs = escapeHtml(params.titleMs);
-  const safeTitleEn = escapeHtml(params.titleEn);
+  const safeTitle = escapeHtml(params.title);
+  const safeSubtitle = params.subtitle ? escapeHtml(params.subtitle) : "";
   const safeSiteUrl = escapeHtml(params.siteUrl);
 
   const ctaBlock =
@@ -51,12 +52,16 @@ function renderEmailShell(params: {
       </tr>`
       : "";
 
+  const subtitleHtml = safeSubtitle
+    ? `<p style="margin:6px 0 0 0;font-size:13px;line-height:1.4;color:#707070;">${safeSubtitle}</p>`
+    : "";
+
   return `<!DOCTYPE html>
-<html lang="ms">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeTitleMs}</title>
+  <title>${safeTitle}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#f5f5f7;color:#1d1d1f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${safePreheader}</div>
@@ -83,8 +88,8 @@ function renderEmailShell(params: {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td>
-                    <h1 style="margin:0;font-size:22px;line-height:1.25;font-weight:600;color:#1d1d1f;">${safeTitleMs}</h1>
-                    <p style="margin:6px 0 0 0;font-size:13px;line-height:1.4;color:#707070;">${safeTitleEn}</p>
+                    <h1 style="margin:0;font-size:22px;line-height:1.25;font-weight:600;color:#1d1d1f;">${safeTitle}</h1>
+                    ${subtitleHtml}
                   </td>
                 </tr>
                 <tr>
@@ -99,7 +104,7 @@ function renderEmailShell(params: {
           <tr>
             <td style="padding:20px 28px;background-color:#f5f5f7;border-top:1px solid #d6d6d6;font-size:12px;line-height:1.5;color:#707070;">
               <p style="margin:0;">Bylianiesa Studio Malaysia · <a href="${safeSiteUrl}" style="color:#0066cc;text-decoration:none;">${safeSiteUrl}</a></p>
-              <p style="margin:6px 0 0 0;">Emel transaksional automatik. Sila rujuk halaman Jejak Pesanan untuk status terkini.</p>
+              <p style="margin:6px 0 0 0;">Automated transactional email. Visit our Track Order page for the latest order status.</p>
             </td>
           </tr>
         </table>
@@ -113,8 +118,9 @@ function renderEmailShell(params: {
 function renderOrderItemsTable(items: EmailOrderItemSummary[]): string {
   const rows = items
     .map((item) => {
-      const title = escapeHtml(item.nameMs || item.nameEn);
-      const variant = item.variantNameMs ? ` (${escapeHtml(item.variantNameMs)})` : "";
+      const title = escapeHtml(item.nameEn || item.nameMs);
+      const variantLabel = item.variantNameEn || item.variantNameMs;
+      const variant = variantLabel ? ` (${escapeHtml(variantLabel)})` : "";
       const price = escapeHtml(formatSenToMyr(item.lineTotalSen));
       return `
       <tr>
@@ -133,10 +139,10 @@ function renderOrderItemsTable(items: EmailOrderItemSummary[]): string {
 
 function formatPlainOrderItems(items: EmailOrderItemSummary[]): string {
   return items
-    .map(
-      (i) =>
-        `- ${i.nameMs || i.nameEn}${i.variantNameMs ? ` (${i.variantNameMs})` : ""} x${i.quantity}: ${formatSenToMyr(i.lineTotalSen)}`
-    )
+    .map((i) => {
+      const variant = i.variantNameEn || i.variantNameMs;
+      return `- ${i.nameEn || i.nameMs}${variant ? ` (${variant})` : ""} x${i.quantity}: ${formatSenToMyr(i.lineTotalSen)}`;
+    })
     .join("\n");
 }
 
@@ -154,33 +160,33 @@ export function renderOrderConfirmationEmail(params: {
   const trackUrl = `${params.siteUrl}/track-order?order=${encodeURIComponent(params.orderNumber)}`;
   const discountLine =
     params.discountSen > 0
-      ? `<tr><td style="padding:4px 0;font-size:14px;color:#707070;">Diskaun / Discount</td><td align="right" style="padding:4px 0;font-size:14px;color:#1d1d1f;">-${escapeHtml(formatSenToMyr(params.discountSen))}</td></tr>`
+      ? `<tr><td style="padding:4px 0;font-size:14px;color:#707070;">Discount</td><td align="right" style="padding:4px 0;font-size:14px;color:#1d1d1f;">-${escapeHtml(formatSenToMyr(params.discountSen))}</td></tr>`
       : "";
 
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">Hai ${escapeHtml(params.customerName)},</p>
-    <p style="margin:0 0 16px 0;">Pesanan anda <strong>${escapeHtml(params.orderNumber)}</strong> telah direkodkan dan sedang menunggu pengesahan pembayaran melalui Bayarcash.</p>
+    <p style="margin:0 0 12px 0;">Hi ${escapeHtml(params.customerName)},</p>
+    <p style="margin:0 0 16px 0;">Your order <strong>${escapeHtml(params.orderNumber)}</strong> has been recorded and is awaiting payment verification via Bayarcash.</p>
     ${renderOrderItemsTable(params.items)}
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-      <tr><td style="padding:4px 0;font-size:14px;color:#707070;">Subjumlah / Subtotal</td><td align="right" style="padding:4px 0;font-size:14px;color:#1d1d1f;">${escapeHtml(formatSenToMyr(params.subtotalSen))}</td></tr>
+      <tr><td style="padding:4px 0;font-size:14px;color:#707070;">Subtotal</td><td align="right" style="padding:4px 0;font-size:14px;color:#1d1d1f;">${escapeHtml(formatSenToMyr(params.subtotalSen))}</td></tr>
       ${discountLine}
-      <tr><td style="padding:4px 0;font-size:14px;color:#707070;">Penghantaran (${escapeHtml(params.shippingMethodName)})</td><td align="right" style="padding:4px 0;font-size:14px;color:#1d1d1f;">${escapeHtml(formatSenToMyr(params.shippingSen))}</td></tr>
-      <tr><td style="padding:10px 0 0 0;font-size:15px;font-weight:600;color:#1d1d1f;">Jumlah / Total</td><td align="right" style="padding:10px 0 0 0;font-size:16px;font-weight:600;color:#1d1d1f;">${escapeHtml(formatSenToMyr(params.totalSen))}</td></tr>
+      <tr><td style="padding:4px 0;font-size:14px;color:#707070;">Shipping (${escapeHtml(params.shippingMethodName)})</td><td align="right" style="padding:4px 0;font-size:14px;color:#1d1d1f;">${escapeHtml(formatSenToMyr(params.shippingSen))}</td></tr>
+      <tr><td style="padding:10px 0 0 0;font-size:15px;font-weight:600;color:#1d1d1f;">Total</td><td align="right" style="padding:10px 0 0 0;font-size:16px;font-weight:600;color:#1d1d1f;">${escapeHtml(formatSenToMyr(params.totalSen))}</td></tr>
     </table>`;
 
   return {
-    subject: `Pesanan Diterima: ${params.orderNumber} | Bylianiesa`,
+    subject: `Order Received: ${params.orderNumber} | Bylianiesa`,
     html: renderEmailShell({
-      preheader: `Pesanan ${params.orderNumber} (${formatSenToMyr(params.totalSen)}) diterima.`,
+      preheader: `Order ${params.orderNumber} (${formatSenToMyr(params.totalSen)}) has been recorded.`,
       kicker: "Order Confirmation",
-      titleMs: `Pesanan ${params.orderNumber} Diterima`,
-      titleEn: "Order recorded and awaiting Bayarcash payment confirmation",
+      title: `Order ${params.orderNumber} Received`,
+      subtitle: "Awaiting Bayarcash payment confirmation",
       bodyHtml,
-      ctaLabel: "Jejak Pesanan / Track Order",
+      ctaLabel: "Track Order",
       ctaUrl: trackUrl,
       siteUrl: params.siteUrl,
     }),
-    text: `Bylianiesa - Pesanan ${params.orderNumber} Diterima\n\nHai ${params.customerName},\nPesanan anda ${params.orderNumber} telah direkodkan dan menunggu pengesahan Bayarcash.\n\n${formatPlainOrderItems(params.items)}\n\nJumlah: ${formatSenToMyr(params.totalSen)}\nJejak pesanan: ${trackUrl}`,
+    text: `Bylianiesa - Order ${params.orderNumber} Received\n\nHi ${params.customerName},\nYour order ${params.orderNumber} has been recorded and is awaiting Bayarcash payment verification.\n\n${formatPlainOrderItems(params.items)}\n\nTotal: ${formatSenToMyr(params.totalSen)}\nTrack your order: ${trackUrl}`,
   };
 }
 
@@ -194,31 +200,31 @@ export function renderPaymentSuccessEmail(params: {
 }): RenderedEmail {
   const trackUrl = `${params.siteUrl}/track-order?order=${encodeURIComponent(params.orderNumber)}`;
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">Hai ${escapeHtml(params.customerName)},</p>
-    <p style="margin:0 0 16px 0;">Pembayaran Bayarcash anda bagi pesanan <strong>${escapeHtml(params.orderNumber)}</strong> telah disahkan berjaya.</p>
+    <p style="margin:0 0 12px 0;">Hi ${escapeHtml(params.customerName)},</p>
+    <p style="margin:0 0 16px 0;">Your Bayarcash payment for order <strong>${escapeHtml(params.orderNumber)}</strong> has been verified successfully.</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f5f5f7;border:1px solid #d6d6d6;border-radius:12px;">
       <tr><td style="padding:14px 16px;font-size:13px;color:#1d1d1f;">
-        <strong>Status:</strong> Dibayar (PAID)<br/>
-        <strong>Rujukan Bayarcash:</strong> ${escapeHtml(params.transactionId)}<br/>
-        <strong>Jumlah Dibayar:</strong> ${escapeHtml(formatSenToMyr(params.totalSen))}
+        <strong>Status:</strong> PAID<br/>
+        <strong>Bayarcash Reference:</strong> ${escapeHtml(params.transactionId)}<br/>
+        <strong>Amount Paid:</strong> ${escapeHtml(formatSenToMyr(params.totalSen))}
       </td></tr>
     </table>
     ${renderOrderItemsTable(params.items)}
-    <p style="margin:12px 0 0 0;font-size:14px;color:#707070;">Pasukan kami akan menyediakan bungkusan anda dan memaklumkan nombor tracking setelah dihantar.</p>`;
+    <p style="margin:12px 0 0 0;font-size:14px;color:#707070;">Our team will prepare your parcel and share your tracking number once it ships.</p>`;
 
   return {
-    subject: `Pembayaran Disahkan: ${params.orderNumber} | Bylianiesa`,
+    subject: `Payment Confirmed: ${params.orderNumber} | Bylianiesa`,
     html: renderEmailShell({
-      preheader: `Pembayaran ${formatSenToMyr(params.totalSen)} untuk ${params.orderNumber} berjaya.`,
+      preheader: `Payment of ${formatSenToMyr(params.totalSen)} for ${params.orderNumber} is confirmed.`,
       kicker: "Payment Verified",
-      titleMs: `Pembayaran Berjaya (${params.orderNumber})`,
-      titleEn: "Your Bayarcash payment has been verified",
+      title: `Payment Confirmed (${params.orderNumber})`,
+      subtitle: "Your Bayarcash payment has been verified",
       bodyHtml,
-      ctaLabel: "Lihat Status Pesanan / Track Order",
+      ctaLabel: "Track Order",
       ctaUrl: trackUrl,
       siteUrl: params.siteUrl,
     }),
-    text: `Pembayaran Disahkan - ${params.orderNumber}\nRujukan Bayarcash: ${params.transactionId}\nJumlah: ${formatSenToMyr(params.totalSen)}\n\n${formatPlainOrderItems(params.items)}\n\nJejak pesanan: ${trackUrl}`,
+    text: `Payment Confirmed - ${params.orderNumber}\nBayarcash Reference: ${params.transactionId}\nAmount Paid: ${formatSenToMyr(params.totalSen)}\n\n${formatPlainOrderItems(params.items)}\n\nTrack your order: ${trackUrl}`,
   };
 }
 
@@ -231,23 +237,23 @@ export function renderPaymentFailedEmail(params: {
 }): RenderedEmail {
   const checkoutUrl = `${params.siteUrl}/checkout`;
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">Hai ${escapeHtml(params.customerName)},</p>
-    <p style="margin:0 0 16px 0;">Pembayaran untuk pesanan <strong>${escapeHtml(params.orderNumber)}</strong> (${escapeHtml(formatSenToMyr(params.totalSen))}) tidak berjaya diselesaikan (Status: <strong style="color:#b64400;">${escapeHtml(params.statusLabel)}</strong>).</p>
-    <p style="margin:0;font-size:14px;color:#707070;">Tiada stok ditolak dan tiada caj disahkan bagi sesi yang gagal atau dibatalkan. Anda boleh mencuba semula melalui troli dan checkout pada bila-bila masa.</p>`;
+    <p style="margin:0 0 12px 0;">Hi ${escapeHtml(params.customerName)},</p>
+    <p style="margin:0 0 16px 0;">The payment for order <strong>${escapeHtml(params.orderNumber)}</strong> (${escapeHtml(formatSenToMyr(params.totalSen))}) was not completed (Status: <strong style="color:#b64400;">${escapeHtml(params.statusLabel)}</strong>).</p>
+    <p style="margin:0;font-size:14px;color:#707070;">No stock was deducted and no charge was confirmed for this incomplete session. You may return to your cart and retry checkout at any time.</p>`;
 
   return {
-    subject: `Pembayaran Tidak Diselesaikan: ${params.orderNumber} | Bylianiesa`,
+    subject: `Payment Not Completed: ${params.orderNumber} | Bylianiesa`,
     html: renderEmailShell({
-      preheader: `Pembayaran pesanan ${params.orderNumber} tidak diselesaikan (${params.statusLabel}).`,
+      preheader: `Payment for order ${params.orderNumber} was not completed (${params.statusLabel}).`,
       kicker: "Payment Notice",
-      titleMs: `Pembayaran Tidak Berjaya (${params.orderNumber})`,
-      titleEn: "Payment was not completed",
+      title: `Payment Not Completed (${params.orderNumber})`,
+      subtitle: "No charge was confirmed for this session",
       bodyHtml,
-      ctaLabel: "Cuba Semula Checkout / Retry Checkout",
+      ctaLabel: "Retry Checkout",
       ctaUrl: checkoutUrl,
       siteUrl: params.siteUrl,
     }),
-    text: `Pembayaran Tidak Diselesaikan - ${params.orderNumber}\nStatus: ${params.statusLabel}\nJumlah: ${formatSenToMyr(params.totalSen)}\nCuba semula di: ${checkoutUrl}`,
+    text: `Payment Not Completed - ${params.orderNumber}\nStatus: ${params.statusLabel}\nAmount: ${formatSenToMyr(params.totalSen)}\nRetry checkout: ${checkoutUrl}`,
   };
 }
 
@@ -261,32 +267,32 @@ export function renderShippingNotificationEmail(params: {
 }): RenderedEmail {
   const trackUrl = `${params.siteUrl}/track-order?order=${encodeURIComponent(params.orderNumber)}`;
   const etaRow = params.estimatedDelivery
-    ? `<br/><strong>Anggaran Tiba / ETA:</strong> ${escapeHtml(params.estimatedDelivery)}`
+    ? `<br/><strong>Estimated Delivery:</strong> ${escapeHtml(params.estimatedDelivery)}`
     : "";
 
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">Hai ${escapeHtml(params.customerName)},</p>
-    <p style="margin:0 0 16px 0;">Pesanan anda <strong>${escapeHtml(params.orderNumber)}</strong> telah dihantar.</p>
+    <p style="margin:0 0 12px 0;">Hi ${escapeHtml(params.customerName)},</p>
+    <p style="margin:0 0 16px 0;">Your order <strong>${escapeHtml(params.orderNumber)}</strong> has been dispatched.</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f5f5f7;border:1px solid #d6d6d6;border-radius:12px;">
       <tr><td style="padding:14px 16px;font-size:14px;line-height:1.6;color:#1d1d1f;">
-        <strong>Kurier / Courier:</strong> ${escapeHtml(params.courierName || "Disediakan oleh kedai")}<br/>
-        <strong>No. Tracking:</strong> ${escapeHtml(params.trackingNumber || "Akan dikemas kini")}${etaRow}
+        <strong>Courier:</strong> ${escapeHtml(params.courierName || "Assigned by store")}<br/>
+        <strong>Tracking Number:</strong> ${escapeHtml(params.trackingNumber || "To be updated")}${etaRow}
       </td></tr>
     </table>`;
 
   return {
-    subject: `Pesanan Dihantar: ${params.orderNumber} | Bylianiesa`,
+    subject: `Order Shipped: ${params.orderNumber} | Bylianiesa`,
     html: renderEmailShell({
-      preheader: `Bungkusan ${params.orderNumber} telah dihantar${params.trackingNumber ? ` (${params.trackingNumber})` : ""}.`,
+      preheader: `Parcel for ${params.orderNumber} has shipped${params.trackingNumber ? ` (${params.trackingNumber})` : ""}.`,
       kicker: "Shipping Update",
-      titleMs: `Pesanan Anda Telah Dihantar`,
-      titleEn: `Order ${params.orderNumber} is on the way`,
+      title: "Your Order Has Shipped",
+      subtitle: `Order ${params.orderNumber} is on the way`,
       bodyHtml,
-      ctaLabel: "Jejak Bungkusan / Track Shipment",
+      ctaLabel: "Track Shipment",
       ctaUrl: trackUrl,
       siteUrl: params.siteUrl,
     }),
-    text: `Pesanan Dihantar - ${params.orderNumber}\nKurier: ${params.courierName || "-"}\nTracking: ${params.trackingNumber || "-"}\nJejak pesanan: ${trackUrl}`,
+    text: `Order Shipped - ${params.orderNumber}\nCourier: ${params.courierName || "-"}\nTracking Number: ${params.trackingNumber || "-"}\nTrack your order: ${trackUrl}`,
   };
 }
 
@@ -296,23 +302,23 @@ export function renderPasswordResetEmail(params: {
   resetUrl: string;
 }): RenderedEmail {
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">Hai ${escapeHtml(params.customerName || "Pelanggan")},</p>
-    <p style="margin:0 0 16px 0;">Kami menerima permintaan untuk menetapkan semula kata laluan akaun Bylianiesa anda. Pautan ini sah selama <strong>30 minit</strong> dan hanya boleh digunakan sekali sahaja.</p>
-    <p style="margin:12px 0 0 0;font-size:13px;color:#707070;">Jika anda tidak membuat permintaan ini, abaikan emel ini dan kata laluan anda akan kekal selamat.</p>`;
+    <p style="margin:0 0 12px 0;">Hi ${escapeHtml(params.customerName || "Customer")},</p>
+    <p style="margin:0 0 16px 0;">We received a request to reset your Bylianiesa account password. This link is valid for <strong>30 minutes</strong> and can only be used once.</p>
+    <p style="margin:12px 0 0 0;font-size:13px;color:#707070;">If you did not request a password reset, you can safely ignore this email and your password will remain unchanged.</p>`;
 
   return {
-    subject: "Tetapan Semula Kata Laluan Akaun | Bylianiesa",
+    subject: "Reset Your Account Password | Bylianiesa",
     html: renderEmailShell({
-      preheader: "Pautan sekali guna untuk menetapkan semula kata laluan akaun Bylianiesa anda (sah 30 minit).",
+      preheader: "Single-use link to reset your Bylianiesa account password (valid for 30 minutes).",
       kicker: "Account Security",
-      titleMs: "Tetapkan Semula Kata Laluan",
-      titleEn: "Single-use password reset link (valid for 30 minutes)",
+      title: "Reset Your Password",
+      subtitle: "Single-use password reset link (valid for 30 minutes)",
       bodyHtml,
-      ctaLabel: "Tetapkan Kata Laluan Baharu",
+      ctaLabel: "Set New Password",
       ctaUrl: params.resetUrl,
       siteUrl: params.siteUrl,
     }),
-    text: `Tetapan Semula Kata Laluan Bylianiesa\n\nGunakan pautan sekali guna ini (sah 30 minit):\n${params.resetUrl}\n\nJika anda tidak meminta tetapan semula ini, abaikan emel ini.`,
+    text: `Bylianiesa Password Reset\n\nUse this single-use link (valid for 30 minutes):\n${params.resetUrl}\n\nIf you did not request this reset, you can safely ignore this email.`,
   };
 }
 
@@ -325,27 +331,27 @@ export function renderAccountSecurityEmail(params: {
   const accountUrl = `${params.siteUrl}/account`;
   const isReset = params.actionType === "password_reset";
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">Hai ${escapeHtml(params.customerName || "Pelanggan")},</p>
+    <p style="margin:0 0 12px 0;">Hi ${escapeHtml(params.customerName || "Customer")},</p>
     <p style="margin:0 0 16px 0;">${
       isReset
-        ? "Kata laluan akaun Bylianiesa anda telah ditetapkan semula dan semua sesi log masuk terdahulu telah ditamatkan."
-        : "Kata laluan akaun Bylianiesa anda baru sahaja dikemas kini."
+        ? "Your Bylianiesa account password has been reset and all previous sign-in sessions have been signed out."
+        : "Your Bylianiesa account password was recently updated."
     }</p>
-    <p style="margin:0;font-size:13px;color:#707070;">Masa direkodkan (UTC): ${escapeHtml(params.occurredAtIso)}. Jika tindakan ini bukan daripada anda, sila hubungi pasukan Bylianiesa dengan segera.</p>`;
+    <p style="margin:0;font-size:13px;color:#707070;">Recorded time (UTC): ${escapeHtml(params.occurredAtIso)}. If you did not make this change, please contact Bylianiesa customer service immediately.</p>`;
 
   return {
-    subject: "Notis Keselamatan Akaun | Bylianiesa",
+    subject: "Account Security Notice | Bylianiesa",
     html: renderEmailShell({
-      preheader: "Perubahan kata laluan akaun Bylianiesa anda telah direkodkan.",
+      preheader: "A password change on your Bylianiesa account has been recorded.",
       kicker: "Security Alert",
-      titleMs: "Kata Laluan Akaun Dikemas Kini",
-      titleEn: "Account security notification",
+      title: "Account Password Updated",
+      subtitle: "Account security notification",
       bodyHtml,
-      ctaLabel: "Semak Akaun / Review Account",
+      ctaLabel: "Review Account",
       ctaUrl: accountUrl,
       siteUrl: params.siteUrl,
     }),
-    text: `Notis Keselamatan Bylianiesa\n\nKata laluan akaun anda telah ${isReset ? "ditetapkan semula" : "dikemas kini"} pada ${params.occurredAtIso}.\nJika ini bukan anda, hubungi pasukan kami dengan segera.`,
+    text: `Bylianiesa Account Security Notice\n\nYour account password was ${isReset ? "reset" : "updated"} at ${params.occurredAtIso}.\nIf this was not you, please contact customer service immediately.`,
   };
 }
 
@@ -358,29 +364,29 @@ export function renderAdminNewOrderEmail(params: {
 }): RenderedEmail {
   const adminUrl = `${params.siteUrl}/admin`;
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">Pesanan baharu <strong>${escapeHtml(params.orderNumber)}</strong> telah dicipta di checkout (menunggu Bayarcash).</p>
+    <p style="margin:0 0 12px 0;">A new order <strong>${escapeHtml(params.orderNumber)}</strong> was created at checkout and is awaiting Bayarcash payment confirmation.</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f5f5f7;border:1px solid #d6d6d6;border-radius:12px;">
       <tr><td style="padding:14px 16px;font-size:14px;line-height:1.6;color:#1d1d1f;">
-        <strong>No. Pesanan:</strong> ${escapeHtml(params.orderNumber)}<br/>
-        <strong>Jumlah Item:</strong> ${params.itemCount}<br/>
-        <strong>Negeri Penghantaran:</strong> ${escapeHtml(params.shippingState)}<br/>
-        <strong>Jumlah MYR:</strong> ${escapeHtml(formatSenToMyr(params.totalSen))}
+        <strong>Order Number:</strong> ${escapeHtml(params.orderNumber)}<br/>
+        <strong>Item Count:</strong> ${params.itemCount}<br/>
+        <strong>Destination State:</strong> ${escapeHtml(params.shippingState)}<br/>
+        <strong>Total MYR:</strong> ${escapeHtml(formatSenToMyr(params.totalSen))}
       </td></tr>
     </table>`;
 
   return {
-    subject: `[Admin] Pesanan Baharu: ${params.orderNumber} (${formatSenToMyr(params.totalSen)})`,
+    subject: `[Admin] New Order: ${params.orderNumber} (${formatSenToMyr(params.totalSen)})`,
     html: renderEmailShell({
-      preheader: `Pesanan baharu ${params.orderNumber} (${formatSenToMyr(params.totalSen)}).`,
+      preheader: `New order ${params.orderNumber} (${formatSenToMyr(params.totalSen)}).`,
       kicker: "Admin Order Alert",
-      titleMs: `Pesanan Baharu ${params.orderNumber}`,
-      titleEn: "New checkout order awaiting payment",
+      title: `New Order ${params.orderNumber}`,
+      subtitle: "Checkout order awaiting Bayarcash payment",
       bodyHtml,
-      ctaLabel: "Buka Admin Dashboard",
+      ctaLabel: "Open Admin Dashboard",
       ctaUrl: adminUrl,
       siteUrl: params.siteUrl,
     }),
-    text: `[Admin] Pesanan Baharu ${params.orderNumber}\nItem: ${params.itemCount}\nNegeri: ${params.shippingState}\nJumlah: ${formatSenToMyr(params.totalSen)}\nAdmin: ${adminUrl}`,
+    text: `[Admin] New Order ${params.orderNumber}\nItems: ${params.itemCount}\nState: ${params.shippingState}\nTotal: ${formatSenToMyr(params.totalSen)}\nAdmin: ${adminUrl}`,
   };
 }
 
@@ -393,29 +399,29 @@ export function renderAdminPaymentPaidEmail(params: {
 }): RenderedEmail {
   const adminUrl = `${params.siteUrl}/admin`;
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">Pembayaran Bayarcash untuk pesanan <strong>${escapeHtml(params.orderNumber)}</strong> telah disahkan <strong>PAID</strong> dan stok telah ditolak secara automatik.</p>
+    <p style="margin:0 0 12px 0;">Bayarcash payment for order <strong>${escapeHtml(params.orderNumber)}</strong> has been server-verified as <strong>PAID</strong> and inventory was deducted atomically.</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f5f5f7;border:1px solid #d6d6d6;border-radius:12px;">
       <tr><td style="padding:14px 16px;font-size:14px;line-height:1.6;color:#1d1d1f;">
-        <strong>No. Pesanan:</strong> ${escapeHtml(params.orderNumber)}<br/>
-        <strong>ID Transaksi Bayarcash:</strong> ${escapeHtml(params.transactionId)}<br/>
-        <strong>Jumlah Disahkan:</strong> ${escapeHtml(formatSenToMyr(params.totalSen))}<br/>
-        <strong>Item untuk Dibungkus:</strong> ${params.itemCount}
+        <strong>Order Number:</strong> ${escapeHtml(params.orderNumber)}<br/>
+        <strong>Bayarcash Transaction ID:</strong> ${escapeHtml(params.transactionId)}<br/>
+        <strong>Verified Amount:</strong> ${escapeHtml(formatSenToMyr(params.totalSen))}<br/>
+        <strong>Items to Pack:</strong> ${params.itemCount}
       </td></tr>
     </table>`;
 
   return {
-    subject: `[Admin] Bayaran Berjaya (PAID): ${params.orderNumber}`,
+    subject: `[Admin] Payment Confirmed (PAID): ${params.orderNumber}`,
     html: renderEmailShell({
-      preheader: `Bayaran PAID disahkan untuk ${params.orderNumber} (${formatSenToMyr(params.totalSen)}).`,
+      preheader: `PAID settlement verified for ${params.orderNumber} (${formatSenToMyr(params.totalSen)}).`,
       kicker: "Admin Payment Alert",
-      titleMs: `Bayaran PAID: ${params.orderNumber}`,
-      titleEn: "Server-verified Bayarcash payment ready for fulfillment",
+      title: `Payment PAID: ${params.orderNumber}`,
+      subtitle: "Server-verified Bayarcash payment ready for fulfillment",
       bodyHtml,
-      ctaLabel: "Urus Pesanan di Admin",
+      ctaLabel: "Manage Order in Admin",
       ctaUrl: adminUrl,
       siteUrl: params.siteUrl,
     }),
-    text: `[Admin] Bayaran PAID: ${params.orderNumber}\nTransaksi: ${params.transactionId}\nJumlah: ${formatSenToMyr(params.totalSen)}\nAdmin: ${adminUrl}`,
+    text: `[Admin] Payment PAID: ${params.orderNumber}\nTransaction: ${params.transactionId}\nAmount: ${formatSenToMyr(params.totalSen)}\nAdmin: ${adminUrl}`,
   };
 }
 
@@ -424,42 +430,45 @@ export function renderAdminLowStockEmail(params: {
   alerts: Array<{
     sku: string;
     nameMs: string;
+    nameEn?: string;
     variantNameMs?: string | null;
+    variantNameEn?: string | null;
     stockQuantity: number;
     threshold: number;
   }>;
 }): RenderedEmail {
   const adminUrl = `${params.siteUrl}/admin`;
   const rows = params.alerts
-    .map(
-      (a) =>
-        `<tr>
+    .map((a) => {
+      const name = a.nameEn || a.nameMs;
+      const variant = a.variantNameEn || a.variantNameMs;
+      return `<tr>
           <td style="padding:8px 0;border-bottom:1px solid #d6d6d6;font-size:13px;color:#1d1d1f;">
-            <strong>${escapeHtml(a.sku)}</strong> - ${escapeHtml(a.nameMs)}${a.variantNameMs ? ` (${escapeHtml(a.variantNameMs)})` : ""}
+            <strong>${escapeHtml(a.sku)}</strong> - ${escapeHtml(name)}${variant ? ` (${escapeHtml(variant)})` : ""}
           </td>
           <td align="right" style="padding:8px 0;border-bottom:1px solid #d6d6d6;font-size:13px;font-weight:600;color:#b64400;white-space:nowrap;">
-            Stok: ${a.stockQuantity} (had ${a.threshold})
+            Stock: ${a.stockQuantity} (threshold ${a.threshold})
           </td>
-        </tr>`
-    )
+        </tr>`;
+    })
     .join("");
 
   const bodyHtml = `
-    <p style="margin:0 0 12px 0;">Produk berikut telah mencapai atau berada di bawah paras amaran stok rendah selepas pesanan terkini:</p>
+    <p style="margin:0 0 12px 0;">The following products have reached or fallen below their low-stock threshold after recent orders:</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid #d6d6d6;">${rows}</table>`;
 
   return {
-    subject: `[Admin] Amaran Stok Rendah (${params.alerts.length} SKU) | Bylianiesa`,
+    subject: `[Admin] Low Stock Alert (${params.alerts.length} SKU) | Bylianiesa`,
     html: renderEmailShell({
-      preheader: `${params.alerts.length} SKU mencapai paras stok rendah.`,
+      preheader: `${params.alerts.length} SKU(s) reached their low-stock threshold.`,
       kicker: "Inventory Alert",
-      titleMs: "Amaran Stok Rendah",
-      titleEn: "One or more SKUs reached their low-stock threshold",
+      title: "Low Stock Alert",
+      subtitle: "One or more SKUs reached their low-stock threshold",
       bodyHtml,
-      ctaLabel: "Kemaskini Stok di Admin",
+      ctaLabel: "Update Stock in Admin",
       ctaUrl: adminUrl,
       siteUrl: params.siteUrl,
     }),
-    text: `[Admin] Amaran Stok Rendah\n\n${params.alerts.map((a) => `- ${a.sku} (${a.nameMs}): ${a.stockQuantity} baki (had ${a.threshold})`).join("\n")}\n\nAdmin: ${adminUrl}`,
+    text: `[Admin] Low Stock Alert\n\n${params.alerts.map((a) => `- ${a.sku} (${a.nameEn || a.nameMs}): ${a.stockQuantity} left (threshold ${a.threshold})`).join("\n")}\n\nAdmin: ${adminUrl}`,
   };
 }

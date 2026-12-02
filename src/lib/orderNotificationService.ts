@@ -22,6 +22,7 @@ function toEmailItems(order: OrderRecord): EmailOrderItemSummary[] {
     nameMs: item.nameMs,
     nameEn: item.nameEn,
     variantNameMs: item.variantNameMs,
+    variantNameEn: item.variantNameEn,
     quantity: item.quantity,
     lineTotalSen: item.lineTotalSen,
   }));
@@ -94,7 +95,9 @@ async function checkAndNotifyLowStock(order: OrderRecord): Promise<void> {
     const alerts: Array<{
       sku: string;
       nameMs: string;
+      nameEn?: string;
       variantNameMs?: string | null;
+      variantNameEn?: string | null;
       stockQuantity: number;
       threshold: number;
     }> = [];
@@ -107,7 +110,7 @@ async function checkAndNotifyLowStock(order: OrderRecord): Promise<void> {
 
       if (item.variantId) {
         const rows = (await sql`
-          SELECT pv.sku, pv.stock_quantity, pv.variant_name_ms, p.name_ms, p.low_stock_threshold
+          SELECT pv.sku, pv.stock_quantity, pv.variant_name_ms, pv.variant_name_en, p.name_ms, p.name_en, p.low_stock_threshold
           FROM product_variants pv
           INNER JOIN products p ON p.id = pv.product_id
           WHERE pv.variant_id = ${item.variantId}
@@ -116,7 +119,9 @@ async function checkAndNotifyLowStock(order: OrderRecord): Promise<void> {
           sku?: string;
           stock_quantity?: number;
           variant_name_ms?: string;
+          variant_name_en?: string;
           name_ms?: string;
+          name_en?: string;
           low_stock_threshold?: number;
         }>;
         if (rows.length > 0) {
@@ -126,7 +131,9 @@ async function checkAndNotifyLowStock(order: OrderRecord): Promise<void> {
             alerts.push({
               sku: String(rows[0].sku || item.sku),
               nameMs: String(rows[0].name_ms || item.nameMs),
+              nameEn: String(rows[0].name_en || item.nameEn || rows[0].name_ms || item.nameMs),
               variantNameMs: rows[0].variant_name_ms || item.variantNameMs,
+              variantNameEn: rows[0].variant_name_en || item.variantNameEn || rows[0].variant_name_ms || item.variantNameMs,
               stockQuantity: stock,
               threshold,
             });
@@ -134,13 +141,14 @@ async function checkAndNotifyLowStock(order: OrderRecord): Promise<void> {
         }
       } else {
         const rows = (await sql`
-          SELECT sku, name_ms, stock_quantity, low_stock_threshold
+          SELECT sku, name_ms, name_en, stock_quantity, low_stock_threshold
           FROM products
           WHERE id = ${item.productId}
           LIMIT 1
         `) as Array<{
           sku?: string;
           name_ms?: string;
+          name_en?: string;
           stock_quantity?: number;
           low_stock_threshold?: number;
         }>;
@@ -151,6 +159,7 @@ async function checkAndNotifyLowStock(order: OrderRecord): Promise<void> {
             alerts.push({
               sku: String(rows[0].sku || item.sku),
               nameMs: String(rows[0].name_ms || item.nameMs),
+              nameEn: String(rows[0].name_en || item.nameEn || rows[0].name_ms || item.nameMs),
               stockQuantity: stock,
               threshold,
             });
@@ -252,10 +261,10 @@ export async function notifyBayarcashOutcome(params: {
   ) {
     const statusLabel =
       order.paymentStatus === "cancelled"
-        ? "Dibatalkan / Cancelled"
+        ? "Cancelled"
         : order.paymentStatus === "abandoned"
-          ? "Tamat / Abandoned"
-          : "Gagal / Unsuccessful";
+          ? "Abandoned"
+          : "Unsuccessful";
     const failTpl = renderPaymentFailedEmail({
       siteUrl,
       orderNumber: order.orderNumber,

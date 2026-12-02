@@ -196,6 +196,114 @@ export function isCustomerEmailDeliveryReady(): boolean {
   return cfg.configured && cfg.customDomainConfigured;
 }
 
+/**
+ * Lightweight, read-only Resend API key & domain verification probe.
+ * Uses GET /domains (never sends an email or mutates state).
+ */
+export async function probeResendHealth(
+  timeoutMs = 3_500,
+  options?: { fetchFn?: typeof fetch }
+): Promise<{
+  configured: boolean;
+  connected: boolean;
+  authError?: boolean;
+  httpStatus?: number;
+  latencyMs?: number;
+  verifiedDomainCount: number;
+  sandboxMode: boolean;
+  customDomainConfigured: boolean;
+  adminRecipientCount: number;
+  error?: string;
+}> {
+  const cfg = getResendServerConfig();
+  if (!cfg.configured) {
+    return {
+      configured: false,
+      connected: false,
+      verifiedDomainCount: 0,
+      sandboxMode: false,
+      customDomainConfigured: false,
+      adminRecipientCount: cfg.adminRecipients.length,
+    };
+  }
+
+  const fetchImpl = options?.fetchFn ?? fetch;
+  const startedAt = Date.now();
+  try {
+    const res = await fetchImpl("https://api.resend.com/domains", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const latencyMs = Date.now() - startedAt;
+
+    if (!res.ok) {
+      // Restricted sending-only Resend keys return 401/403 on GET /domains while still being valid for POST /emails
+      const bodyText = await res.text().catch(() => "");
+      const isRestrictedKey =
+        res.status === 401 && /restricted to only send emails/i.test(bodyText);
+      if (isRestrictedKey) {
+        return {
+          configured: true,
+          connected: true,
+          httpStatus: res.status,
+          latencyMs,
+          verifiedDomainCount: cfg.customDomainConfigured ? 1 : 0,
+          sandboxMode: cfg.sandboxMode,
+          customDomainConfigured: cfg.customDomainConfigured,
+          adminRecipientCount: cfg.adminRecipients.length,
+        };
+      }
+      const authError = res.status === 401 || res.status === 403;
+      return {
+        configured: true,
+        connected: false,
+        authError,
+        httpStatus: res.status,
+        latencyMs,
+        verifiedDomainCount: 0,
+        sandboxMode: cfg.sandboxMode,
+        customDomainConfigured: cfg.customDomainConfigured,
+        adminRecipientCount: cfg.adminRecipients.length,
+        error: sanitizeEmailError(`Resend HTTP ${res.status}: ${bodyText}`),
+      };
+    }
+
+    const json = (await res.json().catch(() => ({}))) as {
+      data?: Array<{ status?: string }>;
+    };
+    const domains = Array.isArray(json.data) ? json.data : [];
+    const verifiedDomainCount = domains.filter(
+      (d) => String(d?.status || "").toLowerCase() === "verified"
+    ).length;
+
+    return {
+      configured: true,
+      connected: true,
+      httpStatus: res.status,
+      latencyMs,
+      verifiedDomainCount,
+      sandboxMode: cfg.sandboxMode,
+      customDomainConfigured: cfg.customDomainConfigured,
+      adminRecipientCount: cfg.adminRecipients.length,
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      connected: false,
+      latencyMs: Date.now() - startedAt,
+      verifiedDomainCount: 0,
+      sandboxMode: cfg.sandboxMode,
+      customDomainConfigured: cfg.customDomainConfigured,
+      adminRecipientCount: cfg.adminRecipients.length,
+      error: sanitizeEmailError(err),
+    };
+  }
+}
+
 function createNeonDeliveryStore(): EmailDeliveryStore | null {
   const neonUrl = getNeonConnectionString();
   if (!neonUrl) return null;

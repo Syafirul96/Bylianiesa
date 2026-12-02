@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { PolicyDocumentClient } from "@/components/PolicyDocumentClient";
 
 export const metadata: Metadata = {
-  title: "Polisi Privasi",
+  title: "Privacy Policy",
   description:
-    "Polisi Privasi Bylianiesa mengenai pengumpulan maklumat pesanan, akaun pelanggan, dan transaksi pembayaran Bayarcash.",
+    "Bylianiesa Privacy Policy covering order information, customer accounts, and Bayarcash payment processing.",
   alternates: {
     canonical: "/privacy-policy",
   },

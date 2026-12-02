@@ -7,9 +7,9 @@ import { buildCanonicalUrl, getCanonicalSiteUrl } from "@/lib/siteUrl";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Katalog Produk Bylianiesa",
+  title: "Product Catalog",
   description:
-    "Terokai koleksi charm resin comel, pek borong charm, keychain custom, dan aksesori DIY Bylianiesa dengan carian pintar, penapis kategori, dan maklumat stok terkini.",
+    "Explore Bylianiesa resin charms, bulk charm packs, custom keychains, and DIY craft supplies with smart search, category filters, and live stock availability.",
   alternates: {
     canonical: "/products",
   },
@@ -25,7 +25,7 @@ export default async function ProductsPage() {
   const collectionJsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    name: "Katalog Produk Bylianiesa",
+    name: "Bylianiesa Product Catalog",
     url: buildCanonicalUrl("/products", siteUrl),
     mainEntity: {
       "@type": "ItemList",
@@ -34,7 +34,7 @@ export default async function ProductsPage() {
         "@type": "ListItem",
         position: index + 1,
         url: buildCanonicalUrl(`/products/${product.slug}`, siteUrl),
-        name: product.nameMs,
+        name: product.nameEn || product.nameMs,
       })),
     },
   };

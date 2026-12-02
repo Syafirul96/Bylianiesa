@@ -406,7 +406,7 @@ export const SITE_COPY = {
         href: WHATSAPP_URL as string | null,
         actionLabel: {
           ms: "Hubungi Khidmat Pelanggan",
-          en: "Hubungi Khidmat Pelanggan",
+          en: "Contact Customer Service",
         } as { ms: string; en: string } | null,
       },
       {
@@ -485,7 +485,7 @@ export const SITE_COPY = {
       },
       submitIdle: { ms: "Sediakan Mesej Sokongan", en: "Prepare Support Message" },
       submitBusy: { ms: "Menyediakan mesej...", en: "Preparing message..." },
-      sendWhatsApp: { ms: "Hubungi Khidmat Pelanggan", en: "Hubungi Khidmat Pelanggan" },
+      sendWhatsApp: { ms: "Hubungi Khidmat Pelanggan", en: "Contact Customer Service" },
       copyBrief: { ms: "Salin mesej sokongan", en: "Copy support message" },
       copiedBrief: { ms: "Mesej disalin", en: "Message copied" },
       copyFailed: {
@@ -499,7 +499,7 @@ export const SITE_COPY = {
       },
       successBody: {
         ms: "Klik Hubungi Khidmat Pelanggan untuk menghantar pertanyaan ini melalui WhatsApp, atau salin teks di bawah. Semua pembelian hendaklah dilengkapkan terus melalui troli laman web Bylianiesa.",
-        en: "Click Hubungi Khidmat Pelanggan to send this support message on WhatsApp, or copy the text below. All purchases must be completed directly through the Bylianiesa website cart.",
+        en: "Click Contact Customer Service to send this support message on WhatsApp, or copy the text below. All purchases must be completed directly through the Bylianiesa website cart.",
       },
       errors: {
         summaryPrefix: {
@@ -534,7 +534,7 @@ export const SITE_COPY = {
     },
     whatsappNote: {
       ms: "Hubungi Khidmat Pelanggan",
-      en: "Hubungi Khidmat Pelanggan",
+      en: "Contact Customer Service",
     },
     postageNote: {
       ms: "Penghantaran seluruh Malaysia",

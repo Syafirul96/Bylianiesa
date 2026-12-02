@@ -6,6 +6,7 @@ import { BylianiesaLogo } from "./BylianiesaLogo";
 import { useLanguage } from "@/context/LanguageContext";
 import { useCmsContent } from "@/context/CmsContext";
 import { pickText } from "@/data/content";
+import { getCustomerSupportLabel } from "@/lib/i18n";
 
 export function SiteFooter() {
   const pathname = usePathname();
@@ -43,7 +44,7 @@ export function SiteFooter() {
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center font-medium text-ink underline-offset-4 hover:text-apple-blue hover:underline"
               >
-                Hubungi Khidmat Pelanggan
+                {getCustomerSupportLabel(lang)}
               </a>
               <p className="py-1 text-[13px] text-slate">
                 {pickText(footerCopy.postageNote, lang)}

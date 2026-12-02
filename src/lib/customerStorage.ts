@@ -254,7 +254,7 @@ export async function updateCustomerProfile(
       actionType: "password_changed",
       occurredAtIso: nowIso,
     });
-    void sendTransactionalEmail({
+    await sendTransactionalEmail({
       idempotencyKey: `account_security:${customerId}:pw_change:${nowIso.slice(0, 16)}:${crypto.randomBytes(4).toString("hex")}`,
       eventType: "account_security",
       recipientRole: "customer",
@@ -471,7 +471,7 @@ export async function createPasswordResetRequest(rawEmail: string): Promise<{
   }
 
   const customerId = rows[0].id;
-  const customerName = String(rows[0].full_name || "Pelanggan");
+  const customerName = String(rows[0].full_name || "Customer");
   const rawToken = crypto.randomBytes(24).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
   const expiresIso = new Date(Date.now() + 30 * 60_000).toISOString();
@@ -548,7 +548,7 @@ export async function completePasswordReset(
 
   const nextHash = hashPasswordScrypt(newPassword);
   const customerEmail = String(custRows[0]?.email || "");
-  const customerName = String(custRows[0]?.full_name || "Pelanggan");
+  const customerName = String(custRows[0]?.full_name || "Customer");
 
   await sql.transaction((txn) => [
     txn`UPDATE customers SET password_hash = ${nextHash}, updated_at = NOW() WHERE id = ${customerId}`,
@@ -564,7 +564,7 @@ export async function completePasswordReset(
       actionType: "password_reset",
       occurredAtIso: nowIso,
     });
-    void sendTransactionalEmail({
+    await sendTransactionalEmail({
       idempotencyKey: `account_security:${customerId}:pw_reset:${tokenHash.slice(0, 16)}`,
       eventType: "account_security",
       recipientRole: "customer",

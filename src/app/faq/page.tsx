@@ -3,16 +3,16 @@ import { FaqClient } from "@/components/FaqClient";
 import { FAQ_ITEMS } from "@/data/faq";
 
 export const metadata: Metadata = {
-  title: "Soalan Lazim (FAQ)",
+  title: "Frequently Asked Questions (FAQ)",
   description:
-    "Jawapan bagi soalan lazim mengenai pembelian laman web, pembayaran Bayarcash, penghantaran Malaysia, dan penjejakan pesanan Bylianiesa.",
+    "Answers to common questions about ordering on Bylianiesa, Bayarcash payments, Malaysia shipping, and order tracking.",
   alternates: {
     canonical: "/faq",
   },
   openGraph: {
-    title: "Soalan Lazim (FAQ) | Bylianiesa",
+    title: "Frequently Asked Questions (FAQ) | Bylianiesa",
     description:
-      "Jawapan bagi soalan lazim mengenai pembelian laman web, pembayaran Bayarcash, penghantaran Malaysia, dan penjejakan pesanan Bylianiesa.",
+      "Answers to common questions about ordering on Bylianiesa, Bayarcash payments, Malaysia shipping, and order tracking.",
     url: "/faq",
   },
 };
@@ -23,10 +23,10 @@ export default function FaqPage() {
     "@type": "FAQPage",
     mainEntity: FAQ_ITEMS.map((item) => ({
       "@type": "Question",
-      name: item.qMs,
+      name: item.qEn,
       acceptedAnswer: {
         "@type": "Answer",
-        text: item.aMs,
+        text: item.aEn,
       },
     })),
   };

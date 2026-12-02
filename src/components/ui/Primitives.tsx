@@ -217,7 +217,7 @@ export function LoadingSkeleton({
 
 /**
  * Standardized WhatsApp customer-service-only CTA button.
- * Strictly uses the required label "Hubungi Khidmat Pelanggan" and never acts as an ordering channel.
+ * English source default is "Contact Customer Service" (Malay: "Hubungi Khidmat Pelanggan") and never acts as an ordering channel.
  */
 export interface WhatsAppSupportLinkProps
   extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
@@ -229,7 +229,7 @@ export interface WhatsAppSupportLinkProps
 export function WhatsAppSupportLink({
   href,
   variant = "secondary",
-  label = "Hubungi Khidmat Pelanggan",
+  label = "Contact Customer Service",
   className = "",
   ...rest
 }: WhatsAppSupportLinkProps) {

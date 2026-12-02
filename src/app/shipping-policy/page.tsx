@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { PolicyDocumentClient } from "@/components/PolicyDocumentClient";
 
 export const metadata: Metadata = {
-  title: "Polisi Penghantaran",
+  title: "Shipping Policy",
   description:
-    "Panduan penghantaran Malaysia (Semenanjung serta Sabah & Sarawak), kadar pos, dan penjejakan kurier Bylianiesa.",
+    "Malaysia shipping guide (Peninsular Malaysia, Sabah & Sarawak), delivery rates, and Bylianiesa courier tracking.",
   alternates: {
     canonical: "/shipping-policy",
   },

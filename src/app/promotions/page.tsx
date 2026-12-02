@@ -4,9 +4,9 @@ import { PromotionsClient } from "@/components/PromotionsClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Promosi & Diskaun",
+  title: "Promotions & Discounts",
   description:
-    "Senarai produk Bylianiesa dengan harga promosi dan potongan harga MYR aktif semasa.",
+    "Shop active Bylianiesa promotional pricing and current MYR product discounts.",
   alternates: {
     canonical: "/promotions",
   },

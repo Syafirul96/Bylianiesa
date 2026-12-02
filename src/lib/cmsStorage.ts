@@ -26,6 +26,7 @@ import {
   saveProductsToNeon,
 } from "@/lib/productStorage";
 import { invalidateCatalogCache } from "@/lib/catalogCache";
+import { getServiceBreaker } from "@/lib/resilientClient";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const CMS_FILE_PATH = path.join(DATA_DIR, "cms-content.json");
@@ -234,12 +235,18 @@ async function kvCommandWithMeta(
   kv: { pairs: KvPair[] },
   command: string[]
 ): Promise<{ result: unknown; source: KvSourceName; host: string }> {
+  const breaker = getServiceBreaker("upstash");
+  if (!breaker.canRequest()) {
+    throw new Error("Upstash circuit breaker is open; bypassing cache safely.");
+  }
+
   const failedSources: KvSourceName[] = [];
   let lastError: unknown = null;
 
   for (const pair of kv.pairs) {
     try {
       const result = await kvCommandSingle(pair, command);
+      breaker.recordSuccess();
       return { result, source: pair.source, host: pair.host };
     } catch (err) {
       failedSources.push(pair.source);
@@ -253,9 +260,13 @@ async function kvCommandWithMeta(
       /\s*\[(?:UPSTASH_REDIS_REST_\*|BYLIANIESA_KV_REST_API_\*|KV_REST_API_\*)\]\s*$/,
       ""
     );
-    throw new Error(`${withoutSingleTag} ${tag}`);
+    const fullMsg = `${withoutSingleTag} ${tag}`;
+    breaker.recordFailure(fullMsg);
+    throw new Error(fullMsg);
   }
-  throw new Error(`KV REST request failed [${failedSources.join(", ")}]`);
+  const fallbackMsg = `KV REST request failed [${failedSources.join(", ")}]`;
+  breaker.recordFailure(fallbackMsg);
+  throw new Error(fallbackMsg);
 }
 
 async function kvCommand(

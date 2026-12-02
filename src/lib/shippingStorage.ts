@@ -16,6 +16,10 @@ import {
   type ShippingZone,
   type ShippingZoneKey,
 } from "@/lib/shippingEngine";
+import {
+  getUpstashCredentials,
+  runUpstashCommand,
+} from "@/lib/upstashClient";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const SHIPPING_FILE_PATH = path.join(DATA_DIR, "shipping-config.json");
@@ -46,88 +50,12 @@ interface RateRow {
   sort_order: number;
 }
 
-function cleanEnvValue(raw: string | undefined, keyName: string): string {
-  let value = (raw || "").trim();
-  if (!value) return "";
-  const keyPrefixRe = new RegExp(`^${keyName}\\s*=\\s*`, "i");
-  if (keyPrefixRe.test(value)) {
-    value = value.replace(keyPrefixRe, "").trim();
+async function kvExec(command: Array<string | number>): Promise<unknown> {
+  const res = await runUpstashCommand(command, { timeoutMs: KV_TIMEOUT_MS });
+  if (!res.ok) {
+    throw new Error(res.error);
   }
-  return value.replace(/^["']+|["']+$/g, "").replace(/[\r\n]+/g, "").trim();
-}
-
-function resolveUpstashRest(): { url: string; token: string } | null {
-  const candidates = [
-    {
-      url: cleanEnvValue(process.env.UPSTASH_REDIS_REST_URL, "UPSTASH_REDIS_REST_URL").replace(
-        /\/+$/,
-        ""
-      ),
-      token: cleanEnvValue(
-        process.env.UPSTASH_REDIS_REST_TOKEN,
-        "UPSTASH_REDIS_REST_TOKEN"
-      )
-        .replace(/^Bearer\s+/i, "")
-        .replace(/\s+/g, ""),
-    },
-    {
-      url: cleanEnvValue(
-        process.env.BYLIANIESA_KV_REST_API_URL,
-        "BYLIANIESA_KV_REST_API_URL"
-      ).replace(/\/+$/, ""),
-      token: cleanEnvValue(
-        process.env.BYLIANIESA_KV_REST_API_TOKEN,
-        "BYLIANIESA_KV_REST_API_TOKEN"
-      )
-        .replace(/^Bearer\s+/i, "")
-        .replace(/\s+/g, ""),
-    },
-    {
-      url: cleanEnvValue(process.env.KV_REST_API_URL, "KV_REST_API_URL").replace(
-        /\/+$/,
-        ""
-      ),
-      token: cleanEnvValue(process.env.KV_REST_API_TOKEN, "KV_REST_API_TOKEN")
-        .replace(/^Bearer\s+/i, "")
-        .replace(/\s+/g, ""),
-    },
-  ];
-  for (const item of candidates) {
-    if (!item.url || !item.token) continue;
-    try {
-      const u = new URL(item.url);
-      if (
-        u.protocol === "https:" ||
-        (u.protocol === "http:" &&
-          (u.hostname === "127.0.0.1" || u.hostname === "localhost"))
-      ) {
-        return item;
-      }
-    } catch {
-      continue;
-    }
-  }
-  return null;
-}
-
-async function kvExec(
-  kv: { url: string; token: string },
-  command: string[]
-): Promise<unknown> {
-  const res = await fetch(kv.url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${kv.token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(command),
-    cache: "no-store",
-    signal: AbortSignal.timeout(KV_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`KV error ${res.status}`);
-  const payload = (await res.json()) as { result?: unknown; error?: string };
-  if (payload.error) throw new Error(payload.error);
-  return payload.result ?? null;
+  return res.result ?? null;
 }
 
 function parseStates(raw: unknown): MalaysiaStateCode[] {
@@ -210,11 +138,11 @@ export async function getShippingConfig(options?: {
   preferPrimary?: boolean;
 }): Promise<ShippingConfig> {
   const neonUrl = getNeonConnectionString();
-  const kv = resolveUpstashRest();
+  const kv = getUpstashCredentials();
 
   if (neonUrl && kv && !options?.preferPrimary) {
     try {
-      const cached = await kvExec(kv, ["GET", KV_SHIPPING_KEY]);
+      const cached = await kvExec(["GET", KV_SHIPPING_KEY]);
       if (typeof cached === "string" && cached.trim()) {
         const parsed = validateShippingConfig(JSON.parse(cached));
         if (parsed.ok) {
@@ -231,7 +159,7 @@ export async function getShippingConfig(options?: {
       const neonRes = await readShippingFromNeon(neonUrl);
       if (neonRes.found) {
         if (kv && !options?.preferPrimary) {
-          await kvExec(kv, [
+          await kvExec([
             "SET",
             KV_SHIPPING_KEY,
             JSON.stringify(neonRes.config),
@@ -278,7 +206,7 @@ export async function saveShippingConfig(
   };
 
   const neonUrl = getNeonConnectionString();
-  const kv = resolveUpstashRest();
+  const kv = getUpstashCredentials();
 
   if (neonUrl) {
     try {
@@ -335,7 +263,7 @@ export async function saveShippingConfig(
     let syncWarning: string | undefined;
     if (kv) {
       try {
-        await kvExec(kv, ["SET", KV_SHIPPING_KEY, JSON.stringify(configToSave)]);
+        await kvExec(["SET", KV_SHIPPING_KEY, JSON.stringify(configToSave)]);
       } catch {
         syncWarning = "Saved to Neon PostgreSQL, but Upstash Redis shipping cache refresh failed.";
       }
@@ -350,7 +278,7 @@ export async function saveShippingConfig(
 
   if (kv) {
     try {
-      await kvExec(kv, ["SET", KV_SHIPPING_KEY, JSON.stringify(configToSave)]);
+      await kvExec(["SET", KV_SHIPPING_KEY, JSON.stringify(configToSave)]);
       return { ok: true, config: configToSave };
     } catch {
       return {

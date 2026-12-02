@@ -4,8 +4,8 @@ import { WishlistClient } from "@/components/WishlistClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Senarai Hajat",
-  description: "Produk Bylianiesa yang anda simpan untuk semakan dan pembelian semula.",
+  title: "Wishlist",
+  description: "Bylianiesa products you saved to review and purchase later.",
   alternates: { canonical: "/wishlist" },
   robots: { index: false, follow: false },
 };

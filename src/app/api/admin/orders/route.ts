@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   noStoreJson,
   readJsonBodyWithLimit,
@@ -80,7 +81,9 @@ export async function PATCH(req: Request) {
     const { accessToken: _token, ...safeOrder } = updated.order;
     void _token;
     if (status === "shipped") {
-      void notifyOrderShipped(updated.order).catch(() => {});
+      after(async () => {
+        await notifyOrderShipped(updated.order).catch(() => {});
+      });
     }
     await recordAdminActivity({
       actor: auth.username,
@@ -112,7 +115,9 @@ export async function PATCH(req: Request) {
     const { accessToken: _token, ...safeOrder } = updated.order;
     void _token;
     if (updated.order.status === "shipped" && safeOrder.trackingNumber) {
-      void notifyOrderShipped(updated.order).catch(() => {});
+      after(async () => {
+        await notifyOrderShipped(updated.order).catch(() => {});
+      });
     }
     await recordAdminActivity({
       actor: auth.username,

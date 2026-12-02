@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { after } from "next/server";
 import { getClientRateKey, noStoreJson, verifySameOrigin } from "@/lib/adminAuth";
 import {
   createBayarcashPaymentIntent,
@@ -702,7 +703,9 @@ export async function POST(req: Request) {
   }
 
   if (!reusedExistingOrder) {
-    void notifyOrderCreated(order).catch(() => {});
+    after(async () => {
+      await notifyOrderCreated(order).catch(() => {});
+    });
   }
 
   return noStoreJson(

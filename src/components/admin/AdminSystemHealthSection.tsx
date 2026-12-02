@@ -57,19 +57,23 @@ const STATUS_META: Record<
   { label: string; badgeClass: string }
 > = {
   operational: {
-    label: "Operational",
+    label: "HEALTHY",
     badgeClass: "bg-ink text-gallery-white",
   },
   degraded: {
-    label: "Degraded",
+    label: "DEGRADED",
     badgeClass: "border border-launch-orange bg-paper-frost text-launch-orange",
   },
+  configuration_required: {
+    label: "CONFIGURATION REQUIRED",
+    badgeClass: "border border-launch-orange bg-gallery-white text-launch-orange",
+  },
   unavailable: {
-    label: "Unavailable",
+    label: "UNAVAILABLE",
     badgeClass: "bg-launch-orange text-gallery-white",
   },
   not_configured: {
-    label: "Not Configured",
+    label: "NOT CONFIGURED",
     badgeClass: "border border-steel bg-gallery-white text-slate",
   },
 };
@@ -110,7 +114,7 @@ export function AdminSystemHealthSection() {
     <div className="space-y-6">
       <SectionCard
         title="Autonomous Infrastructure Health Center"
-        description="Independent, read-only, zero-transaction probes for Vercel, Neon PostgreSQL, Upstash Redis, Bayarcash, and EasyParcel. No secrets or live transactions are ever executed."
+        description="Independent, read-only, zero-transaction probes for Vercel, Neon PostgreSQL, Upstash Redis, Bayarcash, EasyParcel, Resend, Customer Auth, and Admin Auth. No secrets or live transactions are executed."
         actions={
           <button
             type="button"
@@ -118,7 +122,7 @@ export function AdminSystemHealthSection() {
             onClick={() => void loadHealth()}
             className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-studio-mist disabled:bg-control-gray disabled:text-disabled-ink"
           >
-            {loading ? "Probing..." : "Re-check All 5 Infrastructures"}
+            {loading ? "Probing..." : "Re-check All Services"}
           </button>
         }
       >
@@ -163,8 +167,8 @@ export function AdminSystemHealthSection() {
             aria-busy="true"
             className="grid grid-cols-1 gap-4 lg:grid-cols-2"
           >
-            <span className="sr-only">Checking all 5 infrastructures...</span>
-            {[0, 1, 2, 3, 4].map((idx) => (
+            <span className="sr-only">Checking all 8 services...</span>
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
               <div
                 key={idx}
                 className="h-36 rounded-[20px] border border-hairline-silver bg-studio-mist p-5 animate-pulse"
@@ -191,7 +195,7 @@ export function AdminSystemHealthSection() {
                       <span
                         className={`shrink-0 rounded-full px-3 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
                       >
-                        {meta.label}
+                        {item.healthLabel || meta.label}
                       </span>
                     </div>
 
