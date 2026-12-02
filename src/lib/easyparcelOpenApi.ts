@@ -386,21 +386,57 @@ export function getEasyParcelOAuthConfig(
   };
 }
 
-function deriveTokenEncryptionKey(
+export const EASYPARCEL_MIN_TOKEN_ENCRYPTION_KEY_LENGTH = 32;
+
+const EASYPARCEL_PROD_ENCRYPTION_KEY_ERROR =
+  "EasyParcel token encryption is misconfigured: EASYPARCEL_TOKEN_ENCRYPTION_KEY must be set to at least 32 characters in production.";
+
+export class EasyParcelEncryptionConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EasyParcelEncryptionConfigError";
+  }
+}
+
+export function validateEasyParcelTokenEncryptionConfig(
   envObj: Record<string, string | undefined> = process.env
-): Buffer {
+): { ok: true; keyMaterial: string } | { ok: false; error: string } {
+  const isProduction = envObj.NODE_ENV === "production";
   const dedicated = (envObj.EASYPARCEL_TOKEN_ENCRYPTION_KEY || "").trim();
+
+  if (isProduction) {
+    if (dedicated.length < EASYPARCEL_MIN_TOKEN_ENCRYPTION_KEY_LENGTH) {
+      return {
+        ok: false,
+        error: EASYPARCEL_PROD_ENCRYPTION_KEY_ERROR,
+      };
+    }
+    return { ok: true, keyMaterial: dedicated };
+  }
+
   const clientSecret = (envObj.EASYPARCEL_CLIENT_SECRET || "").trim();
   const adminSecret = (envObj.ADMIN_SESSION_SECRET || "").trim();
   const ikm = dedicated || `${clientSecret}:${adminSecret}`;
   if (!ikm || ikm === ":") {
-    throw new Error(
-      "Missing server secret for EasyParcel OAuth token encryption (set EASYPARCEL_TOKEN_ENCRYPTION_KEY or EASYPARCEL_CLIENT_SECRET)."
-    );
+    return {
+      ok: false,
+      error:
+        "Missing server secret for EasyParcel OAuth token encryption (set EASYPARCEL_TOKEN_ENCRYPTION_KEY or EASYPARCEL_CLIENT_SECRET).",
+    };
+  }
+  return { ok: true, keyMaterial: ikm };
+}
+
+function deriveTokenEncryptionKey(
+  envObj: Record<string, string | undefined> = process.env
+): Buffer {
+  const validated = validateEasyParcelTokenEncryptionConfig(envObj);
+  if (!validated.ok) {
+    throw new EasyParcelEncryptionConfigError(validated.error);
   }
   const derived = crypto.hkdfSync(
     "sha256",
-    Buffer.from(ikm, "utf8"),
+    Buffer.from(validated.keyMaterial, "utf8"),
     Buffer.from("bylianiesa:easyparcel-oauth-token-salt:v1", "utf8"),
     Buffer.from("aes-256-gcm-token-key", "utf8"),
     32
@@ -431,11 +467,11 @@ export function decryptEasyParcelToken(
   payload: string,
   envObj: Record<string, string | undefined> = process.env
 ): string | null {
+  const key = deriveTokenEncryptionKey(envObj);
   if (!payload || !payload.startsWith("v1:")) return null;
   const parts = payload.split(":");
   if (parts.length !== 4) return null;
   try {
-    const key = deriveTokenEncryptionKey(envObj);
     const iv = Buffer.from(parts[1], "base64url");
     const tag = Buffer.from(parts[2], "base64url");
     const ciphertext = Buffer.from(parts[3], "base64url");

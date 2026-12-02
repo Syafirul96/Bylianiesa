@@ -7,6 +7,7 @@ import {
   getEasyParcelOAuthConfig,
   openApiGetAccountInfo,
   refreshEasyParcelAccessToken,
+  validateEasyParcelTokenEncryptionConfig,
   type EasyParcelOAuthEnvironment,
   type EasyParcelOAuthTokenResponse,
 } from "@/lib/easyparcelOpenApi";
@@ -110,13 +111,21 @@ export async function saveEasyParcelOAuthTokens(params: {
     };
   }
 
-  const accessEnc = encryptEasyParcelToken(params.tokenResponse.accessToken);
-  const refreshEnc = params.tokenResponse.refreshToken
-    ? encryptEasyParcelToken(params.tokenResponse.refreshToken)
-    : "";
+  const encryptionCheck = validateEasyParcelTokenEncryptionConfig();
+  if (!encryptionCheck.ok) {
+    return {
+      ok: false,
+      error: encryptionCheck.error,
+    };
+  }
+
   const nowIso = new Date().toISOString();
 
   try {
+    const accessEnc = encryptEasyParcelToken(params.tokenResponse.accessToken);
+    const refreshEnc = params.tokenResponse.refreshToken
+      ? encryptEasyParcelToken(params.tokenResponse.refreshToken)
+      : "";
     const sql = await ensureNeonSchema(neonUrl);
     if (params.isRefresh) {
       await sql`
@@ -280,6 +289,17 @@ export async function getValidEasyParcelOAuthAccessToken(params?: {
       code: "OAUTH_NOT_CONFIGURED",
       status: 503,
       error: "EASYPARCEL_CLIENT_ID and EASYPARCEL_CLIENT_SECRET are not configured.",
+      retryable: false,
+    };
+  }
+
+  const encryptionCheck = validateEasyParcelTokenEncryptionConfig();
+  if (!encryptionCheck.ok) {
+    return {
+      ok: false,
+      code: "OAUTH_ENCRYPTION_KEY_INVALID",
+      status: 503,
+      error: encryptionCheck.error,
       retryable: false,
     };
   }

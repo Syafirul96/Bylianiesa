@@ -5,6 +5,7 @@ import {
   buildEasyParcelAuthorizeUrl,
   createSignedOAuthState,
   decryptEasyParcelToken,
+  EasyParcelEncryptionConfigError,
   EASYPARCEL_OAUTH_LOGIN_URL,
   EASYPARCEL_OAUTH_TOKEN_URL,
   encryptEasyParcelToken,
@@ -24,6 +25,7 @@ import {
   resolveEasyParcelAppOrigin,
   timingSafeStringEqual,
   toMalaysiaIso3166Subdivision,
+  validateEasyParcelTokenEncryptionConfig,
   verifySignedOAuthState,
 } from "../src/lib/easyparcelOpenApi.ts";
 
@@ -610,5 +612,101 @@ describe("EasyParcel Open API 2026-09: Wallet, Quotations, Drop-off, Submit, Det
     assert.equal(timingSafeStringEqual("state-abc-123", "state-abc-124"), false);
     assert.equal(timingSafeStringEqual("short", "longer-string"), false);
     assert.equal(timingSafeStringEqual("", ""), false);
+  });
+
+  it("enforces dedicated >= 32-char EASYPARCEL_TOKEN_ENCRYPTION_KEY in production without secret fallback", () => {
+    const validKey =
+      "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2";
+    const prodValidEnv = {
+      NODE_ENV: "production",
+      EASYPARCEL_CLIENT_ID: "00000000-0000-4000-8000-000000000001",
+      EASYPARCEL_CLIENT_SECRET: "prod-client-secret-should-never-be-used",
+      ADMIN_SESSION_SECRET: "prod-admin-session-secret-should-never-be-used",
+      EASYPARCEL_TOKEN_ENCRYPTION_KEY: validKey,
+    };
+
+    // 1. Production with valid dedicated key succeeds for encrypt & decrypt
+    const checkOk = validateEasyParcelTokenEncryptionConfig(prodValidEnv);
+    assert.equal(checkOk.ok, true);
+    const token = "ep_prod_access_token_xyz";
+    const encrypted = encryptEasyParcelToken(token, prodValidEnv);
+    assert.ok(encrypted.startsWith("v1:"));
+    assert.equal(decryptEasyParcelToken(encrypted, prodValidEnv), token);
+
+    // Rotating CLIENT_SECRET and ADMIN_SESSION_SECRET in production keeps dedicated key decryption working
+    const prodRotatedSecretsEnv = {
+      ...prodValidEnv,
+      EASYPARCEL_CLIENT_SECRET: "completely-different-client-secret",
+      ADMIN_SESSION_SECRET: "completely-different-admin-secret",
+    };
+    assert.equal(decryptEasyParcelToken(encrypted, prodRotatedSecretsEnv), token);
+
+    // Different valid-length key cleanly fails GCM decryption (returns null)
+    const prodWrongKeyEnv = {
+      ...prodValidEnv,
+      EASYPARCEL_TOKEN_ENCRYPTION_KEY: "z".repeat(64),
+    };
+    assert.equal(decryptEasyParcelToken(encrypted, prodWrongKeyEnv), null);
+
+    // 2. Production with missing or whitespace-only key is rejected (no fallback to CLIENT_SECRET / ADMIN_SESSION_SECRET)
+    for (const missingVal of [undefined, "", "                                "]) {
+      const prodMissingEnv = {
+        NODE_ENV: "production",
+        EASYPARCEL_CLIENT_SECRET: "prod-client-secret-must-not-leak",
+        ADMIN_SESSION_SECRET: "prod-admin-secret-must-not-leak",
+        EASYPARCEL_TOKEN_ENCRYPTION_KEY: missingVal,
+      };
+      const checkMissing = validateEasyParcelTokenEncryptionConfig(prodMissingEnv);
+      assert.equal(checkMissing.ok, false);
+      if (!checkMissing.ok) {
+        assert.match(checkMissing.error, /EASYPARCEL_TOKEN_ENCRYPTION_KEY/);
+        assert.equal(checkMissing.error.includes("must-not-leak"), false);
+      }
+      assert.throws(
+        () => encryptEasyParcelToken(token, prodMissingEnv),
+        (err: unknown) =>
+          err instanceof EasyParcelEncryptionConfigError &&
+          /EASYPARCEL_TOKEN_ENCRYPTION_KEY/.test(err.message) &&
+          !err.message.includes("must-not-leak")
+      );
+      assert.throws(
+        () => decryptEasyParcelToken(encrypted, prodMissingEnv),
+        (err: unknown) => err instanceof EasyParcelEncryptionConfigError
+      );
+    }
+
+    // 3. Production with short (< 32 chars) key is rejected without fallback or leaking the key
+    const shortKey = "too-short-secret-key-31-chars!!";
+    assert.equal(shortKey.length, 31);
+    const prodShortEnv = {
+      NODE_ENV: "production",
+      EASYPARCEL_CLIENT_SECRET: "prod-client-secret-must-not-leak",
+      ADMIN_SESSION_SECRET: "prod-admin-secret-must-not-leak",
+      EASYPARCEL_TOKEN_ENCRYPTION_KEY: shortKey,
+    };
+    assert.equal(validateEasyParcelTokenEncryptionConfig(prodShortEnv).ok, false);
+    assert.throws(
+      () => encryptEasyParcelToken(token, prodShortEnv),
+      (err: unknown) =>
+        err instanceof EasyParcelEncryptionConfigError &&
+        !err.message.includes(shortKey) &&
+        !err.message.includes("must-not-leak")
+    );
+    assert.throws(
+      () => decryptEasyParcelToken(encrypted, prodShortEnv),
+      (err: unknown) => err instanceof EasyParcelEncryptionConfigError
+    );
+
+    // 4. Development & test environments preserve fallback compatibility
+    for (const nonProdEnv of ["development", "test", undefined]) {
+      const devFallbackEnv = {
+        NODE_ENV: nonProdEnv,
+        EASYPARCEL_CLIENT_SECRET: "dev-client-secret-12345",
+        ADMIN_SESSION_SECRET: "dev-admin-session-secret-12345",
+      };
+      assert.equal(validateEasyParcelTokenEncryptionConfig(devFallbackEnv).ok, true);
+      const devEnc = encryptEasyParcelToken(token, devFallbackEnv);
+      assert.equal(decryptEasyParcelToken(devEnc, devFallbackEnv), token);
+    }
   });
 });
