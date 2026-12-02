@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { getClientRateKey, noStoreJson } from "@/lib/adminAuth";
 import {
   createBayarcashPaymentIntent,
@@ -15,14 +16,32 @@ import {
 } from "@/lib/couponEngine";
 import { getDiscountCodeByCode } from "@/lib/couponStorage";
 import { getAuthenticatedCustomer } from "@/lib/customerAuth";
+import {
+  isEasyParcelSenderConfiguredForQuoting,
+  type ParcelItemInput,
+} from "@/lib/easyparcel";
+import {
+  getEasyParcelSettings,
+  getIssuedQuotationSnapshot,
+  isEasyParcelProviderReady,
+  resolveAuthoritativeEasyParcelRateWithActiveAuth,
+  saveIssuedQuotationSnapshot,
+} from "@/lib/easyparcelStorage";
 import { notifyOrderCreated } from "@/lib/orderNotificationService";
 import {
   attachBayarcashPaymentIntent,
   createPendingOrder,
   getOrderByIdempotencyKey,
+  type EasyParcelOrderSelection,
 } from "@/lib/orderStorage";
+import { formatSenToMyr } from "@/lib/productEngine";
 import { consumeRateLimit } from "@/lib/rateLimit";
-import { calculateShippingQuote } from "@/lib/shippingEngine";
+import {
+  calculateShippingQuote,
+  normalizeStateCode,
+  resolveStateFromMalaysiaPostcode,
+  type ShippingQuoteResult,
+} from "@/lib/shippingEngine";
 import { getShippingConfig } from "@/lib/shippingStorage";
 import { getSiteUrl } from "@/lib/siteUrl";
 
@@ -108,6 +127,14 @@ export async function POST(req: Request) {
   const shippingPostcode = cleanField(record.shippingPostcode, 12);
   const customerNotes = cleanField(record.customerNotes, 400);
   const rawCouponCode = normalizeCouponCode(record.couponCode);
+  const selectedCourierServiceId = cleanField(record.selectedCourierServiceId, 80);
+  const quotationId = cleanField(record.quotationId, 64);
+  const expectedShippingSen =
+    typeof record.expectedShippingSen === "number" &&
+    Number.isInteger(record.expectedShippingSen) &&
+    record.expectedShippingSen >= 0
+      ? record.expectedShippingSen
+      : null;
   const paymentChannel = Number(record.paymentChannel);
   const rawIdempotencyKey = cleanField(
     record.idempotencyKey ?? req.headers.get("x-idempotency-key") ?? "",
@@ -198,13 +225,15 @@ export async function POST(req: Request) {
     );
   }
 
-  // Revalidate cart and compute authoritative shipping strictly from Neon PostgreSQL
+  // Revalidate cart and compute authoritative shipping strictly from Neon PostgreSQL / EasyParcel API
   let catalog;
   let shippingConfig;
+  let epSettings;
   try {
-    [catalog, shippingConfig] = await Promise.all([
+    [catalog, shippingConfig, epSettings] = await Promise.all([
       getCatalogProducts({ includeInactive: true, preferPrimary: true }),
       getShippingConfig({ preferPrimary: true }),
+      getEasyParcelSettings(),
     ]);
   } catch {
     return noStoreJson(
@@ -270,28 +299,227 @@ export async function POST(req: Request) {
     cartResult.cart.subtotalSen - discountSen
   );
 
-  const shippingQuoteRes = calculateShippingQuote({
-    config: shippingConfig,
-    state: shippingState || null,
-    postcode: shippingPostcode || null,
-    subtotalSen: discountedSubtotalSen,
-  });
+  // Authoritative server-side shipping resolution (EasyParcel live re-quote or Neon zone rate).
+  // Client-submitted shipping fees are never trusted.
+  const epReady = await isEasyParcelProviderReady();
+  const easyparcelActive =
+    epReady && isEasyParcelSenderConfiguredForQuoting(epSettings);
 
-  if (!shippingQuoteRes.ok) {
-    return noStoreJson(
-      {
-        ok: false,
-        code: shippingQuoteRes.code,
-        error: shippingQuoteRes.messageEn,
-        messageMs: shippingQuoteRes.messageMs,
-        messageEn: shippingQuoteRes.messageEn,
+  let authoritativeQuote: ShippingQuoteResult;
+  let easyparcelSelection: EasyParcelOrderSelection | null = null;
+
+  if (selectedCourierServiceId || easyparcelActive) {
+    if (!easyparcelActive) {
+      return noStoreJson(
+        {
+          ok: false,
+          code: "EASYPARCEL_NOT_CONFIGURED",
+          error: "EasyParcel courier shipping is not currently active on this store.",
+        },
+        503
+      );
+    }
+
+    const postcodeState = resolveStateFromMalaysiaPostcode(shippingPostcode);
+    if (!postcodeState) {
+      return noStoreJson(
+        {
+          ok: false,
+          code: "INVALID_POSTCODE",
+          error: "Please enter a valid 5-digit Malaysian postcode.",
+          messageMs: "Sila masukkan poskod Malaysia 5 digit yang sah.",
+          messageEn: "Please enter a valid 5-digit Malaysian postcode.",
+        },
+        422
+      );
+    }
+    if (shippingState) {
+      const explicitState = normalizeStateCode(shippingState);
+      if (!explicitState || explicitState !== postcodeState) {
+        return noStoreJson(
+          {
+            ok: false,
+            code: "POSTCODE_STATE_MISMATCH",
+            error: `Postcode ${shippingPostcode} does not match the selected state.`,
+            messageMs: `Poskod ${shippingPostcode} tidak sepadan dengan negeri yang dipilih.`,
+            messageEn: `Postcode ${shippingPostcode} does not match the selected state.`,
+          },
+          422
+        );
+      }
+    }
+
+    const storedQuote = quotationId
+      ? await getIssuedQuotationSnapshot(quotationId)
+      : null;
+
+    const parcelItems: ParcelItemInput[] = cartResult.cart.items
+      .filter((item) => item.valid)
+      .map((item) => ({
+        productId: item.productId,
+        nameEn: item.nameEn,
+        quantity: item.quantity,
+        weightKg: item.weightKg ?? null,
+        lengthCm: item.lengthCm ?? null,
+        widthCm: item.widthCm ?? null,
+        heightCm: item.heightCm ?? null,
+      }));
+
+    // Always re-verify live rate directly against EasyParcel (uncached) before payment intent
+    const epVerified = await resolveAuthoritativeEasyParcelRateWithActiveAuth({
+      settings: epSettings,
+      destinationPostcode: shippingPostcode,
+      destinationState: postcodeState,
+      items: parcelItems,
+      parcelValueSen: discountedSubtotalSen,
+      requestedServiceId: selectedCourierServiceId,
+      expectedShippingSen,
+      quotationExpiresAt: storedQuote?.expiresAt ?? null,
+    });
+
+    if (!epVerified.ok) {
+      let refreshedQuotationId: string | undefined;
+      let refreshedExpiresAt: string | undefined;
+      if (epVerified.refreshedRates && epVerified.refreshedRates.length > 0) {
+        const nowMs = Date.now();
+        refreshedQuotationId = `epq_${crypto.randomBytes(10).toString("hex")}`;
+        refreshedExpiresAt = new Date(nowMs + 15 * 60_000).toISOString();
+        await saveIssuedQuotationSnapshot({
+          quotationId: refreshedQuotationId,
+          quotedAt: new Date(nowMs).toISOString(),
+          expiresAt: refreshedExpiresAt,
+          env: storedQuote?.env ?? "demo",
+          fulfilmentMode: epSettings.fulfilmentMode,
+          originPostcode:
+            epSettings.fulfilmentMode === "pickup"
+              ? epSettings.senderPostcode
+              : epSettings.originPostcode,
+          originCity:
+            epSettings.fulfilmentMode === "pickup"
+              ? epSettings.senderCity
+              : epSettings.originCity,
+          originState:
+            epSettings.fulfilmentMode === "pickup"
+              ? epSettings.senderState
+              : epSettings.originState,
+          destinationPostcode: shippingPostcode,
+          destinationState: postcodeState,
+          parcel: storedQuote?.parcel ?? {
+            totalQuantity: cartResult.cart.totalQuantity,
+            actualWeightKg: 0.5,
+            volumetricWeightKg: 0.3,
+            chargeableWeightKg: 0.5,
+            widthCm: epSettings.defaultWidthCm,
+            lengthCm: epSettings.defaultLengthCm,
+            heightCm: epSettings.defaultHeightCm,
+            volumetricDivisor: epSettings.volumetricDivisor,
+            usedFallbackWeight: true,
+            usedFallbackDimensions: true,
+            missingWeightProductIds: [],
+            missingDimensionProductIds: [],
+          },
+          rates: epVerified.refreshedRates,
+          fromCache: false,
+        });
+      }
+
+      const customerRefreshed = epVerified.refreshedRates?.map((r) => ({
+        rateId: r.rateId,
+        serviceId: r.serviceId,
+        serviceName: r.serviceName,
+        courierId: r.courierId,
+        courierName: r.courierName,
+        courierLogo: r.courierLogo,
+        deliveryEta: r.deliveryEta,
+        priceSen: r.priceSen,
+      }));
+
+      return noStoreJson(
+        {
+          ok: false,
+          code: epVerified.code,
+          error: epVerified.messageEn,
+          messageMs: epVerified.messageMs,
+          messageEn: epVerified.messageEn,
+          ...(epVerified.previousShippingSen !== undefined
+            ? { previousShippingSen: epVerified.previousShippingSen }
+            : {}),
+          ...(epVerified.updatedShippingSen !== undefined
+            ? { updatedShippingSen: epVerified.updatedShippingSen }
+            : {}),
+          ...(refreshedQuotationId ? { quotationId: refreshedQuotationId } : {}),
+          ...(refreshedExpiresAt ? { expiresAt: refreshedExpiresAt } : {}),
+          ...(customerRefreshed ? { courierOptions: customerRefreshed } : {}),
+        },
+        epVerified.status
+      );
+    }
+
+    const chosen = epVerified.rate;
+    easyparcelSelection = {
+      provider: "easyparcel",
+      fulfilmentMode: epVerified.fulfilmentMode,
+      originPostcode: epVerified.originPostcode,
+      quotationRef: quotationId || chosen.rateId,
+      quotedAt: storedQuote?.quotedAt ?? epVerified.quotedAt,
+      quoteExpiresAt: storedQuote?.expiresAt ?? epVerified.expiresAt,
+      serviceId: chosen.serviceId,
+      courierId: chosen.courierId,
+      courierName: chosen.courierName,
+      serviceName: chosen.serviceName,
+      deliveryEta: chosen.deliveryEta,
+      weightKg: epVerified.parcel.chargeableWeightKg,
+      dimensionsCm: {
+        width: epVerified.parcel.widthCm,
+        length: epVerified.parcel.lengthCm,
+        height: epVerified.parcel.heightCm,
       },
-      shippingQuoteRes.code === "SHIPPING_NOT_CONFIGURED" ? 503 : 422
-    );
+    };
+
+    authoritativeQuote = {
+      zoneId: "easyparcel",
+      zoneNameMs: chosen.courierName,
+      zoneNameEn: chosen.courierName,
+      rateId: chosen.serviceId,
+      rateNameMs: chosen.serviceName,
+      rateNameEn: chosen.serviceName,
+      stateCode: postcodeState,
+      postcode: shippingPostcode,
+      subtotalSen: discountedSubtotalSen,
+      baseRateSen: chosen.priceSen,
+      shippingSen: chosen.priceSen,
+      freeShippingApplied: false,
+      freeShippingThresholdSen: null,
+      amountToFreeShippingSen: null,
+      totalWithShippingSen: discountedSubtotalSen + chosen.priceSen,
+      explanationMs: `${chosen.courierName} (${chosen.serviceName}): ${formatSenToMyr(chosen.priceSen)}.`,
+      explanationEn: `${chosen.courierName} (${chosen.serviceName}): ${formatSenToMyr(chosen.priceSen)}.`,
+    };
+  } else {
+    const shippingQuoteRes = calculateShippingQuote({
+      config: shippingConfig,
+      state: shippingState || null,
+      postcode: shippingPostcode || null,
+      subtotalSen: discountedSubtotalSen,
+    });
+
+    if (!shippingQuoteRes.ok) {
+      return noStoreJson(
+        {
+          ok: false,
+          code: shippingQuoteRes.code,
+          error: shippingQuoteRes.messageEn,
+          messageMs: shippingQuoteRes.messageMs,
+          messageEn: shippingQuoteRes.messageEn,
+        },
+        shippingQuoteRes.code === "SHIPPING_NOT_CONFIGURED" ? 503 : 422
+      );
+    }
+    authoritativeQuote = shippingQuoteRes.quote;
   }
 
   const loggedInCustomer = await getAuthenticatedCustomer().catch(() => null);
-  const expectedTotalSen = discountedSubtotalSen + shippingQuoteRes.quote.shippingSen;
+  const expectedTotalSen = discountedSubtotalSen + authoritativeQuote.shippingSen;
 
   // Idempotency protection (bound strictly to matching customer email + authoritative total)
   let order = null as Awaited<ReturnType<typeof getOrderByIdempotencyKey>>;
@@ -357,7 +585,8 @@ export async function POST(req: Request) {
       subtotalSen: cartResult.cart.subtotalSen,
       discountSen,
       couponCode: appliedCouponCode,
-      shippingQuote: shippingQuoteRes.quote,
+      shippingQuote: authoritativeQuote,
+      easyparcelSelection,
       customer: {
         customerName,
         customerEmail,
@@ -365,8 +594,8 @@ export async function POST(req: Request) {
         shippingAddressLine1,
         shippingAddressLine2,
         shippingCity,
-        shippingState: shippingQuoteRes.quote.stateCode,
-        shippingPostcode: shippingQuoteRes.quote.postcode || shippingPostcode,
+        shippingState: authoritativeQuote.stateCode,
+        shippingPostcode: authoritativeQuote.postcode || shippingPostcode,
         customerNotes,
         paymentChannel,
         idempotencyKey,

@@ -6,6 +6,24 @@ import { useSearchParams } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { formatSenToMyr } from "@/lib/productEngine";
 
+interface TrackedShipmentInfo {
+  provider: "easyparcel";
+  courierName: string;
+  serviceName: string;
+  trackingNumber: string;
+  shipmentStatus: string;
+  estimatedDelivery: string;
+  trackingUrl: string;
+  pickupDate: string | null;
+  lastSyncedAt: string | null;
+  trackingEvents: Array<{
+    eventDate: string;
+    eventTime: string;
+    location: string;
+    status: string;
+  }>;
+}
+
 interface TrackedOrder {
   orderNumber: string;
   status: string;
@@ -26,6 +44,7 @@ interface TrackedOrder {
   paidAt: string | null;
   createdAt: string;
   updatedAt: string;
+  shipment?: TrackedShipmentInfo | null;
   items: Array<{
     nameMs: string;
     nameEn: string;
@@ -55,6 +74,12 @@ const STATUS_LABELS: Record<string, { ms: string; en: string }> = {
   expired: { ms: "Tamat Tempoh", en: "Expired" },
   cancelled: { ms: "Dibatalkan", en: "Cancelled" },
   refunded: { ms: "Dipulangkan", en: "Refunded" },
+  submitted: { ms: "Menunggu Pengesahan Kurier", en: "Awaiting Courier Confirmation" },
+  booked: { ms: "Ditempah (Menunggu Kutipan)", en: "Booked (Pending Collection)" },
+  collected: { ms: "Telah Dikutip Kurier", en: "Collected by Courier" },
+  in_transit: { ms: "Dalam Perjalanan", en: "In Transit" },
+  delivered: { ms: "Telah Dihantar", en: "Delivered" },
+  returned: { ms: "Dipulangkan kepada Pengirim", en: "Returned to Sender" },
 };
 
 function formatStatusLabel(status: string, lang: "ms" | "en"): string {
@@ -316,26 +341,96 @@ export function TrackOrderClient() {
                   {order.courierName ||
                     (lang === "ms" ? "Belum ditetapkan" : "Pending dispatch")}
                 </dd>
+                {order.shipment?.serviceName && (
+                  <dd className="mt-0.5 text-[12px] text-slate">
+                    {order.shipment.serviceName}
+                  </dd>
+                )}
               </div>
               <div>
                 <dt className="text-[12px] font-medium text-slate">
-                  {lang === "ms" ? "Nombor Tracking" : "Tracking Number"}
+                  {lang === "ms" ? "Nombor Tracking / AWB" : "Tracking / AWB Number"}
                 </dt>
                 <dd className="mt-0.5 font-mono font-semibold text-ink">
                   {order.trackingNumber ||
-                    (lang === "ms" ? "Akan dikemas kini" : "Will update once shipped")}
+                    (lang === "ms" ? "Akan dikemas kini" : "Will update once booked")}
                 </dd>
+                {order.shipment?.trackingUrl && (
+                  <dd className="mt-1">
+                    <a
+                      href={order.shipment.trackingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[44px] items-center text-[12px] font-medium text-apple-blue underline-offset-4 hover:underline"
+                    >
+                      {lang === "ms" ? "Semak di EasyTrack" : "View on EasyTrack"}
+                    </a>
+                  </dd>
+                )}
               </div>
               <div>
                 <dt className="text-[12px] font-medium text-slate">
-                  {lang === "ms" ? "Anggaran Tiba" : "Estimated Delivery"}
+                  {lang === "ms" ? "Status Penghantaran" : "Shipment Status"}
                 </dt>
                 <dd className="mt-0.5 font-medium text-ink">
-                  {order.estimatedDelivery ||
-                    (lang === "ms" ? "Bergantung kurier" : "Depends on courier")}
+                  {order.shipment?.shipmentStatus
+                    ? formatStatusLabel(order.shipment.shipmentStatus, lang)
+                    : order.estimatedDelivery ||
+                      (lang === "ms" ? "Bergantung kurier" : "Depends on courier")}
                 </dd>
+                {order.estimatedDelivery && (
+                  <dd className="mt-0.5 text-[12px] text-slate">
+                    {`${lang === "ms" ? "Anggaran" : "ETA"}: ${order.estimatedDelivery}`}
+                  </dd>
+                )}
               </div>
             </dl>
+
+            {/* Courier Tracking History */}
+            {order.shipment && (
+              <div className="rounded-[20px] border border-hairline-silver bg-gallery-white p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-[15px] font-semibold text-ink">
+                    {lang === "ms" ? "Sejarah Tracking Penghantaran" : "Shipment Tracking History"}
+                  </h3>
+                  {order.shipment.lastSyncedAt && (
+                    <p className="text-[12px] text-slate">
+                      {`${lang === "ms" ? "Dikemas kini" : "Updated"}: ${new Date(
+                        order.shipment.lastSyncedAt
+                      ).toLocaleString("en-MY")}`}
+                    </p>
+                  )}
+                </div>
+
+                {order.shipment.trackingEvents.length > 0 ? (
+                  <ol className="mt-4 space-y-2.5 text-[13px]">
+                    {order.shipment.trackingEvents.map((ev, idx) => (
+                      <li
+                        key={`${ev.eventDate}-${ev.eventTime}-${idx}`}
+                        className="rounded-[14px] border border-hairline-silver bg-studio-mist px-4 py-3"
+                      >
+                        <p className="font-medium text-ink">{ev.status}</p>
+                        <p className="mt-0.5 text-[12px] text-slate">
+                          {[ev.eventDate, ev.eventTime, ev.location]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="mt-3 text-[13px] text-slate">
+                    {order.trackingNumber
+                      ? lang === "ms"
+                        ? "Nombor tracking telah dijana. Imbasan kurier akan dipaparkan di sini sebaik sahaja bungkusan dikutip atau diterima di pusat kurier."
+                        : "Tracking number has been assigned. Courier scan events will appear here once the parcel is collected or scanned at the hub."
+                      : lang === "ms"
+                        ? "Bungkusan anda sedang disediakan untuk tempahan kurier."
+                        : "Your parcel is being prepared for courier dispatch."}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Items & Totals */}
             <div className="rounded-[20px] border border-hairline-silver bg-gallery-white p-5">

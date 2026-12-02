@@ -10,6 +10,7 @@ import {
   fetchBayarcashTransactionFromApi,
   getBayarcashServerConfig,
 } from "@/lib/bayarcash";
+import { maybeAutoBookEasyParcelForPaidOrder } from "@/lib/easyparcelStorage";
 import { notifyBayarcashOutcome } from "@/lib/orderNotificationService";
 import {
   applyVerifiedBayarcashTransaction,
@@ -107,6 +108,10 @@ export async function POST(req: Request) {
 
   if (!applied.ok) {
     return noStoreJson({ ok: false, error: applied.error }, applied.status);
+  }
+
+  if (applied.transitionedToPaid && applied.order.paymentStatus === "paid") {
+    await maybeAutoBookEasyParcelForPaidOrder(applied.order).catch(() => {});
   }
 
   void notifyBayarcashOutcome({

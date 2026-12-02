@@ -45,6 +45,10 @@ interface ProductRow {
   popularity_score?: number;
   archived_at?: unknown;
   sort_order: number;
+  weight_kg?: number | string | null;
+  length_cm?: number | string | null;
+  width_cm?: number | string | null;
+  height_cm?: number | string | null;
   images: unknown;
   editorial_meta: unknown;
   created_at: unknown;
@@ -148,6 +152,22 @@ function hydrateRowToProduct(
     bestSeller: Boolean(row.best_seller),
     popularityScore: Number(row.popularity_score) || 0,
     archivedAt: parseNeonTimestamp(row.archived_at),
+    weightKg:
+      row.weight_kg !== null && row.weight_kg !== undefined && Number(row.weight_kg) > 0
+        ? Number(row.weight_kg)
+        : null,
+    lengthCm:
+      row.length_cm !== null && row.length_cm !== undefined && Number(row.length_cm) > 0
+        ? Number(row.length_cm)
+        : null,
+    widthCm:
+      row.width_cm !== null && row.width_cm !== undefined && Number(row.width_cm) > 0
+        ? Number(row.width_cm)
+        : null,
+    heightCm:
+      row.height_cm !== null && row.height_cm !== undefined && Number(row.height_cm) > 0
+        ? Number(row.height_cm)
+        : null,
     createdAt,
     updatedAt,
 
@@ -313,7 +333,8 @@ export async function saveProductsToNeon(
             price_sen, compare_at_price_sen, stock_quantity, low_stock_threshold,
             purchase_mode, status, category_id, subcategory_id,
             featured, new_arrival, best_seller, popularity_score, archived_at,
-            sort_order, images, editorial_meta, created_at, updated_at
+            sort_order, weight_kg, length_cm, width_cm, height_cm,
+            images, editorial_meta, created_at, updated_at
           ) VALUES (
             ${p.id}, ${p.slug}, ${p.sku}, ${p.nameMs}, ${p.nameEn},
             ${p.descriptionMs}, ${p.descriptionEn},
@@ -321,7 +342,8 @@ export async function saveProductsToNeon(
             ${p.purchaseMode}, ${p.status}, ${p.categoryId}, ${p.subcategoryId ?? null},
             ${p.featured}, ${Boolean(p.newArrival)}, ${Boolean(p.bestSeller)},
             ${Number(p.popularityScore) || 0}, ${p.archivedAt ?? null}::timestamptz,
-            ${idx}, ${imagesJson}::jsonb, ${editorialJson}::jsonb,
+            ${idx}, ${p.weightKg ?? null}, ${p.lengthCm ?? null}, ${p.widthCm ?? null}, ${p.heightCm ?? null},
+            ${imagesJson}::jsonb, ${editorialJson}::jsonb,
             ${createdAt}::timestamptz, ${updatedAtIso}::timestamptz
           )
         `

@@ -9,6 +9,11 @@ import {
 import { getBayarcashServerConfig } from "@/lib/bayarcash";
 import { getStorageStatus } from "@/lib/cmsStorage";
 import { isCustomerAuthConfigured } from "@/lib/customerAuth";
+import { isEasyParcelSenderConfiguredForBooking } from "@/lib/easyparcel";
+import {
+  getEasyParcelSettings,
+  resolveEasyParcelActiveAuthMode,
+} from "@/lib/easyparcelStorage";
 import { getEmailHealthDiagnostics } from "@/lib/emailService";
 import { ensureNeonSchema, getNeonConnectionString } from "@/lib/neonDb";
 import { getSiteUrl } from "@/lib/siteUrl";
@@ -19,11 +24,14 @@ export async function GET() {
   const auth = await requireAdminApiAuth("system:read");
   if (!auth.ok) return auth.response;
 
-  const [storage, bayarcash, emailDiagnostics] = await Promise.all([
-    getStorageStatus(),
-    Promise.resolve(getBayarcashServerConfig()),
-    getEmailHealthDiagnostics(15),
-  ]);
+  const [storage, bayarcash, emailDiagnostics, easyparcelSettings, easyparcelAuth] =
+    await Promise.all([
+      getStorageStatus(),
+      Promise.resolve(getBayarcashServerConfig()),
+      getEmailHealthDiagnostics(15),
+      getEasyParcelSettings(),
+      resolveEasyParcelActiveAuthMode(),
+    ]);
 
   let tableCounts: Record<string, number> = {};
   const neonUrl = getNeonConnectionString();
@@ -42,7 +50,8 @@ export async function GET() {
           (SELECT COUNT(*)::int FROM email_deliveries) AS email_deliveries,
           (SELECT COUNT(*)::int FROM admin_users) AS admin_users,
           (SELECT COUNT(*)::int FROM admin_activity_logs) AS activity_logs,
-          (SELECT COUNT(*)::int FROM cms_media) AS media_files
+          (SELECT COUNT(*)::int FROM cms_media) AS media_files,
+          (SELECT COUNT(*)::int FROM easyparcel_shipments) AS easyparcel_shipments
       `) as Array<Record<string, unknown>>;
       if (rows[0]) {
         tableCounts = Object.fromEntries(
@@ -65,6 +74,15 @@ export async function GET() {
           configured: bayarcash.configured,
           sandbox: bayarcash.sandbox,
           enabledChannelsEnvSet: bayarcash.envEnabledChannels !== null,
+        },
+        easyparcel: {
+          authMode: easyparcelAuth.mode,
+          configured: easyparcelAuth.mode !== "unconfigured",
+          connected:
+            easyparcelAuth.mode === "oauth" || easyparcelAuth.mode === "legacy_api_key",
+          env: easyparcelAuth.env,
+          senderReadyForBooking:
+            isEasyParcelSenderConfiguredForBooking(easyparcelSettings),
         },
         customerAuth: {
           configured: isCustomerAuthConfigured(),

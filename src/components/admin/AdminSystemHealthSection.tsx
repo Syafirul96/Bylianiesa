@@ -26,6 +26,13 @@ interface HealthPayload {
       sandbox: boolean;
       enabledChannelsEnvSet: boolean;
     };
+    easyparcel?: {
+      authMode?: "oauth" | "oauth_disconnected" | "legacy_api_key" | "unconfigured";
+      configured: boolean;
+      connected?: boolean;
+      env: "demo" | "live";
+      senderReadyForBooking: boolean;
+    };
     customerAuth: { configured: boolean };
     adminAuth?: {
       configured: boolean;
@@ -142,6 +149,33 @@ export function AdminSystemHealthSection() {
                     ? "Configured (Sandbox)"
                     : "Configured (Production)"
                   : "Awaiting merchant env credentials",
+              },
+              {
+                name: "EasyParcel Malaysia API",
+                ok: Boolean(
+                  (services.easyparcel?.connected ?? services.easyparcel?.configured) &&
+                    services.easyparcel?.senderReadyForBooking
+                ),
+                detail: (() => {
+                  const ep = services.easyparcel;
+                  if (!ep) return "Awaiting EASYPARCEL_CLIENT_ID & EASYPARCEL_CLIENT_SECRET in server env";
+                  if (ep.authMode === "oauth") {
+                    const envLabel = ep.env === "live" ? "Live" : "Sandbox";
+                    return ep.senderReadyForBooking
+                      ? `OAuth 2.0 connected (${envLabel} · Sender ready)`
+                      : `OAuth 2.0 connected (${envLabel} · Complete sender pickup address)`;
+                  }
+                  if (ep.authMode === "oauth_disconnected") {
+                    return "OAuth 2.0 configured · Connect EasyParcel account in EasyParcel tab";
+                  }
+                  if (ep.authMode === "legacy_api_key" || ep.configured) {
+                    const envLabel = ep.env === "live" ? "Live" : "Demo";
+                    return ep.senderReadyForBooking
+                      ? `Legacy API key (${envLabel} · Sender ready)`
+                      : `Legacy API key (${envLabel} · Complete sender pickup address)`;
+                  }
+                  return "Awaiting EASYPARCEL_CLIENT_ID & EASYPARCEL_CLIENT_SECRET in server env";
+                })(),
               },
               {
                 name: "Customer Accounts",

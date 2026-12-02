@@ -1,10 +1,12 @@
 # Storefront Timeline
 
 > Scope: Public routes (`/`, `/products`, `/products/[slug]`, `/payment`, `/contact`), visual token system, bilingual BM/EN state, structured product engine, media assets, and GSAP/Lenis scroll behavior.
-> Last verified: 2026-12-01
+> Last verified: 2026-12-02
 
 ## Records (Newest First)
 
+- [2026-12-02: EasyParcel Open API 2026-09 OAuth 2.0 integration and production hardening](2026-12-02-easyparcel-open-api-oauth2.md)
+- [2026-12-01: EasyParcel Malaysia Individual API v1.4.0.0 full-stack integration](2026-12-01-easyparcel-malaysia-api-integration.md)
 - [2026-12-01: Master project unification, TikTok username privacy, Admin IA, and security hardening](2026-12-01-master-project-unification-and-refinement.md)
 - [2026-12-01: Master ecommerce refinement, complete TikTok removal (Contact exception), schema parity, and security hardening](2026-12-01-master-ecommerce-refinement-and-tiktok-removal.md)
 

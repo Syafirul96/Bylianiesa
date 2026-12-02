@@ -4,6 +4,10 @@ import {
   fetchBayarcashTransactionFromApi,
   getBayarcashServerConfig,
 } from "@/lib/bayarcash";
+import {
+  getCustomerSafeShipmentTracking,
+  maybeAutoBookEasyParcelForPaidOrder,
+} from "@/lib/easyparcelStorage";
 import { notifyBayarcashOutcome } from "@/lib/orderNotificationService";
 import {
   applyVerifiedBayarcashTransaction,
@@ -82,8 +86,12 @@ export async function GET(
         });
         if (applied.ok) {
           order = applied.order;
+          if (applied.transitionedToPaid && applied.order.paymentStatus === "paid") {
+            await maybeAutoBookEasyParcelForPaidOrder(applied.order).catch(() => {});
+            order = (await getOrderByNumber(order.orderNumber)) ?? order;
+          }
           void notifyBayarcashOutcome({
-            order: applied.order,
+            order,
             transitionedToPaid: applied.transitionedToPaid,
             transactionId: verifiedTx.transactionId,
           }).catch(() => {});
@@ -91,6 +99,10 @@ export async function GET(
       }
     }
   }
+
+  const shipment = await getCustomerSafeShipmentTracking(order.orderNumber, {
+    allowLiveRefresh: false,
+  }).catch(() => null);
 
   return noStoreJson(
     {
@@ -111,9 +123,10 @@ export async function GET(
         shippingMethodName: order.shippingMethodName,
         shippingState: order.shippingState,
         shippingPostcode: order.shippingPostcode,
-        trackingNumber: order.trackingNumber,
-        courierName: order.courierName,
-        estimatedDelivery: order.estimatedDelivery,
+        trackingNumber: shipment?.trackingNumber || order.trackingNumber,
+        courierName: shipment?.courierName || order.courierName,
+        estimatedDelivery: shipment?.estimatedDelivery || order.estimatedDelivery,
+        shipment,
         paidAt: order.paidAt,
         createdAt: order.createdAt,
         items: order.items,

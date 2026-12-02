@@ -77,6 +77,10 @@ export interface StructuredProduct {
   bestSeller?: boolean;
   popularityScore?: number;
   archivedAt?: string | null;
+  weightKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
   createdAt: string;
   updatedAt: string;
 
@@ -108,6 +112,10 @@ export interface LegacyProductSeed {
   bestSeller?: boolean;
   popularityScore?: number;
   archivedAt?: string | null;
+  weightKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
   launchTag?: BilingualText;
   name: BilingualText;
   price: BilingualText;
@@ -1348,6 +1356,60 @@ export function validateStructuredProductCatalog(
         ? raw.archivedAt
         : null;
 
+    const parseOptionalParcelMetric = (
+      val: unknown,
+      min: number,
+      max: number,
+      precision: number,
+      fieldLabel: string
+    ): { ok: true; value: number | null } | { ok: false; error: string } => {
+      if (val === undefined || val === null || val === "") {
+        return { ok: true, value: null };
+      }
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < min || n > max) {
+        return {
+          ok: false,
+          error: `${fieldLabel} for "${namePair.en}" must be between ${min} and ${max}.`,
+        };
+      }
+      const factor = 10 ** precision;
+      return { ok: true, value: Math.round(n * factor) / factor };
+    };
+
+    const weightCheck = parseOptionalParcelMetric(
+      raw.weightKg,
+      0.005,
+      50,
+      3,
+      "Weight (kg)"
+    );
+    if (!weightCheck.ok) return weightCheck;
+    const lengthCheck = parseOptionalParcelMetric(
+      raw.lengthCm,
+      1,
+      200,
+      2,
+      "Length (cm)"
+    );
+    if (!lengthCheck.ok) return lengthCheck;
+    const widthCheck = parseOptionalParcelMetric(
+      raw.widthCm,
+      1,
+      200,
+      2,
+      "Width (cm)"
+    );
+    if (!widthCheck.ok) return widthCheck;
+    const heightCheck = parseOptionalParcelMetric(
+      raw.heightCm,
+      0.5,
+      200,
+      2,
+      "Height (cm)"
+    );
+    if (!heightCheck.ok) return heightCheck;
+
     const firstImg = images[0];
     validated.push({
       id,
@@ -1373,6 +1435,10 @@ export function validateStructuredProductCatalog(
       bestSeller: Boolean(raw.bestSeller),
       popularityScore: popularityCheck.value,
       archivedAt,
+      weightKg: weightCheck.value,
+      lengthCm: lengthCheck.value,
+      widthCm: widthCheck.value,
+      heightCm: heightCheck.value,
       createdAt,
       updatedAt,
 

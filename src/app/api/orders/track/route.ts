@@ -3,6 +3,7 @@ import {
   noStoreJson,
   readJsonBodyWithLimit,
 } from "@/lib/adminAuth";
+import { getCustomerSafeShipmentTracking } from "@/lib/easyparcelStorage";
 import { findVerifiedOrderForTracking } from "@/lib/orderStorage";
 import { consumeRateLimit } from "@/lib/rateLimit";
 
@@ -61,5 +62,21 @@ export async function POST(req: Request) {
     );
   }
 
-  return noStoreJson({ ok: true, order: tracked }, 200);
+  const shipment = await getCustomerSafeShipmentTracking(tracked.orderNumber, {
+    allowLiveRefresh: true,
+  }).catch(() => null);
+
+  return noStoreJson(
+    {
+      ok: true,
+      order: {
+        ...tracked,
+        courierName: shipment?.courierName || tracked.courierName,
+        trackingNumber: shipment?.trackingNumber || tracked.trackingNumber,
+        estimatedDelivery: shipment?.estimatedDelivery || tracked.estimatedDelivery,
+        shipment,
+      },
+    },
+    200
+  );
 }

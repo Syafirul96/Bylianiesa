@@ -73,6 +73,16 @@ export interface OrderRecord {
   shippingZoneId: string | null;
   shippingRateId: string | null;
   shippingMethodName: string;
+  shippingProvider: "zone" | "easyparcel";
+  shippingFulfilmentMode: "dropoff" | "pickup" | null;
+  shippingOriginPostcode: string | null;
+  easyparcelQuotationRef: string | null;
+  easyparcelQuotedAt: string | null;
+  easyparcelQuoteExpiresAt: string | null;
+  easyparcelServiceId: string | null;
+  easyparcelCourierId: string | null;
+  parcelWeightKg: number | null;
+  parcelDimensionsCm: { width: number; length: number; height: number } | null;
   trackingNumber: string;
   courierName: string;
   estimatedDelivery: string;
@@ -239,6 +249,63 @@ function hydrateOrderRow(
     shippingRateId:
       typeof row.shipping_rate_id === "string" ? row.shipping_rate_id : null,
     shippingMethodName: String(row.shipping_method_name || ""),
+    shippingProvider:
+      row.shipping_provider === "easyparcel" ? "easyparcel" : "zone",
+    shippingFulfilmentMode:
+      row.shipping_fulfilment_mode === "pickup"
+        ? "pickup"
+        : row.shipping_fulfilment_mode === "dropoff"
+          ? "dropoff"
+          : null,
+    shippingOriginPostcode:
+      typeof row.shipping_origin_postcode === "string" && row.shipping_origin_postcode
+        ? row.shipping_origin_postcode
+        : null,
+    easyparcelQuotationRef:
+      typeof row.easyparcel_quotation_ref === "string" && row.easyparcel_quotation_ref
+        ? row.easyparcel_quotation_ref
+        : null,
+    easyparcelQuotedAt: parseNeonTimestamp(row.easyparcel_quoted_at),
+    easyparcelQuoteExpiresAt: parseNeonTimestamp(row.easyparcel_quote_expires_at),
+    easyparcelServiceId:
+      typeof row.easyparcel_service_id === "string" && row.easyparcel_service_id
+        ? row.easyparcel_service_id
+        : null,
+    easyparcelCourierId:
+      typeof row.easyparcel_courier_id === "string" && row.easyparcel_courier_id
+        ? row.easyparcel_courier_id
+        : null,
+    parcelWeightKg:
+      row.parcel_weight_kg !== null && row.parcel_weight_kg !== undefined
+        ? Number(row.parcel_weight_kg) || null
+        : null,
+    parcelDimensionsCm: (() => {
+      const raw = row.parcel_dimensions_cm;
+      const parsed =
+        typeof raw === "string"
+          ? (() => {
+              try {
+                return JSON.parse(raw) as unknown;
+              } catch {
+                return null;
+              }
+            })()
+          : raw;
+      if (
+        typeof parsed === "object" &&
+        parsed !== null &&
+        !Array.isArray(parsed)
+      ) {
+        const rec = parsed as Record<string, unknown>;
+        const w = Number(rec.width);
+        const l = Number(rec.length);
+        const h = Number(rec.height);
+        if (Number.isFinite(w) && Number.isFinite(l) && Number.isFinite(h)) {
+          return { width: w, length: l, height: h };
+        }
+      }
+      return null;
+    })(),
     trackingNumber: String(row.tracking_number || ""),
     courierName: String(row.courier_name || ""),
     estimatedDelivery: String(row.estimated_delivery || ""),
@@ -332,12 +399,29 @@ export async function getOrderByIdempotencyKey(
   return hydrateOrderRow(rows[0], itemRows.map(hydrateItemRow));
 }
 
+export interface EasyParcelOrderSelection {
+  provider: "easyparcel";
+  fulfilmentMode: "dropoff" | "pickup";
+  originPostcode: string;
+  quotationRef: string | null;
+  quotedAt: string | null;
+  quoteExpiresAt: string | null;
+  serviceId: string;
+  courierId: string;
+  courierName: string;
+  serviceName: string;
+  deliveryEta: string;
+  weightKg: number;
+  dimensionsCm: { width: number; length: number; height: number };
+}
+
 export async function createPendingOrder(params: {
   items: ValidatedCartLineItem[];
   subtotalSen: number;
   discountSen?: number;
   couponCode?: string | null;
   shippingQuote: ShippingQuoteResult;
+  easyparcelSelection?: EasyParcelOrderSelection | null;
   customer: CreateOrderCustomerInput;
 }): Promise<
   | { ok: true; order: OrderRecord }
@@ -366,7 +450,22 @@ export async function createPendingOrder(params: {
   const expiresAtIso = new Date(
     now.getTime() + DEFAULT_PAYMENT_EXPIRY_MINUTES * 60_000
   ).toISOString();
-  const shippingMethodName = `${params.shippingQuote.zoneNameEn} (${params.shippingQuote.rateNameEn})`;
+  const ep = params.easyparcelSelection ?? null;
+  const shippingProvider: "zone" | "easyparcel" = ep ? "easyparcel" : "zone";
+  const shippingFulfilmentMode = ep ? ep.fulfilmentMode : null;
+  const shippingOriginPostcode = ep ? ep.originPostcode.slice(0, 10) : null;
+  const easyparcelQuotationRef = ep?.quotationRef ? ep.quotationRef.slice(0, 80) : null;
+  const easyparcelQuotedAt = ep?.quotedAt ?? null;
+  const easyparcelQuoteExpiresAt = ep?.quoteExpiresAt ?? null;
+  const shippingMethodName = ep
+    ? `${ep.courierName} (${ep.serviceName})`.slice(0, 140)
+    : `${params.shippingQuote.zoneNameEn} (${params.shippingQuote.rateNameEn})`;
+  const courierName = ep ? ep.courierName.slice(0, 80) : "";
+  const estimatedDelivery = ep ? ep.deliveryEta.slice(0, 80) : "";
+  const easyparcelServiceId = ep ? ep.serviceId.slice(0, 80) : null;
+  const easyparcelCourierId = ep ? ep.courierId.slice(0, 80) : null;
+  const parcelWeightKg = ep ? ep.weightKg : null;
+  const parcelDimensionsJson = ep ? JSON.stringify(ep.dimensionsCm) : null;
   const idempotencyKey = params.customer.idempotencyKey?.trim() || null;
   const customerId = params.customer.customerId?.trim() || null;
 
@@ -380,6 +479,10 @@ export async function createPendingOrder(params: {
           payment_channel, payment_expires_at, currency, subtotal_sen, discount_sen, coupon_code,
           shipping_sen, total_sen, customer_id,
           shipping_zone_id, shipping_rate_id, shipping_method_name,
+          shipping_provider, shipping_fulfilment_mode, shipping_origin_postcode,
+          easyparcel_quotation_ref, easyparcel_quoted_at, easyparcel_quote_expires_at,
+          easyparcel_service_id, easyparcel_courier_id,
+          parcel_weight_kg, parcel_dimensions_cm, courier_name, estimated_delivery,
           customer_name, customer_email, customer_phone,
           shipping_address_line1, shipping_address_line2,
           shipping_city, shipping_state, shipping_postcode,
@@ -390,6 +493,10 @@ export async function createPendingOrder(params: {
           ${params.subtotalSen}, ${discountSen}, ${couponCode},
           ${shippingSen}, ${totalSen}, ${customerId},
           ${params.shippingQuote.zoneId}, ${params.shippingQuote.rateId}, ${shippingMethodName},
+          ${shippingProvider}, ${shippingFulfilmentMode}, ${shippingOriginPostcode},
+          ${easyparcelQuotationRef}, ${easyparcelQuotedAt}::timestamptz, ${easyparcelQuoteExpiresAt}::timestamptz,
+          ${easyparcelServiceId}, ${easyparcelCourierId},
+          ${parcelWeightKg}, ${parcelDimensionsJson}::jsonb, ${courierName}, ${estimatedDelivery},
           ${params.customer.customerName}, ${params.customer.customerEmail}, ${params.customer.customerPhone},
           ${params.customer.shippingAddressLine1}, ${params.customer.shippingAddressLine2},
           ${params.customer.shippingCity}, ${params.customer.shippingState}, ${params.customer.shippingPostcode},

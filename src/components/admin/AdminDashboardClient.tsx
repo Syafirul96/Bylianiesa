@@ -31,6 +31,7 @@ import { AdminOverviewSection } from "./AdminOverviewSection";
 import { AdminPaymentSection } from "./AdminPaymentSection";
 import { AdminProductsSection } from "./AdminProductsSection";
 import { AdminPromotionsSection } from "./AdminPromotionsSection";
+import { AdminEasyParcelSection } from "./AdminEasyParcelSection";
 import { AdminShippingSection } from "./AdminShippingSection";
 import { AdminSystemHealthSection } from "./AdminSystemHealthSection";
 import { AdminTransactionsSection } from "./AdminTransactionsSection";
@@ -48,6 +49,7 @@ const SECTION_REQUIRED_PERMISSION: Record<AdminSectionId, AdminPermission> = {
   transactions: "transactions:read",
   payment: "payment_settings:read",
   shipping: "shipping:write",
+  easyparcel: "shipping:write",
   promotions: "promotions:write",
   website: "content:write",
   media: "products:write",
@@ -105,7 +107,11 @@ export function AdminDashboardClient({
 
   useEffect(() => {
     document.documentElement.lang = "en";
-  }, []);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "easyparcel" && roleHasPermission(role, "shipping:write")) {
+      setActiveSection("easyparcel");
+    }
+  }, [role]);
 
   const isDirty = useMemo(
     () => JSON.stringify(draft) !== JSON.stringify(savedSnapshot),
@@ -179,7 +185,7 @@ export function AdminDashboardClient({
     },
     {
       title: ADMIN_LABELS.navGroups.operations,
-      items: ["shipping", "promotions"],
+      items: ["easyparcel", "shipping", "promotions"],
     },
     {
       title: ADMIN_LABELS.navGroups.content,
@@ -601,6 +607,10 @@ export function AdminDashboardClient({
 
           {activeSection === "shipping" && canAccessSection("shipping") && (
             <AdminShippingSection initialConfig={initialShipping} />
+          )}
+
+          {activeSection === "easyparcel" && canAccessSection("easyparcel") && (
+            <AdminEasyParcelSection />
           )}
 
           {activeSection === "promotions" && canAccessSection("promotions") && (

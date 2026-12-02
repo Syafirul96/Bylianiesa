@@ -116,7 +116,9 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       to_regclass('public.customer_notes') AS customer_notes_table,
       to_regclass('public.admin_users') AS admin_users_table,
       to_regclass('public.revoked_admin_tokens') AS revoked_admin_tokens_table,
-      to_regclass('public.email_deliveries') AS email_deliveries_table
+      to_regclass('public.email_deliveries') AS email_deliveries_table,
+      to_regclass('public.easyparcel_settings') AS easyparcel_settings_table,
+      to_regclass('public.easyparcel_shipments') AS easyparcel_shipments_table
   `;
   const row = rows[0] as Record<string, unknown> | undefined;
   return Boolean(
@@ -141,7 +143,9 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       row?.customer_notes_table &&
       row?.admin_users_table &&
       row?.revoked_admin_tokens_table &&
-      row?.email_deliveries_table
+      row?.email_deliveries_table &&
+      row?.easyparcel_settings_table &&
+      row?.easyparcel_shipments_table
   );
 }
 
@@ -602,6 +606,132 @@ export async function ensureNeonSchema(connectionString: string): Promise<NeonSq
       txn`CREATE INDEX IF NOT EXISTS email_deliveries_created_idx ON email_deliveries (created_at DESC)`,
       txn`CREATE INDEX IF NOT EXISTS email_deliveries_status_idx ON email_deliveries (status, created_at DESC)`,
       txn`CREATE INDEX IF NOT EXISTS email_deliveries_event_idx ON email_deliveries (event_type, created_at DESC)`,
+      txn`
+        ALTER TABLE orders
+          ADD COLUMN IF NOT EXISTS shipping_provider TEXT NOT NULL DEFAULT 'zone',
+          ADD COLUMN IF NOT EXISTS easyparcel_service_id TEXT NULL,
+          ADD COLUMN IF NOT EXISTS easyparcel_courier_id TEXT NULL,
+          ADD COLUMN IF NOT EXISTS parcel_weight_kg NUMERIC(8,2) NULL,
+          ADD COLUMN IF NOT EXISTS parcel_dimensions_cm JSONB NULL
+      `,
+      txn`
+        CREATE TABLE IF NOT EXISTS easyparcel_settings (
+          config_key TEXT PRIMARY KEY DEFAULT 'default',
+          enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          auto_book_on_paid BOOLEAN NOT NULL DEFAULT TRUE,
+          sender_name TEXT NOT NULL DEFAULT '',
+          sender_company TEXT NOT NULL DEFAULT 'Bylianiesa',
+          sender_phone TEXT NOT NULL DEFAULT '',
+          sender_mobile TEXT NOT NULL DEFAULT '',
+          sender_address_line1 TEXT NOT NULL DEFAULT '',
+          sender_address_line2 TEXT NOT NULL DEFAULT '',
+          sender_city TEXT NOT NULL DEFAULT '',
+          sender_state TEXT NOT NULL DEFAULT 'SGR',
+          sender_postcode TEXT NOT NULL DEFAULT '',
+          default_unit_weight_kg NUMERIC(8,2) NOT NULL DEFAULT 0.25,
+          min_parcel_weight_kg NUMERIC(8,2) NOT NULL DEFAULT 0.50,
+          default_width_cm NUMERIC(8,2) NOT NULL DEFAULT 15.00,
+          default_length_cm NUMERIC(8,2) NOT NULL DEFAULT 20.00,
+          default_height_cm NUMERIC(8,2) NOT NULL DEFAULT 5.00,
+          default_content_description TEXT NOT NULL DEFAULT 'Charms and DIY Accessories',
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`
+        CREATE TABLE IF NOT EXISTS easyparcel_shipments (
+          id BIGSERIAL PRIMARY KEY,
+          order_number TEXT NOT NULL UNIQUE REFERENCES orders(order_number) ON DELETE CASCADE,
+          idempotency_key TEXT NOT NULL UNIQUE,
+          easyparcel_env TEXT NOT NULL DEFAULT 'demo',
+          easyparcel_order_no TEXT NULL,
+          parcel_number TEXT NULL,
+          awb_number TEXT NOT NULL DEFAULT '',
+          awb_label_url TEXT NOT NULL DEFAULT '',
+          tracking_url TEXT NOT NULL DEFAULT '',
+          courier_id TEXT NOT NULL DEFAULT '',
+          courier_name TEXT NOT NULL DEFAULT '',
+          service_id TEXT NOT NULL DEFAULT '',
+          service_name TEXT NOT NULL DEFAULT '',
+          service_detail TEXT NOT NULL DEFAULT '',
+          delivery_eta TEXT NOT NULL DEFAULT '',
+          pickup_date TEXT NULL,
+          pickup_info JSONB NOT NULL DEFAULT '{}'::jsonb,
+          weight_kg NUMERIC(8,2) NOT NULL DEFAULT 0.50,
+          width_cm NUMERIC(8,2) NOT NULL DEFAULT 15.00,
+          length_cm NUMERIC(8,2) NOT NULL DEFAULT 20.00,
+          height_cm NUMERIC(8,2) NOT NULL DEFAULT 5.00,
+          shipment_price_sen INTEGER NOT NULL DEFAULT 0,
+          shipment_status TEXT NOT NULL DEFAULT 'pending',
+          easyparcel_order_status TEXT NOT NULL DEFAULT '',
+          easyparcel_parcel_status TEXT NOT NULL DEFAULT '',
+          tracking_events JSONB NOT NULL DEFAULT '[]'::jsonb,
+          history JSONB NOT NULL DEFAULT '[]'::jsonb,
+          booked_at TIMESTAMPTZ NULL,
+          last_synced_at TIMESTAMPTZ NULL,
+          retry_count INTEGER NOT NULL DEFAULT 0,
+          last_error_code TEXT NULL,
+          last_error_message TEXT NOT NULL DEFAULT '',
+          last_attempt_at TIMESTAMPTZ NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
+      txn`CREATE INDEX IF NOT EXISTS easyparcel_shipments_status_idx ON easyparcel_shipments (shipment_status, created_at DESC)`,
+      txn`CREATE INDEX IF NOT EXISTS easyparcel_shipments_awb_idx ON easyparcel_shipments (awb_number) WHERE awb_number <> ''`,
+      txn`CREATE INDEX IF NOT EXISTS easyparcel_shipments_ep_order_idx ON easyparcel_shipments (easyparcel_order_no) WHERE easyparcel_order_no IS NOT NULL`,
+      txn`
+        ALTER TABLE products
+          ADD COLUMN IF NOT EXISTS weight_kg NUMERIC(8,3) NULL,
+          ADD COLUMN IF NOT EXISTS length_cm NUMERIC(8,2) NULL,
+          ADD COLUMN IF NOT EXISTS width_cm NUMERIC(8,2) NULL,
+          ADD COLUMN IF NOT EXISTS height_cm NUMERIC(8,2) NULL
+      `,
+      txn`
+        ALTER TABLE easyparcel_settings
+          ADD COLUMN IF NOT EXISTS fulfilment_mode TEXT NOT NULL DEFAULT 'dropoff',
+          ADD COLUMN IF NOT EXISTS origin_postcode TEXT NOT NULL DEFAULT '40200',
+          ADD COLUMN IF NOT EXISTS origin_city TEXT NOT NULL DEFAULT 'Shah Alam',
+          ADD COLUMN IF NOT EXISTS origin_state TEXT NOT NULL DEFAULT 'SGR',
+          ADD COLUMN IF NOT EXISTS volumetric_divisor INTEGER NOT NULL DEFAULT 5000,
+          ADD COLUMN IF NOT EXISTS preferred_dropoff_points JSONB NOT NULL DEFAULT '{}'::jsonb
+      `,
+      txn`
+        ALTER TABLE orders
+          ADD COLUMN IF NOT EXISTS shipping_fulfilment_mode TEXT NULL,
+          ADD COLUMN IF NOT EXISTS shipping_origin_postcode TEXT NULL,
+          ADD COLUMN IF NOT EXISTS easyparcel_quotation_ref TEXT NULL,
+          ADD COLUMN IF NOT EXISTS easyparcel_quoted_at TIMESTAMPTZ NULL,
+          ADD COLUMN IF NOT EXISTS easyparcel_quote_expires_at TIMESTAMPTZ NULL
+      `,
+      txn`
+        ALTER TABLE easyparcel_shipments
+          ADD COLUMN IF NOT EXISTS fulfilment_mode TEXT NOT NULL DEFAULT 'dropoff',
+          ADD COLUMN IF NOT EXISTS quotation_ref TEXT NULL,
+          ADD COLUMN IF NOT EXISTS dropoff_point_id TEXT NULL,
+          ADD COLUMN IF NOT EXISTS dropoff_point_name TEXT NOT NULL DEFAULT '',
+          ADD COLUMN IF NOT EXISTS volumetric_weight_kg NUMERIC(8,2) NULL,
+          ADD COLUMN IF NOT EXISTS chargeable_weight_kg NUMERIC(8,2) NULL
+      `,
+      txn`
+        CREATE TABLE IF NOT EXISTS easyparcel_oauth_tokens (
+          config_key TEXT PRIMARY KEY DEFAULT 'default',
+          environment TEXT NOT NULL DEFAULT 'sandbox',
+          client_id TEXT NOT NULL DEFAULT '',
+          redirect_uri TEXT NOT NULL DEFAULT '',
+          access_token_encrypted TEXT NOT NULL DEFAULT '',
+          refresh_token_encrypted TEXT NOT NULL DEFAULT '',
+          token_type TEXT NOT NULL DEFAULT 'Bearer',
+          access_token_expires_at TIMESTAMPTZ,
+          refresh_token_expires_at TIMESTAMPTZ,
+          account_name TEXT NOT NULL DEFAULT '',
+          account_type TEXT NOT NULL DEFAULT '',
+          connected_by TEXT NOT NULL DEFAULT '',
+          connected_at TIMESTAMPTZ,
+          last_refreshed_at TIMESTAMPTZ,
+          last_error TEXT NOT NULL DEFAULT '',
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `,
     ]);
   })().catch((err) => {
     schemaInitPromises.delete(connectionString);

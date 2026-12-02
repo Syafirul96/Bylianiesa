@@ -52,6 +52,10 @@ const nextConfig = {
         source: "/api/payments/bayarcash/callback",
         headers: noStoreHeaders,
       },
+      {
+        source: "/api/admin/easyparcel/:path*",
+        headers: noStoreHeaders,
+      },
     ];
   },
   async rewrites() {

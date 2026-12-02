@@ -8,6 +8,17 @@ import type { BayarcashChannelInfo } from "@/lib/bayarcashChannels";
 import type { CouponEvaluationSuccess } from "@/lib/couponEngine";
 import type { CustomerAddressRecord, CustomerProfile } from "@/lib/customerAuth";
 import { formatSenToMyr } from "@/lib/productEngine";
+
+interface CustomerCourierOption {
+  rateId: string;
+  serviceId: string;
+  serviceName: string;
+  courierId: string;
+  courierName: string;
+  courierLogo: string | null;
+  deliveryEta: string;
+  priceSen: number;
+}
 import {
   MALAYSIA_STATES,
   type ShippingQuoteResult,
@@ -107,7 +118,25 @@ export function CheckoutClient() {
   const [shippingQuote, setShippingQuote] = useState<ShippingQuoteResult | null>(
     null
   );
+  const [shippingProvider, setShippingProvider] = useState<"zone" | "easyparcel">(
+    "zone"
+  );
+  const [courierOptions, setCourierOptions] = useState<CustomerCourierOption[]>([]);
+  const [selectedCourierServiceId, setSelectedCourierServiceId] = useState<
+    string | null
+  >(null);
+  const [quotationId, setQuotationId] = useState<string | null>(null);
+  const [parcelMetrics, setParcelMetrics] = useState<{
+    actualWeightKg: number;
+    volumetricWeightKg: number;
+    chargeableWeightKg: number;
+    widthCm: number;
+    lengthCm: number;
+    heightCm: number;
+  } | null>(null);
+  const [shippingNotice, setShippingNotice] = useState<string | null>(null);
   const [shippingError, setShippingError] = useState<string | null>(null);
+  const [shippingRetryable, setShippingRetryable] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -205,7 +234,13 @@ export function CheckoutClient() {
   // Reset shipping quote and regenerate idempotency key when order payload meaningfully changes
   useEffect(() => {
     setShippingQuote(null);
+    setCourierOptions([]);
+    setSelectedCourierServiceId(null);
+    setQuotationId(null);
+    setParcelMetrics(null);
+    setShippingNotice(null);
     setShippingError(null);
+    setShippingRetryable(false);
     idempotencyKeyRef.current = generateClientIdempotencyKey();
   }, [
     currentSubtotal,
@@ -215,6 +250,23 @@ export function CheckoutClient() {
     selectedChannelId,
     appliedCoupon?.code,
   ]);
+
+  const selectedCourier = useMemo(
+    () =>
+      courierOptions.find((opt) => opt.serviceId === selectedCourierServiceId) ??
+      null,
+    [courierOptions, selectedCourierServiceId]
+  );
+
+  const effectiveShippingSen =
+    shippingProvider === "easyparcel" && selectedCourier
+      ? selectedCourier.priceSen
+      : shippingQuote?.shippingSen ?? 0;
+
+  const hasAuthoritativeShipping =
+    shippingProvider === "easyparcel"
+      ? selectedCourier !== null
+      : shippingQuote !== null;
 
   const handleApplyCoupon = async (overrideCode?: string) => {
     const code = (overrideCode ?? couponInput).trim().toUpperCase();
@@ -272,10 +324,16 @@ export function CheckoutClient() {
     return discount;
   }, [validatedCart]);
 
-  const handleCalculateShipping = async () => {
+  const handleCalculateShipping = async (forceRefresh = false) => {
     setQuotingShipping(true);
     setShippingError(null);
+    setShippingRetryable(false);
+    setShippingNotice(null);
     setShippingQuote(null);
+    setCourierOptions([]);
+    setSelectedCourierServiceId(null);
+    setQuotationId(null);
+    setParcelMetrics(null);
     try {
       const res = await fetch("/api/shipping/quote", {
         method: "POST",
@@ -284,18 +342,32 @@ export function CheckoutClient() {
           state: shippingState || null,
           postcode: shippingPostcode.trim() || null,
           couponCode: appliedCoupon?.code ?? null,
+          forceRefresh,
           items: storedItems,
         }),
         cache: "no-store",
       });
       const payload = (await res.json()) as {
         ok?: boolean;
+        shippingProvider?: "zone" | "easyparcel";
+        quotationId?: string;
         quote?: ShippingQuoteResult;
+        courierOptions?: CustomerCourierOption[];
+        parcel?: {
+          actualWeightKg: number;
+          volumetricWeightKg: number;
+          chargeableWeightKg: number;
+          widthCm: number;
+          lengthCm: number;
+          heightCm: number;
+        };
+        retryable?: boolean;
         error?: string;
         messageMs?: string;
         messageEn?: string;
       };
       if (!res.ok || !payload.ok || !payload.quote) {
+        setShippingRetryable(Boolean(payload.retryable || res.status >= 500));
         setShippingError(
           (lang === "ms" ? payload.messageMs : payload.messageEn) ||
             payload.error ||
@@ -306,11 +378,30 @@ export function CheckoutClient() {
         return;
       }
       setShippingQuote(payload.quote);
+      const provider =
+        payload.shippingProvider === "easyparcel" &&
+        Array.isArray(payload.courierOptions) &&
+        payload.courierOptions.length > 0
+          ? "easyparcel"
+          : "zone";
+      setShippingProvider(provider);
+      if (provider === "easyparcel" && payload.courierOptions) {
+        setCourierOptions(payload.courierOptions);
+        setSelectedCourierServiceId(payload.courierOptions[0].serviceId);
+        setQuotationId(payload.quotationId ?? null);
+        setParcelMetrics(payload.parcel ?? null);
+      } else {
+        setCourierOptions([]);
+        setSelectedCourierServiceId(null);
+        setQuotationId(null);
+        setParcelMetrics(null);
+      }
     } catch {
+      setShippingRetryable(true);
       setShippingError(
         lang === "ms"
-          ? "Ralat rangkaian semasa mengira penghantaran."
-          : "Network error while calculating shipping."
+          ? "Ralat rangkaian semasa mengira penghantaran. Sila cuba semula."
+          : "Network error while calculating shipping. Please retry."
       );
     } finally {
       setQuotingShipping(false);
@@ -338,10 +429,10 @@ export function CheckoutClient() {
     ? lang === "ms"
       ? "Selesaikan semakan troli terlebih dahulu."
       : "Resolve bag items before paying."
-    : !shippingQuote
+    : !hasAuthoritativeShipping
       ? lang === "ms"
-        ? "Sila pilih negeri atau poskod dan tekan Kira Kadar Penghantaran dahulu."
-        : "Select your state or postcode and click Calculate Shipping first."
+        ? "Sila masukkan poskod dan tekan Kira Kadar Penghantaran, kemudian pilih kurier."
+        : "Enter your postcode, click Calculate Shipping, and select a courier first."
       : !bayarcashConfigured || selectedChannelId === null
         ? lang === "ms"
           ? "Pilih saluran pembayaran Bayarcash yang tersedia."
@@ -352,12 +443,12 @@ export function CheckoutClient() {
     hasValidCart &&
     bayarcashConfigured &&
     selectedChannelId !== null &&
-    shippingQuote !== null &&
+    hasAuthoritativeShipping &&
     !submitting;
 
   const activeStep = !hasValidCart
     ? 1
-    : !shippingQuote || !customerName.trim() || !customerEmail.trim()
+    : !hasAuthoritativeShipping || !customerName.trim() || !customerEmail.trim()
       ? 2
       : 3;
 
@@ -387,6 +478,13 @@ export function CheckoutClient() {
           shippingPostcode: shippingPostcode.trim(),
           customerNotes: customerNotes.trim(),
           couponCode: appliedCoupon?.code ?? null,
+          ...(shippingProvider === "easyparcel" && selectedCourier
+            ? {
+                selectedCourierServiceId: selectedCourier.serviceId,
+                expectedShippingSen: selectedCourier.priceSen,
+                quotationId,
+              }
+            : {}),
           paymentChannel: selectedChannelId,
           idempotencyKey: idempotencyKeyRef.current,
         }),
@@ -395,13 +493,37 @@ export function CheckoutClient() {
 
       const payload = (await res.json()) as {
         ok?: boolean;
+        code?: string;
         paymentUrl?: string;
+        quotationId?: string;
+        courierOptions?: CustomerCourierOption[];
         error?: string;
         messageMs?: string;
         messageEn?: string;
       };
 
       if (!res.ok || !payload.ok || !payload.paymentUrl) {
+        if (payload.code === "QUOTATION_EXPIRED") {
+          setShippingQuote(null);
+          setCourierOptions([]);
+          setSelectedCourierServiceId(null);
+          setQuotationId(null);
+        } else if (
+          Array.isArray(payload.courierOptions) &&
+          payload.courierOptions.length > 0
+        ) {
+          setCourierOptions(payload.courierOptions);
+          const matching = payload.courierOptions.find(
+            (c) => c.serviceId === selectedCourierServiceId
+          );
+          setSelectedCourierServiceId(
+            matching ? matching.serviceId : payload.courierOptions[0].serviceId
+          );
+          if (payload.quotationId) {
+            setQuotationId(payload.quotationId);
+          }
+          idempotencyKeyRef.current = generateClientIdempotencyKey();
+        }
         setSubmitError(
           (lang === "ms" ? payload.messageMs : payload.messageEn) ||
             payload.error ||
@@ -777,15 +899,119 @@ export function CheckoutClient() {
                     </button>
 
                     {shippingError && (
-                      <p
+                      <div
                         role="alert"
-                        className="mt-2.5 text-[13px] font-medium text-launch-orange"
+                        className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-launch-orange bg-gallery-white px-3.5 py-2.5 text-[13px] font-medium text-launch-orange"
                       >
-                        {shippingError}
-                      </p>
+                        <span>{shippingError}</span>
+                        {shippingRetryable && (
+                          <button
+                            type="button"
+                            disabled={quotingShipping}
+                            onClick={() => void handleCalculateShipping(true)}
+                            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-ink bg-gallery-white px-4 text-[12px] font-medium text-ink hover:bg-studio-mist"
+                          >
+                            {lang === "ms" ? "Cuba Semula" : "Retry"}
+                          </button>
+                        )}
+                      </div>
                     )}
 
-                    {shippingQuote && (
+                    {shippingNotice && (
+                      <p className="mt-2.5 text-[12px] text-slate">{shippingNotice}</p>
+                    )}
+
+                    {shippingProvider === "easyparcel" && courierOptions.length > 0 ? (
+                      <div className="mt-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                          <p className="font-semibold text-ink">
+                            {lang === "ms"
+                              ? `Pilih Kurier (${courierOptions.length} pilihan tersedia)`
+                              : `Select Courier (${courierOptions.length} available)`}
+                          </p>
+                          {parcelMetrics && (
+                            <p className="tabular-nums text-slate">
+                              {`${parcelMetrics.chargeableWeightKg.toFixed(2)} kg · ${parcelMetrics.lengthCm}x${parcelMetrics.widthCm}x${parcelMetrics.heightCm} cm`}
+                            </p>
+                          )}
+                        </div>
+                        <div
+                          role="radiogroup"
+                          aria-label={
+                            lang === "ms"
+                              ? "Pilihan kurier penghantaran"
+                              : "Available courier options"
+                          }
+                          className="space-y-2.5"
+                        >
+                          {courierOptions.map((opt) => {
+                            const isSelected =
+                              selectedCourierServiceId === opt.serviceId;
+                            return (
+                              <label
+                                key={opt.serviceId}
+                                className={`flex min-h-[56px] cursor-pointer items-start gap-3 rounded-[16px] border p-3.5 transition-colors ${
+                                  isSelected
+                                    ? "border-ink bg-gallery-white"
+                                    : "border-hairline-silver bg-gallery-white/75 hover:border-steel"
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="easyparcel-courier"
+                                  value={opt.serviceId}
+                                  checked={isSelected}
+                                  onChange={() => {
+                                    setSelectedCourierServiceId(opt.serviceId);
+                                    idempotencyKeyRef.current =
+                                      generateClientIdempotencyKey();
+                                  }}
+                                  className="mt-1.5 h-4 w-4 accent-ink"
+                                />
+                                {opt.courierLogo ? (
+                                  <img
+                                    src={opt.courierLogo}
+                                    alt={opt.courierName}
+                                    width={44}
+                                    height={26}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="mt-0.5 h-[26px] w-[44px] shrink-0 rounded-[6px] border border-hairline-silver bg-gallery-white object-contain p-0.5"
+                                  />
+                                ) : (
+                                  <span
+                                    aria-hidden="true"
+                                    className="mt-0.5 inline-flex h-[26px] w-[44px] shrink-0 items-center justify-center rounded-[6px] border border-hairline-silver bg-studio-mist text-[10px] font-semibold uppercase text-ink"
+                                  >
+                                    {opt.courierName.slice(0, 3)}
+                                  </span>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                    <p className="text-[14px] font-semibold text-ink">
+                                      {opt.courierName}
+                                    </p>
+                                    <p className="text-[14px] font-semibold tabular-nums text-ink">
+                                      {formatSenToMyr(opt.priceSen)}
+                                    </p>
+                                  </div>
+                                  <p className="mt-0.5 text-[12px] text-slate">
+                                    {opt.serviceName}
+                                  </p>
+                                  {opt.deliveryEta && (
+                                    <p className="mt-0.5 text-[12px] text-slate">
+                                      {lang === "ms"
+                                        ? `Anggaran penghantaran: ${opt.deliveryEta}`
+                                        : `Estimated delivery: ${opt.deliveryEta}`}
+                                    </p>
+                                  )}
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : shippingQuote ? (
                       <div className="mt-3 rounded-[16px] border border-hairline-silver bg-gallery-white p-4 text-[13px]">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <p className="font-semibold text-ink">
@@ -807,7 +1033,7 @@ export function CheckoutClient() {
                             : shippingQuote.explanationEn}
                         </p>
                       </div>
-                    )}
+                    ) : null}
                   </div>
 
                   <div className="sm:col-span-2">
@@ -1058,21 +1284,26 @@ export function CheckoutClient() {
 
                 <div className="flex justify-between gap-3">
                   <span className="text-slate">
-                    {shippingQuote
+                    {shippingProvider === "easyparcel" && selectedCourier
                       ? lang === "ms"
-                        ? `Penghantaran (${shippingQuote.rateNameMs})`
-                        : `Shipping (${shippingQuote.rateNameEn})`
-                      : lang === "ms"
-                        ? "Penghantaran"
-                        : "Shipping"}
+                        ? `Penghantaran (${selectedCourier.courierName})`
+                        : `Shipping (${selectedCourier.courierName})`
+                      : shippingQuote
+                        ? lang === "ms"
+                          ? `Penghantaran (${shippingQuote.rateNameMs})`
+                          : `Shipping (${shippingQuote.rateNameEn})`
+                        : lang === "ms"
+                          ? "Penghantaran"
+                          : "Shipping"}
                   </span>
                   <span className="shrink-0 font-medium tabular-nums text-ink">
-                    {shippingQuote
-                      ? shippingQuote.freeShippingApplied
+                    {hasAuthoritativeShipping
+                      ? shippingProvider === "zone" &&
+                        shippingQuote?.freeShippingApplied
                         ? lang === "ms"
                           ? "Percuma"
                           : "Free"
-                        : formatSenToMyr(shippingQuote.shippingSen)
+                        : formatSenToMyr(effectiveShippingSen)
                       : lang === "ms"
                         ? "Kira dahulu"
                         : "Calculate first"}
@@ -1089,7 +1320,7 @@ export function CheckoutClient() {
                         0,
                         (validatedCart?.subtotalSen ?? 0) -
                           (appliedCoupon?.discountSen ?? 0)
-                      ) + (shippingQuote?.shippingSen ?? 0)
+                      ) + (hasAuthoritativeShipping ? effectiveShippingSen : 0)
                     )}
                   </span>
                 </div>

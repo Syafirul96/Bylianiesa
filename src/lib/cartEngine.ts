@@ -68,6 +68,10 @@ export interface ValidatedCartLineItem {
   unitPriceSen: number | null;
   compareAtUnitPriceSen: number | null;
   lineSubtotalSen: number;
+  weightKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
   valid: boolean;
   issues: CartItemIssue[];
 }
@@ -509,6 +513,10 @@ export function validateCartAgainstCatalog(
       unitPriceSen,
       compareAtUnitPriceSen,
       lineSubtotalSen,
+      weightKg: product.weightKg ?? null,
+      lengthCm: product.lengthCm ?? null,
+      widthCm: product.widthCm ?? null,
+      heightCm: product.heightCm ?? null,
       valid: lineValid,
       issues,
     });

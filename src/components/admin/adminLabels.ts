@@ -10,6 +10,7 @@ export type AdminSectionId =
   | "transactions"
   | "payment"
   | "shipping"
+  | "easyparcel"
   | "promotions"
   | "website"
   | "media"
@@ -101,9 +102,15 @@ export const ADMIN_LABELS = {
     },
     shipping: {
       group: "Operations",
-      label: "Shipping",
+      label: "Shipping Zones",
       description:
-        "Configure Semenanjung Malaysia and Sabah & Sarawak zones, rates, and free-shipping thresholds.",
+        "Configure fallback Semenanjung Malaysia and Sabah & Sarawak zones, rates, and free-shipping thresholds.",
+    },
+    easyparcel: {
+      group: "Operations",
+      label: "EasyParcel Shipping",
+      description:
+        "Monitor EasyParcel API status and credit balance, book courier shipments for verified paid orders, print AWB labels, and sync tracking.",
     },
     promotions: {
       group: "Operations",

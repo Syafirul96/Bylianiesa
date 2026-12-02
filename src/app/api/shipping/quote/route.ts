@@ -7,8 +7,25 @@ import {
   normalizeCouponCode,
 } from "@/lib/couponEngine";
 import { getDiscountCodeByCode } from "@/lib/couponStorage";
+import {
+  isEasyParcelSenderConfiguredForQuoting,
+  type ParcelItemInput,
+} from "@/lib/easyparcel";
+import {
+  fetchControlledEasyParcelQuotation,
+  getEasyParcelSettings,
+  isEasyParcelProviderReady,
+} from "@/lib/easyparcelStorage";
+import { formatSenToMyr } from "@/lib/productEngine";
 import { consumeRateLimit } from "@/lib/rateLimit";
-import { calculateShippingQuote } from "@/lib/shippingEngine";
+import {
+  calculateShippingQuote,
+  isShippingConfigured,
+  normalizeStateCode,
+  resolveStateFromMalaysiaPostcode,
+  type MalaysiaStateCode,
+  type ShippingQuoteResult,
+} from "@/lib/shippingEngine";
 import { getShippingConfig } from "@/lib/shippingStorage";
 
 const MAX_QUOTE_BODY_BYTES = 100_000;
@@ -62,8 +79,11 @@ export async function POST(req: Request) {
   }
 
   const record = body as Record<string, unknown>;
-  const state = typeof record.state === "string" ? record.state : null;
-  const postcode = typeof record.postcode === "string" ? record.postcode : null;
+  const state = typeof record.state === "string" ? record.state.trim() : null;
+  const postcode = typeof record.postcode === "string" ? record.postcode.trim() : null;
+  const selectedServiceId =
+    typeof record.selectedServiceId === "string" ? record.selectedServiceId.trim() : "";
+  const bypassCache = record.forceRefresh === true;
   const rawCouponCode = normalizeCouponCode(record.couponCode);
   const rawItems = record.items;
 
@@ -82,10 +102,12 @@ export async function POST(req: Request) {
 
   let catalog;
   let shippingConfig;
+  let epSettings;
   try {
-    [catalog, shippingConfig] = await Promise.all([
+    [catalog, shippingConfig, epSettings] = await Promise.all([
       getCatalogProducts({ includeInactive: true, preferPrimary: true }),
       getShippingConfig({ preferPrimary: true }),
+      getEasyParcelSettings(),
     ]);
   } catch {
     return noStoreJson(
@@ -97,7 +119,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // Always recompute cart subtotal authoritatively on the server; never trust client totals.
+  // Always recompute cart subtotal and parcel specs authoritatively on the server.
   const cartResult = validateCartAgainstCatalog(rawItems, catalog);
   if (!cartResult.ok) {
     return noStoreJson({ ok: false, error: cartResult.error }, 400);
@@ -134,6 +156,209 @@ export async function POST(req: Request) {
     cartResult.cart.subtotalSen - discountSen
   );
 
+  // EasyParcel live courier quotation when EasyParcel is enabled and connected/configured.
+  // Never silently falls back to unverified/fixed postage if EasyParcel fails.
+  const epReady = await isEasyParcelProviderReady();
+  const easyparcelActive =
+    epReady && isEasyParcelSenderConfiguredForQuoting(epSettings);
+
+  if (easyparcelActive) {
+    if (!postcode) {
+      if (isShippingConfigured(shippingConfig) && state) {
+        const zoneEstimate = calculateShippingQuote({
+          config: shippingConfig,
+          state,
+          postcode: null,
+          subtotalSen: effectiveSubtotalSen,
+        });
+        if (zoneEstimate.ok) {
+          return noStoreJson(
+            {
+              ok: true,
+              shippingProvider: "zone",
+              quote: zoneEstimate.quote,
+              courierOptions: [],
+              cartSubtotalSen: cartResult.cart.subtotalSen,
+            },
+            200
+          );
+        }
+      }
+      return noStoreJson(
+        {
+          ok: false,
+          code: "POSTCODE_REQUIRED",
+          error: "Enter a 5-digit Malaysian postcode to check live courier shipping rates.",
+          messageMs: "Masukkan poskod 5 digit Malaysia untuk menyemak kadar kurier semasa.",
+          messageEn: "Enter a 5-digit Malaysian postcode to check live courier shipping rates.",
+        },
+        422
+      );
+    }
+
+    const postcodeState = resolveStateFromMalaysiaPostcode(postcode);
+    if (!postcodeState) {
+      return noStoreJson(
+        {
+          ok: false,
+          code: "INVALID_POSTCODE",
+          error: "Invalid or unsupported Malaysian postcode (5 digits, e.g. 40200 or 88000).",
+          messageMs:
+            "Poskod tidak sah atau di luar kawasan penghantaran Malaysia (5 digit, contoh: 40200 atau 88000).",
+          messageEn:
+            "Invalid or unsupported Malaysian postcode (enter a valid 5-digit postcode, e.g. 40200 or 88000).",
+        },
+        422
+      );
+    }
+
+    if (state) {
+      const explicitState = normalizeStateCode(state);
+      if (!explicitState) {
+        return noStoreJson(
+          {
+            ok: false,
+            code: "UNSUPPORTED_DESTINATION",
+            error: "Destination state is not supported.",
+            messageMs: "Negeri destinasi tidak disokong.",
+            messageEn: "Destination state is not supported.",
+          },
+          422
+        );
+      }
+      if (explicitState !== postcodeState) {
+        return noStoreJson(
+          {
+            ok: false,
+            code: "POSTCODE_STATE_MISMATCH",
+            error: `Postcode ${postcode} does not match the selected state.`,
+            messageMs: `Poskod ${postcode} tidak sepadan dengan negeri yang dipilih.`,
+            messageEn: `Postcode ${postcode} does not match the selected state.`,
+          },
+          422
+        );
+      }
+    }
+
+    const parcelItems: ParcelItemInput[] = cartResult.cart.items
+      .filter((item) => item.valid)
+      .map((item) => ({
+        productId: item.productId,
+        nameEn: item.nameEn,
+        quantity: item.quantity,
+        weightKg: item.weightKg ?? null,
+        lengthCm: item.lengthCm ?? null,
+        widthCm: item.widthCm ?? null,
+        heightCm: item.heightCm ?? null,
+      }));
+
+    const epQuoteRes = await fetchControlledEasyParcelQuotation({
+      settings: epSettings,
+      destinationPostcode: postcode,
+      destinationState: postcodeState as MalaysiaStateCode,
+      items: parcelItems,
+      parcelValueSen: effectiveSubtotalSen,
+      bypassCache,
+    });
+
+    if (!epQuoteRes.ok) {
+      const isTimeout = epQuoteRes.code === "EASYPARCEL_TIMEOUT";
+      const isAuthFail = epQuoteRes.status === 401;
+      const isNoCourier =
+        epQuoteRes.code === "NO_COURIER_AVAILABLE" ||
+        epQuoteRes.code === "NO_COURIER_RATES";
+
+      return noStoreJson(
+        {
+          ok: false,
+          code: epQuoteRes.code,
+          retryable: epQuoteRes.retryable,
+          error: epQuoteRes.error,
+          messageMs: isTimeout
+            ? "Semakan kadar kurier mengambil masa terlalu lama. Sila tekan Cuba Semula."
+            : isAuthFail
+              ? "Perkhidmatan kadar kurier tidak tersedia buat masa ini. Sila hubungi pihak studio."
+              : isNoCourier
+                ? "Tiada servis kurier tersedia untuk poskod destinasi ini buat masa ini."
+                : "Gagal mendapatkan kadar penghantaran semasa daripada kurier. Sila cuba semula sebentar lagi.",
+          messageEn: isTimeout
+            ? "Live courier rate lookup timed out. Please click Retry."
+            : isAuthFail
+              ? "Courier rate service is temporarily unavailable. Please contact our support team."
+              : isNoCourier
+                ? "No courier services are currently available for this destination postcode."
+                : "Unable to retrieve live courier shipping rates right now. Please retry shortly.",
+        },
+        epQuoteRes.status
+      );
+    }
+
+    const quotation = epQuoteRes.quotation;
+    const chosen =
+      (selectedServiceId
+        ? quotation.rates.find((r) => r.serviceId === selectedServiceId)
+        : null) ?? quotation.rates[0];
+
+    // Customers see only courier name, service name, price, logo, and ETA (never drop-off/pickup mode).
+    const customerCourierOptions = quotation.rates.map((r) => ({
+      rateId: r.rateId,
+      serviceId: r.serviceId,
+      serviceName: r.serviceName,
+      courierId: r.courierId,
+      courierName: r.courierName,
+      courierLogo: r.courierLogo,
+      deliveryEta: r.deliveryEta,
+      priceSen: r.priceSen,
+    }));
+
+    const quote: ShippingQuoteResult = {
+      zoneId: "easyparcel",
+      zoneNameMs: chosen.courierName,
+      zoneNameEn: chosen.courierName,
+      rateId: chosen.serviceId,
+      rateNameMs: chosen.serviceName,
+      rateNameEn: chosen.serviceName,
+      stateCode: postcodeState,
+      postcode,
+      subtotalSen: effectiveSubtotalSen,
+      baseRateSen: chosen.priceSen,
+      shippingSen: chosen.priceSen,
+      freeShippingApplied: false,
+      freeShippingThresholdSen: null,
+      amountToFreeShippingSen: null,
+      totalWithShippingSen: effectiveSubtotalSen + chosen.priceSen,
+      explanationMs: chosen.deliveryEta
+        ? `${chosen.courierName} (${chosen.serviceName}): ${formatSenToMyr(chosen.priceSen)}. Anggaran tiba: ${chosen.deliveryEta}.`
+        : `${chosen.courierName} (${chosen.serviceName}): ${formatSenToMyr(chosen.priceSen)}.`,
+      explanationEn: chosen.deliveryEta
+        ? `${chosen.courierName} (${chosen.serviceName}): ${formatSenToMyr(chosen.priceSen)}. Estimated delivery: ${chosen.deliveryEta}.`
+        : `${chosen.courierName} (${chosen.serviceName}): ${formatSenToMyr(chosen.priceSen)}.`,
+    };
+
+    return noStoreJson(
+      {
+        ok: true,
+        shippingProvider: "easyparcel",
+        quotationId: quotation.quotationId,
+        quotedAt: quotation.quotedAt,
+        expiresAt: quotation.expiresAt,
+        quote,
+        courierOptions: customerCourierOptions,
+        parcel: {
+          actualWeightKg: quotation.parcel.actualWeightKg,
+          volumetricWeightKg: quotation.parcel.volumetricWeightKg,
+          chargeableWeightKg: quotation.parcel.chargeableWeightKg,
+          lengthCm: quotation.parcel.lengthCm,
+          widthCm: quotation.parcel.widthCm,
+          heightCm: quotation.parcel.heightCm,
+        },
+        cartSubtotalSen: cartResult.cart.subtotalSen,
+      },
+      200
+    );
+  }
+
+  // Existing zone/rate shipping engine (only when EasyParcel is disabled or unconfigured)
   const quoteResult = calculateShippingQuote({
     config: shippingConfig,
     state,
@@ -159,7 +384,9 @@ export async function POST(req: Request) {
   return noStoreJson(
     {
       ok: true,
+      shippingProvider: "zone",
       quote: quoteResult.quote,
+      courierOptions: [],
       cartSubtotalSen: cartResult.cart.subtotalSen,
     },
     200

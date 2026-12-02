@@ -24,6 +24,9 @@ interface OrderStatusPayload {
     shippingSen: number;
     totalSen: number;
     shippingMethodName: string;
+    courierName?: string;
+    trackingNumber?: string;
+    estimatedDelivery?: string;
     paidAt: string | null;
     items: Array<{
       nameMs: string;
@@ -312,6 +315,26 @@ export function CheckoutReturnClient() {
                     {formatSenToMyr(order.totalSen)}
                   </dd>
                 </div>
+                {(order.courierName || order.shippingMethodName) && (
+                  <div>
+                    <dt className="text-[12px] font-medium text-slate">
+                      {lang === "ms" ? "Kurier Penghantaran" : "Shipping Courier"}
+                    </dt>
+                    <dd className="mt-0.5 font-medium text-ink">
+                      {order.courierName || order.shippingMethodName}
+                    </dd>
+                  </div>
+                )}
+                {order.trackingNumber && (
+                  <div>
+                    <dt className="text-[12px] font-medium text-slate">
+                      {lang === "ms" ? "Nombor Tracking / AWB" : "Tracking / AWB"}
+                    </dt>
+                    <dd className="mt-0.5 font-mono font-semibold text-ink">
+                      {order.trackingNumber}
+                    </dd>
+                  </div>
+                )}
               </dl>
 
               {/* Line Items Summary */}

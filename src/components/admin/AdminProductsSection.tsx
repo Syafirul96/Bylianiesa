@@ -1236,6 +1236,182 @@ export function AdminProductsSection({
                   </div>
                 </div>
 
+                {/* Optional Parcel Weight & Dimensions (EasyParcel Live Quoting) */}
+                <div className="rounded-[20px] border border-hairline-silver bg-paper-frost p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <p className="text-[13px] font-semibold text-ink">
+                        Parcel Weight &amp; Dimensions (Optional, EasyParcel)
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-slate">
+                        Used to calculate actual and volumetric shipping weight. Leave blank to use Admin fallback parcel defaults.
+                      </p>
+                    </div>
+                    {(!activeProduct.weightKg ||
+                      !activeProduct.lengthCm ||
+                      !activeProduct.widthCm ||
+                      !activeProduct.heightCm) && (
+                      <span className="rounded-full border border-hairline-silver bg-gallery-white px-2.5 py-0.5 text-[11px] font-medium text-slate">
+                        Using Fallback Defaults
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div>
+                      <label
+                        htmlFor="edit-prod-weight-kg"
+                        className="mb-1.5 block text-[12px] font-medium text-ink"
+                      >
+                        Weight (kg)
+                      </label>
+                      <input
+                        id="edit-prod-weight-kg"
+                        type="number"
+                        min={0.01}
+                        max={200}
+                        step={0.01}
+                        value={
+                          typeof activeProduct.weightKg === "number"
+                            ? activeProduct.weightKg
+                            : ""
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          if (!raw) {
+                            updateProduct({ ...activeProduct, weightKg: null });
+                            return;
+                          }
+                          const parsed = Number(raw);
+                          updateProduct({
+                            ...activeProduct,
+                            weightKg:
+                              Number.isFinite(parsed) && parsed > 0
+                                ? Math.round(parsed * 1000) / 1000
+                                : null,
+                          });
+                        }}
+                        placeholder="Fallback"
+                        className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] tabular-nums text-ink placeholder:text-slate"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="edit-prod-length-cm"
+                        className="mb-1.5 block text-[12px] font-medium text-ink"
+                      >
+                        Length (cm)
+                      </label>
+                      <input
+                        id="edit-prod-length-cm"
+                        type="number"
+                        min={1}
+                        max={200}
+                        step={0.5}
+                        value={
+                          typeof activeProduct.lengthCm === "number"
+                            ? activeProduct.lengthCm
+                            : ""
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          if (!raw) {
+                            updateProduct({ ...activeProduct, lengthCm: null });
+                            return;
+                          }
+                          const parsed = Number(raw);
+                          updateProduct({
+                            ...activeProduct,
+                            lengthCm:
+                              Number.isFinite(parsed) && parsed > 0
+                                ? Math.round(parsed * 100) / 100
+                                : null,
+                          });
+                        }}
+                        placeholder="Fallback"
+                        className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] tabular-nums text-ink placeholder:text-slate"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="edit-prod-width-cm"
+                        className="mb-1.5 block text-[12px] font-medium text-ink"
+                      >
+                        Width (cm)
+                      </label>
+                      <input
+                        id="edit-prod-width-cm"
+                        type="number"
+                        min={1}
+                        max={200}
+                        step={0.5}
+                        value={
+                          typeof activeProduct.widthCm === "number"
+                            ? activeProduct.widthCm
+                            : ""
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          if (!raw) {
+                            updateProduct({ ...activeProduct, widthCm: null });
+                            return;
+                          }
+                          const parsed = Number(raw);
+                          updateProduct({
+                            ...activeProduct,
+                            widthCm:
+                              Number.isFinite(parsed) && parsed > 0
+                                ? Math.round(parsed * 100) / 100
+                                : null,
+                          });
+                        }}
+                        placeholder="Fallback"
+                        className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] tabular-nums text-ink placeholder:text-slate"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="edit-prod-height-cm"
+                        className="mb-1.5 block text-[12px] font-medium text-ink"
+                      >
+                        Height (cm)
+                      </label>
+                      <input
+                        id="edit-prod-height-cm"
+                        type="number"
+                        min={0.5}
+                        max={200}
+                        step={0.5}
+                        value={
+                          typeof activeProduct.heightCm === "number"
+                            ? activeProduct.heightCm
+                            : ""
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          if (!raw) {
+                            updateProduct({ ...activeProduct, heightCm: null });
+                            return;
+                          }
+                          const parsed = Number(raw);
+                          updateProduct({
+                            ...activeProduct,
+                            heightCm:
+                              Number.isFinite(parsed) && parsed > 0
+                                ? Math.round(parsed * 100) / 100
+                                : null,
+                          });
+                        }}
+                        placeholder="Fallback"
+                        className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] tabular-nums text-ink placeholder:text-slate"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 {/* Variants Manager (optional) */}
                 <div className="rounded-[20px] border border-hairline-silver bg-paper-frost p-4 sm:p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
