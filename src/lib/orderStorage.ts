@@ -137,6 +137,7 @@ export interface AdminCustomerSummary {
   lastOrderAt: string;
   recentOrderNumbers: string[];
   hasAccount?: boolean;
+  accountStatus?: "active" | "vip" | "suspended" | null;
   note?: string;
 }
 
@@ -150,18 +151,35 @@ export interface AdminActivityLogRecord {
   createdAt: string;
 }
 
+export interface AdminInventoryAlertItem {
+  productId: string;
+  sku: string;
+  nameEn: string;
+  stockQuantity: number;
+  lowStockThreshold: number;
+  state: "out_of_stock" | "low_stock";
+}
+
 export interface AdminAnalyticsOverview {
   range: string;
   fromIso: string | null;
   toIso: string | null;
   kpis: {
     totalRevenueSen: number;
+    todayRevenueSen: number;
+    monthlyRevenueSen: number;
     totalOrders: number;
     pendingOrders: number;
+    pendingPayments: number;
+    processingOrders: number;
+    shippedOrders: number;
+    completedOrders: number;
+    cancelledOrders: number;
     paidOrders: number;
     failedPayments: number;
     expiredPayments: number;
     totalCustomers: number;
+    activeShipments: number;
     averageOrderValueSen: number;
     paymentSuccessRatePct: number;
   };
@@ -178,6 +196,8 @@ export interface AdminAnalyticsOverview {
     paidOrders: number;
     revenueSen: number;
   }>;
+  inventoryAlerts: AdminInventoryAlertItem[];
+  recentActivities: AdminActivityLogRecord[];
   recentOrders: Array<Omit<OrderRecord, "accessToken">>;
   recentTransactions: PaymentTransactionAdminRecord[];
 }
@@ -698,8 +718,12 @@ export async function applyVerifiedBayarcashTransaction(params: {
   const mappedPayment = mapBayarcashStatusCode(params.statusCode);
   const isSuccess = isBayarcashTransactionSuccessful(params.statusCode);
   const alreadyPaid = order.paymentStatus === "paid";
-  const shouldTransitionToPaid = isSuccess && !alreadyPaid;
+  const isTerminalUnpaid =
+    order.status === "failed" ||
+    order.status === "cancelled" ||
+    order.status === "expired";
 
+  // Never regress a terminal unpaid order back to pending_payment on a stale pending callback
   const nextOrderStatus: OrderLifecycleStatus = alreadyPaid
     ? order.status
     : isSuccess
@@ -708,16 +732,22 @@ export async function applyVerifiedBayarcashTransaction(params: {
         ? "failed"
         : mappedPayment === "cancelled" || mappedPayment === "abandoned"
           ? "cancelled"
-          : "pending_payment";
+          : isTerminalUnpaid
+            ? order.status
+            : "pending_payment";
 
   const nextPaymentStatus: OrderPaymentStatus = alreadyPaid
     ? "paid"
-    : mappedPayment;
+    : isSuccess
+      ? "paid"
+      : isTerminalUnpaid && mappedPayment === "pending"
+        ? order.paymentStatus
+        : mappedPayment;
 
   const merchantReference = (params.merchantReference || "").trim().slice(0, 120);
   const rawJson = JSON.stringify(params.rawPayload);
 
-  await sql.transaction((txn) => {
+  const txResults = await sql.transaction((txn) => {
     const queries = [
       txn`SELECT pg_advisory_xact_lock(72819408)`,
       txn`
@@ -726,7 +756,7 @@ export async function applyVerifiedBayarcashTransaction(params: {
           payment_channel, currency, status_code, status_description, amount_sen,
           verified_checksum, verified_via_api, raw_payload
         ) VALUES (
-          ${order.orderNumber}, 'bayarcash', ${params.transactionId}, ${merchantReference},
+          ${order.orderNumber}, 'bayarcash', ${txId}, ${merchantReference},
           ${params.paymentIntentId ?? order.paymentIntentId},
           ${params.paymentChannel ?? order.paymentChannel}, ${currency}, ${params.statusCode},
           ${params.statusDescription.slice(0, 200)}, ${params.amountSen},
@@ -759,13 +789,38 @@ export async function applyVerifiedBayarcashTransaction(params: {
                 pv.stock_quantity,
                 GREATEST(0, pv.stock_quantity - ${item.quantity}),
                 'order_paid',
-                'Verified Bayarcash settlement',
+                CASE
+                  WHEN pv.stock_quantity < ${item.quantity} THEN 'Verified Bayarcash settlement (oversell shortfall detected)'
+                  ELSE 'Verified Bayarcash settlement'
+                END,
                 ${order.orderNumber},
                 'bayarcash'
               FROM product_variants pv
               INNER JOIN orders o ON o.order_number = ${order.orderNumber}
               WHERE pv.variant_id = ${item.variantId}
                 AND o.stock_deducted = FALSE
+            `
+          );
+          queries.push(
+            txn`
+              INSERT INTO admin_activity_logs (actor, action, target_type, target_id, details)
+              SELECT
+                'bayarcash',
+                'inventory.oversell_alert',
+                'product',
+                pv.product_id,
+                jsonb_build_object(
+                  'orderNumber', ${order.orderNumber}::text,
+                  'variantId', pv.variant_id,
+                  'sku', pv.sku,
+                  'requestedQty', ${item.quantity}::int,
+                  'availableStock', pv.stock_quantity
+                )
+              FROM product_variants pv
+              INNER JOIN orders o ON o.order_number = ${order.orderNumber}
+              WHERE pv.variant_id = ${item.variantId}
+                AND o.stock_deducted = FALSE
+                AND pv.stock_quantity < ${item.quantity}
             `
           );
           queries.push(
@@ -796,13 +851,37 @@ export async function applyVerifiedBayarcashTransaction(params: {
                 p.stock_quantity,
                 GREATEST(0, p.stock_quantity - ${item.quantity}),
                 'order_paid',
-                'Verified Bayarcash settlement',
+                CASE
+                  WHEN p.stock_quantity < ${item.quantity} THEN 'Verified Bayarcash settlement (oversell shortfall detected)'
+                  ELSE 'Verified Bayarcash settlement'
+                END,
                 ${order.orderNumber},
                 'bayarcash'
               FROM products p
               INNER JOIN orders o ON o.order_number = ${order.orderNumber}
               WHERE p.id = ${item.productId}
                 AND o.stock_deducted = FALSE
+            `
+          );
+          queries.push(
+            txn`
+              INSERT INTO admin_activity_logs (actor, action, target_type, target_id, details)
+              SELECT
+                'bayarcash',
+                'inventory.oversell_alert',
+                'product',
+                p.id,
+                jsonb_build_object(
+                  'orderNumber', ${order.orderNumber}::text,
+                  'sku', p.sku,
+                  'requestedQty', ${item.quantity}::int,
+                  'availableStock', p.stock_quantity
+                )
+              FROM products p
+              INNER JOIN orders o ON o.order_number = ${order.orderNumber}
+              WHERE p.id = ${item.productId}
+                AND o.stock_deducted = FALSE
+                AND p.stock_quantity < ${item.quantity}
             `
           );
           queries.push(
@@ -849,23 +928,45 @@ export async function applyVerifiedBayarcashTransaction(params: {
       }
     }
 
+    // Atomically read prior payment_status and update in one statement inside the advisory lock
+    // so concurrent callbacks/polls cannot both see transitionedToPaid = true.
     queries.push(
       txn`
+        WITH prev AS (
+          SELECT payment_status AS prev_payment_status
+          FROM orders
+          WHERE order_number = ${order.orderNumber}
+        )
         UPDATE orders
-        SET status = CASE WHEN payment_status = 'paid' THEN status ELSE ${nextOrderStatus} END,
-            payment_status = CASE WHEN payment_status = 'paid' THEN 'paid' ELSE ${nextPaymentStatus} END,
-            payment_transaction_id = ${params.transactionId},
-            paid_at = CASE WHEN ${isSuccess} AND paid_at IS NULL THEN NOW() ELSE paid_at END,
-            stock_deducted = CASE WHEN ${isSuccess} THEN TRUE ELSE stock_deducted END,
+        SET status = CASE WHEN orders.payment_status = 'paid' THEN orders.status ELSE ${nextOrderStatus} END,
+            payment_status = CASE WHEN orders.payment_status = 'paid' THEN 'paid' ELSE ${nextPaymentStatus} END,
+            payment_transaction_id = CASE
+              WHEN orders.payment_status = 'paid' AND orders.payment_transaction_id IS NOT NULL AND NOT ${isSuccess}
+                THEN orders.payment_transaction_id
+              ELSE ${txId}
+            END,
+            paid_at = CASE WHEN ${isSuccess} AND orders.paid_at IS NULL THEN NOW() ELSE orders.paid_at END,
+            stock_deducted = CASE WHEN ${isSuccess} THEN TRUE ELSE orders.stock_deducted END,
             updated_at = NOW()
-        WHERE order_number = ${order.orderNumber}
+        FROM prev
+        WHERE orders.order_number = ${order.orderNumber}
+        RETURNING prev.prev_payment_status, orders.payment_status AS new_payment_status
       `
     );
 
     return queries;
   });
 
-  if (shouldTransitionToPaid) {
+  const lastResult = txResults[txResults.length - 1] as Array<{
+    prev_payment_status?: string;
+    new_payment_status?: string;
+  }>;
+  const atomicTransitionedToPaid =
+    isSuccess &&
+    lastResult?.[0]?.prev_payment_status !== "paid" &&
+    lastResult?.[0]?.new_payment_status === "paid";
+
+  if (atomicTransitionedToPaid) {
     await invalidateCatalogCache();
   }
 
@@ -873,7 +974,7 @@ export async function applyVerifiedBayarcashTransaction(params: {
   return {
     ok: true,
     order: updated,
-    transitionedToPaid: shouldTransitionToPaid,
+    transitionedToPaid: atomicTransitionedToPaid,
   };
 }
 
@@ -884,6 +985,26 @@ const ALLOWED_ADMIN_FULFILLMENT_STATUSES = new Set<OrderLifecycleStatus>([
   "cancelled",
   "refunded",
 ]);
+
+const ORDER_STATUS_TRANSITION_MAP: Record<OrderLifecycleStatus, ReadonlySet<OrderLifecycleStatus>> = {
+  pending_payment: new Set(["cancelled"]),
+  failed: new Set(["cancelled"]),
+  expired: new Set(["cancelled"]),
+  paid: new Set(["processing", "shipped", "completed", "cancelled", "refunded"]),
+  processing: new Set(["processing", "shipped", "completed", "cancelled", "refunded"]),
+  shipped: new Set(["shipped", "completed", "refunded"]),
+  completed: new Set(["completed", "refunded"]),
+  cancelled: new Set(["cancelled"]),
+  refunded: new Set(["refunded"]),
+};
+
+export function isValidOrderStatusTransition(
+  currentStatus: OrderLifecycleStatus,
+  nextStatus: OrderLifecycleStatus
+): boolean {
+  const allowed = ORDER_STATUS_TRANSITION_MAP[currentStatus];
+  return Boolean(allowed && allowed.has(nextStatus));
+}
 
 export async function updateOrderFulfillmentStatus(
   orderNumber: string,
@@ -917,6 +1038,14 @@ export async function updateOrderFulfillmentStatus(
       ok: false,
       error:
         "Cannot fulfill or refund an order that has not been verified as PAID via Bayarcash.",
+      status: 422,
+    };
+  }
+
+  if (!isValidOrderStatusTransition(existing.status, nextStatus)) {
+    return {
+      ok: false,
+      error: `Invalid order status transition from '${existing.status}' to '${nextStatus}'.`,
       status: 422,
     };
   }
@@ -1083,17 +1212,32 @@ export async function findVerifiedOrderForTracking(
   const order = await getOrderByNumber(orderNumber);
   if (!order) return null;
 
+  const normalizeMalaysiaNationalPhone = (raw: string): string => {
+    const digits = normalizePhoneDigits(raw);
+    if (digits.startsWith("60") && digits.length >= 10) return digits.slice(2);
+    if (digits.startsWith("0") && digits.length >= 9) return digits.slice(1);
+    return digits;
+  };
+  const safeEqual = (a: string, b: string): boolean => {
+    if (!a || !b) return false;
+    const ha = crypto.createHash("sha256").update(a, "utf8").digest();
+    const hb = crypto.createHash("sha256").update(b, "utf8").digest();
+    return crypto.timingSafeEqual(ha, hb);
+  };
+
   const emailMatch =
     verification.includes("@") &&
-    verification.toLowerCase() === order.customerEmail.trim().toLowerCase();
+    safeEqual(
+      verification.toLowerCase(),
+      order.customerEmail.trim().toLowerCase()
+    );
 
-  const inputDigits = normalizePhoneDigits(verification);
-  const storedDigits = normalizePhoneDigits(order.customerPhone);
+  const inputNorm = normalizeMalaysiaNationalPhone(verification);
+  const storedNorm = normalizeMalaysiaNationalPhone(order.customerPhone);
   const phoneMatch =
-    inputDigits.length >= 8 &&
-    storedDigits.length >= 8 &&
-    (inputDigits === storedDigits ||
-      storedDigits.endsWith(inputDigits.slice(-8)));
+    inputNorm.length >= 8 &&
+    storedNorm.length >= 8 &&
+    safeEqual(inputNorm, storedNorm);
 
   if (!emailMatch && !phoneMatch) {
     return null;
@@ -1268,16 +1412,20 @@ export async function listAdminCustomers(
     try {
       const sql = await ensureNeonSchema(neonUrl);
       const [regRows, noteRows] = (await Promise.all([
-        sql`SELECT email, full_name, phone, created_at FROM customers ORDER BY created_at DESC LIMIT 250`,
+        sql`SELECT email, full_name, phone, COALESCE(status, 'active') AS status, created_at FROM customers ORDER BY created_at DESC LIMIT 500`,
         sql`SELECT customer_email, note FROM customer_notes`,
       ])) as [Record<string, unknown>[], Record<string, unknown>[]];
 
       for (const r of regRows) {
         const key = String(r.email || "").trim().toLowerCase();
         if (!key) continue;
+        const rawStatus = String(r.status || "active").toLowerCase();
+        const accountStatus: "active" | "vip" | "suspended" =
+          rawStatus === "vip" || rawStatus === "suspended" ? rawStatus : "active";
         const existing = byEmail.get(key);
         if (existing) {
           existing.hasAccount = true;
+          existing.accountStatus = accountStatus;
           if (!existing.customerPhone && typeof r.phone === "string") {
             existing.customerPhone = r.phone;
           }
@@ -1294,6 +1442,7 @@ export async function listAdminCustomers(
             lastOrderAt: parseNeonTimestamp(r.created_at) ?? new Date().toISOString(),
             recentOrderNumbers: [],
             hasAccount: true,
+            accountStatus,
             note: "",
           });
         }
@@ -1330,34 +1479,55 @@ function resolveDateRangeBounds(
   fromParam?: string | null,
   toParam?: string | null
 ): { fromIso: string | null; toIso: string | null } {
-  const now = new Date();
+  const nowMs = Date.now();
+  const mytNow = new Date(nowMs + 8 * 60 * 60 * 1000);
+  const mytTodayStr = mytNow.toISOString().slice(0, 10);
+  const mytMonthPrefix = mytTodayStr.slice(0, 7);
+
   if (range === "today") {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    return { fromIso: start.toISOString(), toIso: now.toISOString() };
+    return {
+      fromIso: new Date(`${mytTodayStr}T00:00:00.000+08:00`).toISOString(),
+      toIso: new Date(nowMs).toISOString(),
+    };
   }
   if (range === "7d") {
+    const startDate = new Date(mytNow.getTime() - 6 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     return {
-      fromIso: new Date(now.getTime() - 7 * 86400_000).toISOString(),
-      toIso: now.toISOString(),
+      fromIso: new Date(`${startDate}T00:00:00.000+08:00`).toISOString(),
+      toIso: new Date(nowMs).toISOString(),
     };
   }
   if (range === "30d") {
+    const startDate = new Date(mytNow.getTime() - 29 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     return {
-      fromIso: new Date(now.getTime() - 30 * 86400_000).toISOString(),
-      toIso: now.toISOString(),
+      fromIso: new Date(`${startDate}T00:00:00.000+08:00`).toISOString(),
+      toIso: new Date(nowMs).toISOString(),
     };
   }
   if (range === "month") {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    return { fromIso: start.toISOString(), toIso: now.toISOString() };
+    return {
+      fromIso: new Date(`${mytMonthPrefix}-01T00:00:00.000+08:00`).toISOString(),
+      toIso: new Date(nowMs).toISOString(),
+    };
   }
   if (range === "custom") {
-    const fromParsed = fromParam && !Number.isNaN(Date.parse(fromParam)) ? new Date(fromParam).toISOString() : null;
-    const toParsed =
-      toParam && !Number.isNaN(Date.parse(toParam))
-        ? new Date(new Date(toParam).getTime() + 86399_000).toISOString()
-        : null;
-    return { fromIso: fromParsed, toIso: toParsed };
+    const fromIso =
+      fromParam && /^\d{4}-\d{2}-\d{2}$/.test(fromParam)
+        ? new Date(`${fromParam}T00:00:00.000+08:00`).toISOString()
+        : fromParam && !Number.isNaN(Date.parse(fromParam))
+          ? new Date(fromParam).toISOString()
+          : null;
+    const toIso =
+      toParam && /^\d{4}-\d{2}-\d{2}$/.test(toParam)
+        ? new Date(`${toParam}T23:59:59.999+08:00`).toISOString()
+        : toParam && !Number.isNaN(Date.parse(toParam))
+          ? new Date(new Date(toParam).getTime() + 86399_000).toISOString()
+          : null;
+    return { fromIso, toIso };
   }
   return { fromIso: null, toIso: null };
 }
@@ -1370,10 +1540,169 @@ export async function getAdminAnalyticsOverview(params?: {
   const range = params?.range || "30d";
   const { fromIso, toIso } = resolveDateRangeBounds(range, params?.from, params?.to);
 
-  const [allOrders, allTransactions] = await Promise.all([
-    listOrdersForAdmin(250),
-    listPaymentTransactionsForAdmin({ limit: 150 }),
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) {
+    return {
+      range,
+      fromIso,
+      toIso,
+      kpis: {
+        totalRevenueSen: 0,
+        todayRevenueSen: 0,
+        monthlyRevenueSen: 0,
+        totalOrders: 0,
+        pendingOrders: 0,
+        pendingPayments: 0,
+        processingOrders: 0,
+        shippedOrders: 0,
+        completedOrders: 0,
+        cancelledOrders: 0,
+        paidOrders: 0,
+        failedPayments: 0,
+        expiredPayments: 0,
+        totalCustomers: 0,
+        activeShipments: 0,
+        averageOrderValueSen: 0,
+        paymentSuccessRatePct: 0,
+      },
+      bestSellingProducts: [],
+      dailyTrends: [],
+      inventoryAlerts: [],
+      recentActivities: [],
+      recentOrders: [],
+      recentTransactions: [],
+    };
+  }
+
+  const sql = await ensureNeonSchema(neonUrl);
+  const mytNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const mytTodayStartIso = new Date(`${mytNow.toISOString().slice(0, 10)}T00:00:00.000+08:00`).toISOString();
+  const mytMonthStartIso = new Date(`${mytNow.toISOString().slice(0, 7)}-01T00:00:00.000+08:00`).toISOString();
+  const effectiveFrom = fromIso ?? "1970-01-01T00:00:00.000Z";
+  const effectiveTo = toIso ?? "2999-12-31T23:59:59.999Z";
+
+  const [
+    kpiRows,
+    periodSalesRows,
+    bestSellingRows,
+    dailyRows,
+    shipmentCountRows,
+    inventoryAlertRows,
+    recentOrdersAll,
+    recentTxAll,
+    recentActivities,
+  ] = await Promise.all([
+    sql`
+      SELECT
+        COUNT(*)::int AS total_orders,
+        COALESCE(SUM(total_sen) FILTER (WHERE payment_status = 'paid'), 0)::bigint AS total_revenue_sen,
+        COUNT(*) FILTER (WHERE payment_status = 'paid')::int AS paid_orders,
+        COUNT(*) FILTER (WHERE payment_status IN ('unpaid', 'pending'))::int AS pending_payments,
+        COUNT(*) FILTER (WHERE status = 'pending_payment')::int AS pending_orders,
+        COUNT(*) FILTER (WHERE status = 'processing')::int AS processing_orders,
+        COUNT(*) FILTER (WHERE status = 'shipped')::int AS shipped_orders,
+        COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_orders,
+        COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_orders,
+        COUNT(*) FILTER (WHERE payment_status IN ('failed', 'cancelled', 'abandoned'))::int AS failed_payments,
+        COUNT(*) FILTER (WHERE payment_status = 'expired')::int AS expired_payments,
+        COUNT(DISTINCT LOWER(customer_email))::int AS range_customers
+      FROM orders
+      WHERE created_at >= ${effectiveFrom}::timestamptz
+        AND created_at <= ${effectiveTo}::timestamptz
+    ` as Promise<Array<Record<string, unknown>>>,
+    sql`
+      SELECT
+        COALESCE(SUM(total_sen) FILTER (WHERE payment_status = 'paid' AND created_at >= ${mytTodayStartIso}::timestamptz), 0)::bigint AS today_revenue_sen,
+        COALESCE(SUM(total_sen) FILTER (WHERE payment_status = 'paid' AND created_at >= ${mytMonthStartIso}::timestamptz), 0)::bigint AS monthly_revenue_sen,
+        (
+          SELECT COUNT(DISTINCT email_key)::int FROM (
+            SELECT LOWER(customer_email) AS email_key FROM orders
+            UNION
+            SELECT LOWER(email) AS email_key FROM customers
+          ) combined_customers
+        ) AS all_customers
+      FROM orders
+    ` as Promise<Array<Record<string, unknown>>>,
+    sql`
+      SELECT
+        oi.product_id,
+        MAX(oi.name_en) AS name_en,
+        MAX(oi.sku) AS sku,
+        COALESCE(SUM(oi.quantity), 0)::int AS units_sold,
+        COALESCE(SUM(oi.line_total_sen), 0)::bigint AS revenue_sen
+      FROM order_items oi
+      INNER JOIN orders o ON o.order_number = oi.order_number
+      WHERE o.payment_status = 'paid'
+        AND o.created_at >= ${effectiveFrom}::timestamptz
+        AND o.created_at <= ${effectiveTo}::timestamptz
+      GROUP BY oi.product_id
+      ORDER BY units_sold DESC, revenue_sen DESC
+      LIMIT 8
+    ` as Promise<Array<Record<string, unknown>>>,
+    sql`
+      SELECT
+        TO_CHAR(created_at AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD') AS day,
+        COUNT(*)::int AS orders,
+        COUNT(*) FILTER (WHERE payment_status = 'paid')::int AS paid_orders,
+        COALESCE(SUM(total_sen) FILTER (WHERE payment_status = 'paid'), 0)::bigint AS revenue_sen
+      FROM orders
+      WHERE created_at >= ${effectiveFrom}::timestamptz
+        AND created_at <= ${effectiveTo}::timestamptz
+      GROUP BY 1
+      ORDER BY 1 ASC
+    ` as Promise<Array<Record<string, unknown>>>,
+    sql`
+      SELECT COUNT(*)::int AS active_shipments
+      FROM easyparcel_shipments
+      WHERE shipment_status IN ('pending', 'booking_in_progress', 'submitted', 'booked', 'collected', 'in_transit')
+    ` as Promise<Array<Record<string, unknown>>>,
+    sql`
+      SELECT
+        p.id AS product_id,
+        p.sku,
+        p.name_en,
+        p.stock_quantity,
+        p.low_stock_threshold,
+        COALESCE(
+          (SELECT SUM(pv.stock_quantity)::int FROM product_variants pv WHERE pv.product_id = p.id AND pv.active = TRUE),
+          -1
+        ) AS variant_stock_total
+      FROM products p
+      WHERE p.archived_at IS NULL AND p.status = 'active'
+      ORDER BY p.stock_quantity ASC
+    ` as Promise<Array<Record<string, unknown>>>,
+    listOrdersForAdmin(25),
+    listPaymentTransactionsForAdmin({ limit: 25 }),
+    listAdminActivityLogs(8),
   ]);
+
+  const kpi = kpiRows[0] ?? {};
+  const period = periodSalesRows[0] ?? {};
+  const totalRevenueSen = Number(kpi.total_revenue_sen) || 0;
+  const totalOrders = Number(kpi.total_orders) || 0;
+  const paidOrders = Number(kpi.paid_orders) || 0;
+  const averageOrderValueSen =
+    paidOrders > 0 ? Math.round(totalRevenueSen / paidOrders) : 0;
+  const paymentSuccessRatePct =
+    totalOrders > 0 ? Math.round((paidOrders * 1000) / totalOrders) / 10 : 0;
+
+  const inventoryAlerts: AdminInventoryAlertItem[] = [];
+  for (const r of inventoryAlertRows) {
+    const variantTotal = Number(r.variant_stock_total);
+    const effectiveStock = variantTotal >= 0 ? variantTotal : Number(r.stock_quantity) || 0;
+    const threshold = Number(r.low_stock_threshold) || 5;
+    if (effectiveStock <= threshold) {
+      inventoryAlerts.push({
+        productId: String(r.product_id || ""),
+        sku: String(r.sku || ""),
+        nameEn: String(r.name_en || ""),
+        stockQuantity: effectiveStock,
+        lowStockThreshold: threshold,
+        state: effectiveStock <= 0 ? "out_of_stock" : "low_stock",
+      });
+    }
+  }
+  inventoryAlerts.sort((a, b) => a.stockQuantity - b.stockQuantity);
 
   const inRange = (iso: string) => {
     if (fromIso && iso < fromIso) return false;
@@ -1381,91 +1710,17 @@ export async function getAdminAnalyticsOverview(params?: {
     return true;
   };
 
-  const filteredOrders = allOrders.filter((o) => inRange(o.createdAt));
-  const filteredTransactions = allTransactions.filter((t) => inRange(t.createdAt));
-
-  let totalRevenueSen = 0;
-  let pendingOrders = 0;
-  let paidOrders = 0;
-  let failedPayments = 0;
-  let expiredPayments = 0;
-  const customerEmails = new Set<string>();
-  const productPerf = new Map<
-    string,
-    { productId: string; nameEn: string; sku: string; unitsSold: number; revenueSen: number }
-  >();
-  const dailyMap = new Map<
-    string,
-    { day: string; orders: number; paidOrders: number; revenueSen: number }
-  >();
-
-  for (const order of filteredOrders) {
-    customerEmails.add(order.customerEmail.toLowerCase());
-    const dayKey = order.createdAt.slice(0, 10);
-    const dayBucket = dailyMap.get(dayKey) ?? {
-      day: dayKey,
-      orders: 0,
-      paidOrders: 0,
-      revenueSen: 0,
-    };
-    dayBucket.orders += 1;
-
-    if (order.paymentStatus === "paid") {
-      paidOrders += 1;
-      totalRevenueSen += order.totalSen;
-      dayBucket.paidOrders += 1;
-      dayBucket.revenueSen += order.totalSen;
-
-      for (const item of order.items) {
-        const prev = productPerf.get(item.productId);
-        if (!prev) {
-          productPerf.set(item.productId, {
-            productId: item.productId,
-            nameEn: item.nameEn,
-            sku: item.sku,
-            unitsSold: item.quantity,
-            revenueSen: item.lineTotalSen,
-          });
-        } else {
-          prev.unitsSold += item.quantity;
-          prev.revenueSen += item.lineTotalSen;
-        }
-      }
-    } else if (order.paymentStatus === "expired") {
-      expiredPayments += 1;
-    } else if (
-      order.paymentStatus === "failed" ||
-      order.paymentStatus === "cancelled" ||
-      order.paymentStatus === "abandoned"
-    ) {
-      failedPayments += 1;
-    } else {
-      pendingOrders += 1;
-    }
-
-    dailyMap.set(dayKey, dayBucket);
-  }
-
-  const totalOrders = filteredOrders.length;
-  const averageOrderValueSen =
-    paidOrders > 0 ? Math.round(totalRevenueSen / paidOrders) : 0;
-  const paymentSuccessRatePct =
-    totalOrders > 0 ? Math.round((paidOrders * 1000) / totalOrders) / 10 : 0;
-
-  const bestSellingProducts = Array.from(productPerf.values())
-    .sort((a, b) => b.unitsSold - a.unitsSold || b.revenueSen - a.revenueSen)
-    .slice(0, 8);
-
-  const dailyTrends = Array.from(dailyMap.values()).sort((a, b) =>
-    a.day.localeCompare(b.day)
-  );
-
-  const recentOrders = filteredOrders
+  const recentOrders = recentOrdersAll
+    .filter((o) => inRange(o.createdAt))
     .slice(0, 8)
     .map(({ accessToken: _t, ...rest }) => {
       void _t;
       return rest;
     });
+
+  const recentTransactions = recentTxAll
+    .filter((t) => inRange(t.createdAt))
+    .slice(0, 8);
 
   return {
     range,
@@ -1473,19 +1728,40 @@ export async function getAdminAnalyticsOverview(params?: {
     toIso,
     kpis: {
       totalRevenueSen,
+      todayRevenueSen: Number(period.today_revenue_sen) || 0,
+      monthlyRevenueSen: Number(period.monthly_revenue_sen) || 0,
       totalOrders,
-      pendingOrders,
+      pendingOrders: Number(kpi.pending_orders) || 0,
+      pendingPayments: Number(kpi.pending_payments) || 0,
+      processingOrders: Number(kpi.processing_orders) || 0,
+      shippedOrders: Number(kpi.shipped_orders) || 0,
+      completedOrders: Number(kpi.completed_orders) || 0,
+      cancelledOrders: Number(kpi.cancelled_orders) || 0,
       paidOrders,
-      failedPayments,
-      expiredPayments,
-      totalCustomers: customerEmails.size,
+      failedPayments: Number(kpi.failed_payments) || 0,
+      expiredPayments: Number(kpi.expired_payments) || 0,
+      totalCustomers: Number(period.all_customers) || Number(kpi.range_customers) || 0,
+      activeShipments: Number(shipmentCountRows[0]?.active_shipments) || 0,
       averageOrderValueSen,
       paymentSuccessRatePct,
     },
-    bestSellingProducts,
-    dailyTrends,
+    bestSellingProducts: bestSellingRows.map((r) => ({
+      productId: String(r.product_id || ""),
+      nameEn: String(r.name_en || ""),
+      sku: String(r.sku || ""),
+      unitsSold: Number(r.units_sold) || 0,
+      revenueSen: Number(r.revenue_sen) || 0,
+    })),
+    dailyTrends: dailyRows.map((r) => ({
+      day: String(r.day || ""),
+      orders: Number(r.orders) || 0,
+      paidOrders: Number(r.paid_orders) || 0,
+      revenueSen: Number(r.revenue_sen) || 0,
+    })),
+    inventoryAlerts: inventoryAlerts.slice(0, 10),
+    recentActivities,
     recentOrders,
-    recentTransactions: filteredTransactions.slice(0, 8),
+    recentTransactions,
   };
 }
 

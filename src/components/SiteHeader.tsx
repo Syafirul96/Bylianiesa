@@ -137,6 +137,7 @@ export function SiteHeader() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [headerQuery, setHeaderQuery] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchTriggerRef = useRef<HTMLButtonElement>(null);
   const mobilePanelRef = useRef<HTMLDivElement>(null);
   const firstMobileLinkRef = useRef<HTMLAnchorElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -177,6 +178,7 @@ export function SiteHeader() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSearchOpen(false);
+        searchTriggerRef.current?.focus();
       }
     };
     document.addEventListener("keydown", onKeyDown);
@@ -322,6 +324,7 @@ export function SiteHeader() {
 
           <div className="hidden items-center gap-1 lg:flex xl:gap-1.5">
             <button
+              ref={searchTriggerRef}
               type="button"
               onClick={() => setSearchOpen((prev) => !prev)}
               aria-expanded={searchOpen}

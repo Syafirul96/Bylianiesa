@@ -1,28 +1,35 @@
 export type AdminSectionId =
   | "overview"
   | "analytics"
-  | "health"
+  | "orders"
   | "products"
   | "categories"
   | "inventory"
-  | "orders"
   | "customers"
   | "transactions"
   | "payment"
-  | "shipping"
   | "easyparcel"
+  | "shipping"
   | "promotions"
   | "website"
   | "media"
+  | "reports-sales"
+  | "reports-orders"
+  | "reports-inventory"
+  | "reports-payments"
+  | "reports-shipping"
+  | "health"
   | "users"
   | "activity"
+  | "settings"
+  | "maintenance"
   | "backup";
 
 export const ADMIN_LABELS = {
-  brandTitle: "Admin Panel",
+  brandTitle: "Admin Control Center",
   skipToContent: "Skip to admin workspace",
   autoSyncNotice:
-    "Admin Panel runs in English. Storefront copy changes are auto-synced into both Bahasa Melayu and English on save.",
+    "Admin Control Center runs in English. Storefront copy changes are auto-synced into both Bahasa Melayu and English on save.",
   viewStorefront: "View Site",
   logout: "Sign Out",
   saveChanges: "Save Changes",
@@ -35,8 +42,10 @@ export const ADMIN_LABELS = {
     overview: "Overview",
     commerce: "Commerce",
     payments: "Payments",
-    operations: "Operations",
+    shipping: "Shipping",
+    marketing: "Marketing",
     content: "Content",
+    reports: "Reports",
     system: "System",
   },
   sections: {
@@ -44,7 +53,7 @@ export const ADMIN_LABELS = {
       group: "Overview",
       label: "Dashboard",
       description:
-        "Real-time revenue, orders, payment health, best sellers, and recent Bayarcash transactions.",
+        "Real-time sales, order lifecycle counts, inventory alerts, best sellers, and recent activities.",
     },
     analytics: {
       group: "Overview",
@@ -52,17 +61,17 @@ export const ADMIN_LABELS = {
       description:
         "Verified revenue trends, average order value, payment success rate, and product performance.",
     },
-    health: {
-      group: "Overview",
-      label: "System Health",
+    orders: {
+      group: "Commerce",
+      label: "Orders",
       description:
-        "Live connectivity and row-count diagnostics for Neon PostgreSQL, Upstash Redis, Bayarcash, and storefront services.",
+        "Search and filter orders, inspect custom options and customer notes, and manage verified fulfillment.",
     },
     products: {
       group: "Commerce",
       label: "Products",
       description:
-        "Add, edit, archive, and manage pricing, variants, images, and badges across the catalog.",
+        "Create, edit, archive, and manage pricing, variants, custom options, parcel dimensions, and images.",
     },
     categories: {
       group: "Commerce",
@@ -74,19 +83,13 @@ export const ADMIN_LABELS = {
       group: "Commerce",
       label: "Inventory",
       description:
-        "Monitor product and variant stock levels, low-stock alerts, and out-of-stock SKUs.",
-    },
-    orders: {
-      group: "Commerce",
-      label: "Orders",
-      description:
-        "Search and filter orders, inspect timelines, and manage fulfillment for verified paid orders.",
+        "Transactional stock in, stock out, and stock count adjustments with immutable movement logs.",
     },
     customers: {
       group: "Commerce",
       label: "Customers",
       description:
-        "Role-protected customer directory aggregated from Neon PostgreSQL order history.",
+        "Role-protected customer directory, order history summary, account status, and internal notes.",
     },
     transactions: {
       group: "Payments",
@@ -96,55 +99,103 @@ export const ADMIN_LABELS = {
     },
     payment: {
       group: "Payments",
-      label: "Payment Settings",
+      label: "Reconciliation & Gateway",
       description:
-        "Bayarcash API v3 configuration status, merchant-approved channels, and callback security.",
+        "Bayarcash API v3 configuration status, merchant-approved channels, and callback verification rules.",
+    },
+    easyparcel: {
+      group: "Shipping",
+      label: "EasyParcel & Shipments",
+      description:
+        "OAuth 2.0 connection, live quotations, shipment bookings, AWB labels, tracking sync, and cancellations.",
     },
     shipping: {
-      group: "Operations",
+      group: "Shipping",
       label: "Shipping Zones",
       description:
         "Configure fallback Semenanjung Malaysia and Sabah & Sarawak zones, rates, and free-shipping thresholds.",
     },
-    easyparcel: {
-      group: "Operations",
-      label: "EasyParcel Shipping",
-      description:
-        "Monitor EasyParcel API status and credit balance, book courier shipments for verified paid orders, print AWB labels, and sync tracking.",
-    },
     promotions: {
-      group: "Operations",
+      group: "Marketing",
       label: "Promotions & Coupons",
       description:
-        "Manage discount codes, promotional MYR pricing, and compare-at discount percentages across products.",
+        "Create and manage server-validated coupons, usage limits, validity dates, and product sale pricing.",
     },
     website: {
       group: "Content",
-      label: "CMS & Pages",
+      label: "Homepage & CMS Pages",
       description:
-        "Edit Home & SEO content, storefront banners, WhatsApp support, and Contact social channels.",
+        "Edit homepage copy, SEO metadata, customer service contact channels, and storefront content.",
     },
     media: {
       group: "Content",
       label: "Media Library",
       description:
-        "Upload verified JPG, PNG, or WebP images and manage studio photography URLs across the storefront.",
+        "Upload verified JPG, PNG, or WebP images and manage studio photography across the storefront.",
+    },
+    "reports-sales": {
+      group: "Reports",
+      label: "Sales Report",
+      description:
+        "Daily verified revenue, discounts, shipping collected, and CSV export in Malaysia Time (UTC+8).",
+    },
+    "reports-orders": {
+      group: "Reports",
+      label: "Orders Report",
+      description:
+        "Date-filtered order summary with payment status, courier tracking, and CSV export.",
+    },
+    "reports-inventory": {
+      group: "Reports",
+      label: "Inventory Report",
+      description:
+        "Current stock levels, low-stock and out-of-stock SKUs across all active products with CSV export.",
+    },
+    "reports-payments": {
+      group: "Reports",
+      label: "Payments Report",
+      description:
+        "Bayarcash settlement log with HMAC/API verification proof and CSV export.",
+    },
+    "reports-shipping": {
+      group: "Reports",
+      label: "Shipping Report",
+      description:
+        "EasyParcel shipment bookings, courier costs, AWB references, and delivery status with CSV export.",
+    },
+    health: {
+      group: "System",
+      label: "Infrastructure Health",
+      description:
+        "Independent health monitoring for Vercel, Neon PostgreSQL, Upstash Redis, Bayarcash, and EasyParcel.",
     },
     users: {
       group: "System",
-      label: "Admin Users & Roles",
+      label: "Admin Users",
       description:
-        "Manage role-based admin accounts (super_admin, operations, finance, content_editor).",
+        "Manage role-based admin accounts (Super Admin, Operations, Finance, Content Editor) and password resets.",
     },
     activity: {
       group: "System",
       label: "Activity Logs",
       description:
-        "Immutable audit trail of admin actions, order status updates, reconciliations, and role changes.",
+        "Immutable audit trail of admin actions, stock adjustments, order updates, reconciliations, and role changes.",
+    },
+    settings: {
+      group: "System",
+      label: "Store Settings",
+      description:
+        "Manage store identity, customer support channels, operating hours, and maintenance configuration.",
+    },
+    maintenance: {
+      group: "System",
+      label: "Maintenance Mode",
+      description:
+        "Control storefront maintenance routing and bilingual customer maintenance notices.",
     },
     backup: {
       group: "System",
-      label: "Settings & Backup",
+      label: "Storage & Backup",
       description:
         "Neon PostgreSQL and Upstash Redis synchronization, cache controls, and JSON backup/restore.",
     },
@@ -153,7 +204,7 @@ export const ADMIN_LABELS = {
     kicker: "Administrator Access",
     heading: "Sign in to Bylianiesa Admin.",
     subtitle:
-      "Manage products, Bayarcash orders, shipping rates, and storefront settings.",
+      "Manage products, Bayarcash orders, EasyParcel shipments, and storefront operations.",
     notConfiguredTitle: "Admin environment setup required",
     notConfiguredBody:
       "Set ADMIN_PASSWORD_HASH (recommended) or ADMIN_PASSWORD and ADMIN_SESSION_SECRET in .env.local or Vercel Project Settings before signing in.",

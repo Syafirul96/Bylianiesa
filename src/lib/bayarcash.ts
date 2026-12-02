@@ -8,6 +8,14 @@ import {
   type BayarcashChannelInfo,
 } from "./bayarcashChannels.ts";
 import { formatSenToDecimalInput, parseMyrStringToSen } from "./productEngine.ts";
+import {
+  fetchWithTimeout,
+  getCircuitBreakerSnapshot,
+  getServiceBreaker,
+  isTransientHttpStatus,
+  retryWithBackoff,
+  type CircuitBreakerSnapshot,
+} from "./resilientClient.ts";
 
 export {
   APPROVED_BAYARCASH_CHANNELS,
@@ -281,20 +289,37 @@ export async function fetchMerchantPortalEnabledChannels(
   config: BayarcashServerConfig
 ): Promise<ApprovedBayarcashChannelId[] | null> {
   if (!config.configured) return null;
+  const breaker = getServiceBreaker("bayarcash");
+  if (!breaker.canRequest()) return null;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const res = await fetch(`${config.apiBaseUrl}/portals`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${config.apiToken}`,
-        Accept: "application/json",
-      },
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
+    const res = await retryWithBackoff(
+      () =>
+        fetchWithTimeout(
+          `${config.apiBaseUrl}/portals`,
+          {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${config.apiToken}`,
+              Accept: "application/json",
+            },
+            cache: "no-store",
+          },
+          5_000
+        ),
+      {
+        maxAttempts: 2,
+        baseDelayMs: 200,
+        shouldRetryResult: (r) => isTransientHttpStatus(r.status),
+      }
+    );
+    if (!res.ok) {
+      if (isTransientHttpStatus(res.status)) {
+        breaker.recordFailure(`Bayarcash /portals HTTP ${res.status}`);
+      }
+      return null;
+    }
+    breaker.recordSuccess();
     const body = (await res.json()) as {
       data?: Array<{
         portal_key?: string;
@@ -315,10 +340,116 @@ export async function fetchMerchantPortalEnabledChannels(
       }
     }
     return Array.from(new Set(activeIds));
-  } catch {
+  } catch (err) {
+    breaker.recordFailure(err);
     return null;
-  } finally {
-    clearTimeout(timer);
+  }
+}
+
+export async function probeBayarcashHealth(
+  config: BayarcashServerConfig,
+  timeoutMs = 4_500
+): Promise<{
+  configured: boolean;
+  connected: boolean;
+  portalMatched: boolean;
+  enabledChannels: ApprovedBayarcashChannelId[];
+  latencyMs?: number;
+  httpStatus?: number;
+  error?: string;
+  circuit: CircuitBreakerSnapshot;
+}> {
+  if (!config.configured) {
+    return {
+      configured: false,
+      connected: false,
+      portalMatched: false,
+      enabledChannels: [],
+      circuit: getCircuitBreakerSnapshot("bayarcash"),
+    };
+  }
+
+  const breaker = getServiceBreaker("bayarcash");
+  const startedAt = Date.now();
+  try {
+    const res = await fetchWithTimeout(
+      `${config.apiBaseUrl}/portals`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${config.apiToken}`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      },
+      timeoutMs
+    );
+    const latencyMs = Date.now() - startedAt;
+
+    if (!res.ok) {
+      const errMsg =
+        res.status === 401 || res.status === 403
+          ? `Bayarcash authentication rejected (HTTP ${res.status}). Verify BAYARCASH_API_TOKEN.`
+          : `Bayarcash API responded with HTTP ${res.status}.`;
+      breaker.recordFailure(errMsg);
+      return {
+        configured: true,
+        connected: false,
+        portalMatched: false,
+        enabledChannels: [],
+        latencyMs,
+        httpStatus: res.status,
+        error: errMsg,
+        circuit: getCircuitBreakerSnapshot("bayarcash"),
+      };
+    }
+
+    breaker.recordSuccess();
+    const body = (await res.json().catch(() => ({}))) as {
+      data?: Array<{
+        portal_key?: string;
+        payment_channels?: Array<{ id?: number; status?: number | boolean }>;
+      }>;
+    };
+    const portals = Array.isArray(body?.data) ? body.data : [];
+    const matched = portals.find((p) => p.portal_key === config.portalKey);
+    const activeIds: ApprovedBayarcashChannelId[] = [];
+    if (matched && Array.isArray(matched.payment_channels)) {
+      for (const ch of matched.payment_channels) {
+        const enabled = ch.status === undefined || ch.status === 1 || ch.status === true;
+        if (enabled && isApprovedBayarcashChannelId(ch.id)) {
+          activeIds.push(ch.id);
+        }
+      }
+    }
+    return {
+      configured: true,
+      connected: true,
+      portalMatched: Boolean(matched),
+      enabledChannels: Array.from(new Set(activeIds)),
+      latencyMs,
+      httpStatus: res.status,
+      error: matched
+        ? undefined
+        : "Connected to Bayarcash API, but BAYARCASH_PORTAL_KEY did not match any returned portal.",
+      circuit: getCircuitBreakerSnapshot("bayarcash"),
+    };
+  } catch (err) {
+    const latencyMs = Date.now() - startedAt;
+    const errMsg =
+      err instanceof Error && err.name === "AbortError"
+        ? `Bayarcash probe timed out after ${timeoutMs}ms.`
+        : "Unable to reach Bayarcash API endpoint.";
+    breaker.recordFailure(errMsg);
+    return {
+      configured: true,
+      connected: false,
+      portalMatched: false,
+      enabledChannels: [],
+      latencyMs,
+      error: errMsg,
+      circuit: getCircuitBreakerSnapshot("bayarcash"),
+    };
   }
 }
 
@@ -439,22 +570,37 @@ export async function fetchBayarcashTransactionFromApi(
   if (!config.configured || !transactionId.trim()) return null;
   if (!/^[a-zA-Z0-9_-]{4,80}$/.test(transactionId.trim())) return null;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const breaker = getServiceBreaker("bayarcash");
+  if (!breaker.canRequest()) return null;
+
   try {
-    const res = await fetch(
-      `${config.apiBaseUrl}/transactions/${encodeURIComponent(transactionId.trim())}`,
+    const res = await retryWithBackoff(
+      () =>
+        fetchWithTimeout(
+          `${config.apiBaseUrl}/transactions/${encodeURIComponent(transactionId.trim())}`,
+          {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${config.apiToken}`,
+              Accept: "application/json",
+            },
+            cache: "no-store",
+          },
+          8_000
+        ),
       {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${config.apiToken}`,
-          Accept: "application/json",
-        },
-        cache: "no-store",
-        signal: controller.signal,
+        maxAttempts: 2,
+        baseDelayMs: 250,
+        shouldRetryResult: (r) => isTransientHttpStatus(r.status),
       }
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (isTransientHttpStatus(res.status)) {
+        breaker.recordFailure(`Bayarcash /transactions HTTP ${res.status}`);
+      }
+      return null;
+    }
+    breaker.recordSuccess();
     const raw = (await res.json()) as Record<string, unknown>;
     const payload =
       typeof raw.data === "object" && raw.data !== null && !Array.isArray(raw.data)
@@ -494,9 +640,8 @@ export async function fetchBayarcashTransactionFromApi(
       paymentChannel: Number.isInteger(paymentChannelNum) ? paymentChannelNum : null,
       raw: payload,
     };
-  } catch {
+  } catch (err) {
+    breaker.recordFailure(err);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }

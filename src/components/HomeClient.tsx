@@ -116,12 +116,14 @@ function HomeProductCard({
 
       <div className="flex flex-1 flex-col justify-between p-5">
         <div>
-          <Link
-            href={`/products/${product.slug}`}
-            className="block text-[17px] font-semibold leading-snug tracking-[-0.015em] text-ink transition-colors hover:text-apple-blue"
-          >
-            {name}
-          </Link>
+          <h3 className="text-[17px] font-semibold leading-snug tracking-[-0.015em] text-ink">
+            <Link
+              href={`/products/${product.slug}`}
+              className="block transition-colors hover:text-apple-blue"
+            >
+              {name}
+            </Link>
+          </h3>
           <p className="mt-1.5 line-clamp-2 text-[14px] leading-relaxed text-slate">
             {lang === "ms" ? product.descriptionMs : product.descriptionEn}
           </p>
@@ -151,13 +153,15 @@ function HomeProductCard({
                   ? "Beli Terus"
                   : "Direct Buy"
                 : lang === "ms"
-                  ? "Tempahan Studio"
-                  : "Studio Inquiry"}
+                  ? "Rujukan Katalog"
+                  : "Catalog Item"}
             </span>
           </div>
 
           <div className="flex gap-2">
-            {avail.websitePurchasable && product.customOptions.length === 0 ? (
+            {avail.websitePurchasable &&
+            product.customOptions.length === 0 &&
+            getActiveVariants(product).length <= 1 ? (
               <button
                 type="button"
                 onClick={() => onQuickAdd(product)}
@@ -170,7 +174,13 @@ function HomeProductCard({
                 href={`/products/${product.slug}`}
                 className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist"
               >
-                {lang === "ms" ? "Lihat Butiran" : "View Details"}
+                {avail.websitePurchasable && getActiveVariants(product).length > 1
+                  ? lang === "ms"
+                    ? "Pilih Varian"
+                    : "Select Options"
+                  : lang === "ms"
+                    ? "Lihat Butiran"
+                    : "View Details"}
               </Link>
             )}
           </div>
@@ -642,20 +652,20 @@ export function HomeClient() {
                 linkEn: "Track an order",
               },
               {
-                titleMs: "Sokongan Terus Studio",
-                titleEn: "Direct Studio Support",
+                titleMs: "Khidmat Pelanggan Bylianiesa",
+                titleEn: "Bylianiesa Customer Service",
                 bodyMs:
-                  "Pertanyaan tempahan custom, stok borong, atau bantuan pesanan melalui WhatsApp dan halaman hubungi.",
+                  "Soalan produk, semakan pesanan, status penghantaran, dan sokongan selepas jualan melalui halaman sokongan atau WhatsApp.",
                 bodyEn:
-                  "Reach the Bylianiesa studio for custom orders, bulk inquiries, or order assistance via WhatsApp and Contact.",
+                  "Product enquiries, order assistance, shipping questions, and after-sales support via our support page or WhatsApp.",
                 href: "/contact",
-                linkMs: "Hubungi studio",
-                linkEn: "Contact studio",
+                linkMs: "Hubungi Khidmat Pelanggan",
+                linkEn: "Hubungi Khidmat Pelanggan",
               },
             ].map((item) => (
               <div
                 key={item.href}
-                className="flex flex-col justify-between rounded-[24px] border border-hairline-silver bg-studio-mist p-5"
+                className="flex flex-col justify-between rounded-[28px] border border-hairline-silver bg-studio-mist p-5 sm:p-6"
               >
                 <div>
                   <h3 className="text-[16px] font-semibold text-ink">

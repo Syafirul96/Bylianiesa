@@ -17,7 +17,7 @@ export function WishlistClient() {
   const { lang } = useLanguage();
   const cms = useCmsContent();
   const { addItem, openDrawer } = useCart();
-  const { hydrated, wishlistIds, toggleWishlist } = useStorefrontPrefs();
+  const { hydrated, wishlistIds, toggleWishlist, clearWishlist } = useStorefrontPrefs();
 
   const savedProducts = useMemo(() => {
     if (!hydrated || wishlistIds.length === 0) return [];
@@ -43,12 +43,23 @@ export function WishlistClient() {
               {lang === "ms" ? "Senarai Hajat" : "Your Wishlist"}
             </h1>
           </div>
-          <Link
-            href="/products"
-            className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
-          >
-            {lang === "ms" ? "Teroka katalog" : "Browse catalog"}
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            {hydrated && savedProducts.length > 0 && (
+              <button
+                type="button"
+                onClick={clearWishlist}
+                className="inline-flex min-h-[44px] items-center rounded-full border border-hairline-silver bg-studio-mist px-4 text-[13px] font-medium text-ink hover:bg-control-gray"
+              >
+                {lang === "ms" ? "Kosongkan Senarai" : "Clear Wishlist"}
+              </button>
+            )}
+            <Link
+              href="/products"
+              className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-apple-blue underline-offset-4 hover:underline"
+            >
+              {lang === "ms" ? "Teroka katalog" : "Browse catalog"}
+            </Link>
+          </div>
         </div>
 
         {!hydrated ? (

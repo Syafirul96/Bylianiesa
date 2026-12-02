@@ -67,7 +67,10 @@ export async function revokeAdminSessionToken(
   }
 }
 
-async function isJtiRevoked(jti: string): Promise<boolean> {
+async function isJtiRevoked(
+  jti: string,
+  allowDbDegradedSurvival: boolean
+): Promise<boolean> {
   const localExp = localRevokedJtis.get(jti);
   if (localExp && localExp > Date.now()) {
     return true;
@@ -86,8 +89,8 @@ async function isJtiRevoked(jti: string): Promise<boolean> {
     `) as Array<{ jti?: string }>;
     return rows.length > 0;
   } catch {
-    // Fail closed when revocation store cannot be verified
-    return true;
+    // Env super_admin retains diagnostic access during a Neon outage while DB-backed sessions fail closed
+    return !allowDbDegradedSurvival;
   }
 }
 
@@ -107,7 +110,9 @@ export async function getAdminSession(): Promise<{
   if (!verified.valid) {
     return { authenticated: false, username: null, role: null, configured: true };
   }
-  if (await isJtiRevoked(verified.jti)) {
+  const allowDbDegradedSurvival =
+    verified.source === "env" && verified.role === "super_admin";
+  if (await isJtiRevoked(verified.jti, allowDbDegradedSurvival)) {
     return { authenticated: false, username: null, role: null, configured: true };
   }
 
@@ -117,13 +122,18 @@ export async function getAdminSession(): Promise<{
     try {
       const sql = await ensureNeonSchema(neonUrl);
       const rows = (await sql`
-        SELECT role, active FROM admin_users
+        SELECT role, active, COALESCE(token_version, 1) AS token_version FROM admin_users
         WHERE LOWER(username) = LOWER(${verified.username})
         LIMIT 1
-      `) as Array<{ role?: string; active?: boolean }>;
+      `) as Array<{ role?: string; active?: boolean; token_version?: number }>;
 
       if (rows.length > 0) {
-        if (!rows[0].active || !isAdminRole(rows[0].role)) {
+        const dbTokenVersion = Math.max(1, Number(rows[0].token_version ?? 1));
+        if (
+          !rows[0].active ||
+          !isAdminRole(rows[0].role) ||
+          (verified.source === "db" && verified.tokenVersion < dbTokenVersion)
+        ) {
           return { authenticated: false, username: null, role: null, configured: true };
         }
         effectiveRole = rows[0].role;
@@ -132,7 +142,9 @@ export async function getAdminSession(): Promise<{
         return { authenticated: false, username: null, role: null, configured: true };
       }
     } catch {
-      return { authenticated: false, username: null, role: null, configured: true };
+      if (!allowDbDegradedSurvival) {
+        return { authenticated: false, username: null, role: null, configured: true };
+      }
     }
   }
 

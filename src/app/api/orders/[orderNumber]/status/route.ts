@@ -57,7 +57,15 @@ export async function GET(
   const token = (url.searchParams.get("token") || "").trim();
   const txIdHint = (url.searchParams.get("transactionId") || "").trim();
 
-  let order = await getOrderByNumber(cleanedOrderNumber);
+  let order: Awaited<ReturnType<typeof getOrderByNumber>> = null;
+  try {
+    order = await getOrderByNumber(cleanedOrderNumber);
+  } catch {
+    return noStoreJson(
+      { ok: false, error: "Order status service is temporarily unavailable." },
+      503
+    );
+  }
   if (!order || !safeTokenMatch(order.accessToken, token)) {
     return noStoreJson({ ok: false, error: "Order not found." }, 404);
   }

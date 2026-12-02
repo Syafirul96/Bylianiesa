@@ -3,19 +3,30 @@ import {
   isMaintenanceModeEnabled,
   shouldBypassMaintenance,
 } from "@/lib/maintenanceMode";
+import { getEffectiveMaintenanceState } from "@/lib/storeSettingsStorage";
 
-export function proxy(request: NextRequest) {
-  if (!isMaintenanceModeEnabled()) {
-    return NextResponse.next();
-  }
-
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (shouldBypassMaintenance(pathname)) {
     return NextResponse.next();
   }
 
-  const maintenanceUrl = new URL("/maintenance", request.url);
-  return NextResponse.redirect(maintenanceUrl, 307);
+  if (isMaintenanceModeEnabled()) {
+    const maintenanceUrl = new URL("/maintenance", request.url);
+    return NextResponse.redirect(maintenanceUrl, 307);
+  }
+
+  try {
+    const state = await getEffectiveMaintenanceState();
+    if (state.enabled) {
+      const maintenanceUrl = new URL("/maintenance", request.url);
+      return NextResponse.redirect(maintenanceUrl, 307);
+    }
+  } catch {
+    // Fail open on transient store_settings read failure so storefront stays accessible
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {

@@ -1,5 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { noStoreJson, requireAdminApiAuth, verifySameOrigin } from "@/lib/adminAuth";
+import { recordAdminActivity } from "@/lib/orderStorage";
+import { consumeRateLimit } from "@/lib/rateLimit";
 import { isShippingConfigured } from "@/lib/shippingEngine";
 import { getShippingConfig, saveShippingConfig } from "@/lib/shippingStorage";
 
@@ -27,6 +29,20 @@ export async function PUT(req: Request) {
 
   const auth = await requireAdminApiAuth("shipping:write");
   if (!auth.ok) return auth.response;
+
+  const rate = await consumeRateLimit({
+    namespace: "admin_shipping_write",
+    key: auth.username,
+    limit: 30,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { error: "Too many shipping config updates. Please wait a moment." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
+  }
 
   const contentLength = Number(req.headers.get("content-length") || "0");
   if (Number.isFinite(contentLength) && contentLength > MAX_SHIPPING_BODY_BYTES) {
@@ -68,6 +84,16 @@ export async function PUT(req: Request) {
   } catch {
     // Ignore revalidation errors outside Next server contexts.
   }
+
+  await recordAdminActivity({
+    actor: auth.username,
+    action: "shipping.zones_updated",
+    targetType: "shipping",
+    targetId: "zones",
+    details: {
+      zoneCount: saved.config.zones.length,
+    },
+  }).catch(() => {});
 
   return noStoreJson(
     {

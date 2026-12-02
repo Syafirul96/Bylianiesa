@@ -130,22 +130,22 @@ export function ContactClient() {
     const lines =
       lang === "ms"
         ? [
-            "Pertanyaan Pelanggan Bylianiesa",
+            "Khidmat Pelanggan Bylianiesa",
             `Nama: ${name.trim()}`,
             `Hubungi: ${contact.trim()}`,
-            `Topik: ${topicLabel}`,
+            `Kategori: ${topicLabel}`,
             product.trim() ? `Produk: ${product.trim()}` : null,
-            quantity.trim() ? `Kuantiti: ${quantity.trim()}` : null,
-            `Soalan: ${message.trim()}`,
+            quantity.trim() ? `No. Pesanan: ${quantity.trim()}` : null,
+            `Butiran: ${message.trim()}`,
           ].filter(Boolean)
         : [
-            "Bylianiesa Customer Inquiry",
+            "Bylianiesa Customer Service",
             `Name: ${name.trim()}`,
             `Contact: ${contact.trim()}`,
             `Topic: ${topicLabel}`,
             product.trim() ? `Product: ${product.trim()}` : null,
-            quantity.trim() ? `Quantity: ${quantity.trim()}` : null,
-            `Question: ${message.trim()}`,
+            quantity.trim() ? `Order Number: ${quantity.trim()}` : null,
+            `Details: ${message.trim()}`,
           ].filter(Boolean);
 
     if (submitTimerRef.current !== null) {
@@ -276,7 +276,9 @@ export function ContactClient() {
                               : "inline-flex min-h-[44px] items-center rounded-full border border-steel px-4 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-studio-mist active:bg-control-gray"
                           }
                         >
-                          {pickText(channel.actionLabel, lang)}
+                          {channel.id === "whatsapp"
+                            ? "Hubungi Khidmat Pelanggan"
+                            : pickText(channel.actionLabel, lang)}
                         </a>
                       ) : (
                         <Link
@@ -341,9 +343,9 @@ export function ContactClient() {
                     href={buildWhatsAppUrlWithText(whatsappUrl, formattedBrief)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-ink px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-ink/85 active:opacity-85"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pricing-blue px-6 py-2.5 text-[14px] font-medium text-gallery-white transition-colors hover:bg-apple-blue active:opacity-85"
                   >
-                    {pickText(formCopy.sendWhatsApp, lang)}
+                    Hubungi Khidmat Pelanggan
                   </a>
                   <button
                     type="button"

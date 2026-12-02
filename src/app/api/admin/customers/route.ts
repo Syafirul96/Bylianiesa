@@ -4,8 +4,13 @@ import {
   requireAdminApiAuth,
   verifySameOrigin,
 } from "@/lib/adminAuth";
-import { saveAdminCustomerNote } from "@/lib/customerStorage";
+import {
+  saveAdminCustomerNote,
+  updateAdminCustomerStatus,
+  type CustomerAccountStatus,
+} from "@/lib/customerStorage";
 import { listAdminCustomers, recordAdminActivity } from "@/lib/orderStorage";
+import { consumeRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -43,28 +48,61 @@ export async function PATCH(req: Request) {
   const auth = await requireAdminApiAuth("customers:write");
   if (!auth.ok) return auth.response;
 
+  const rate = await consumeRateLimit({
+    namespace: "admin_customers_write",
+    key: auth.username,
+    limit: 40,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { ok: false, error: "Too many customer updates. Please wait a moment." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
+  }
+
   const bodyRes = await readJsonBodyWithLimit(req, 16_384);
   if (!bodyRes.ok) return bodyRes.response;
   const rec = bodyRes.data;
   const customerEmail =
     typeof rec.customerEmail === "string" ? rec.customerEmail : "";
-  const note = typeof rec.note === "string" ? rec.note : "";
 
-  const res = await saveAdminCustomerNote({
-    customerEmail,
-    note,
-    actor: auth.username,
-  });
-  if (!res.ok) {
-    return noStoreJson({ ok: false, error: res.error }, res.status);
+  if (typeof rec.status === "string" && rec.status.trim()) {
+    const statusVal = rec.status.trim().toLowerCase() as CustomerAccountStatus;
+    const statusRes = await updateAdminCustomerStatus({
+      customerEmail,
+      status: statusVal,
+    });
+    if (!statusRes.ok) {
+      return noStoreJson({ ok: false, error: statusRes.error }, statusRes.status);
+    }
+    await recordAdminActivity({
+      actor: auth.username,
+      action: "customer.status_updated",
+      targetType: "customer",
+      targetId: customerEmail.trim().toLowerCase(),
+      details: { status: statusVal },
+    }).catch(() => {});
   }
 
-  await recordAdminActivity({
-    actor: auth.username,
-    action: "customer.note_updated",
-    targetType: "customer",
-    targetId: customerEmail.trim().toLowerCase(),
-  });
+  if (typeof rec.note === "string") {
+    const res = await saveAdminCustomerNote({
+      customerEmail,
+      note: rec.note,
+      actor: auth.username,
+    });
+    if (!res.ok) {
+      return noStoreJson({ ok: false, error: res.error }, res.status);
+    }
+
+    await recordAdminActivity({
+      actor: auth.username,
+      action: "customer.note_updated",
+      targetType: "customer",
+      targetId: customerEmail.trim().toLowerCase(),
+    }).catch(() => {});
+  }
 
   return noStoreJson({ ok: true }, 200);
 }

@@ -5,6 +5,7 @@ import {
   verifySameOrigin,
 } from "@/lib/adminAuth";
 import { saveUploadedMedia } from "@/lib/cmsStorage";
+import { recordAdminActivity } from "@/lib/orderStorage";
 import { consumeRateLimit } from "@/lib/rateLimit";
 
 const MAX_UPLOAD_BYTES = 2_500_000; // 2.5 MB
@@ -58,6 +59,14 @@ export async function POST(req: Request) {
   if (!saved.ok) {
     return noStoreJson({ error: saved.error }, saved.status);
   }
+
+  await recordAdminActivity({
+    actor: auth.username,
+    action: "media.uploaded",
+    targetType: "media",
+    targetId: saved.filename,
+    details: { mime: saved.mime, size: saved.size },
+  }).catch(() => {});
 
   return noStoreJson(
     {

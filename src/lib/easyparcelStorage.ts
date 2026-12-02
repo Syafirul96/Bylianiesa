@@ -1593,7 +1593,9 @@ export async function bookEasyParcelShipmentForPaidOrder(params: {
         ? params.collectDate
         : resolveNextEasyParcelCollectDate();
 
-    const savedDropoff = settings.preferredDropoffPoints[serviceId];
+    const savedDropoff =
+      settings.preferredDropoffPoints[serviceId] ??
+      (courierId ? settings.preferredDropoffPoints[courierId] : undefined);
     let dropoffPointId =
       fulfilmentMode === "dropoff"
         ? (params.overrideCourier?.dropoffPointId ?? savedDropoff?.pointId ?? null)
@@ -1623,7 +1625,10 @@ export async function bookEasyParcelShipmentForPaidOrder(params: {
     const widthCm = snapshot.parcelDimensionsCm?.width ?? fallbackParcel.widthCm;
     const lengthCm = snapshot.parcelDimensionsCm?.length ?? fallbackParcel.lengthCm;
     const heightCm = snapshot.parcelDimensionsCm?.height ?? fallbackParcel.heightCm;
-    const idempotencyKey = `ep_ship_${snapshot.orderNumber}`;
+    const overrideServiceSuffix = params.overrideCourier?.serviceId
+      ? `_${params.overrideCourier.serviceId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24)}`
+      : "";
+    const idempotencyKey = `ep_ship_${snapshot.orderNumber}${overrideServiceSuffix}`;
 
     const claim = await repo.claimBookingSlot({
       orderNumber: snapshot.orderNumber,
@@ -2098,6 +2103,13 @@ export async function cancelEasyParcelShipment(
           updated_at = NOW()
       WHERE order_number = ${orderNumber}
     `;
+    await sql`
+      UPDATE orders
+      SET tracking_number = '',
+          updated_at = NOW()
+      WHERE order_number = ${orderNumber}
+        AND tracking_number = ${shipment.awbNumber}
+    `;
     const updated = (await getEasyParcelShipmentByOrderNumber(orderNumber))!;
     return {
       ok: true,
@@ -2171,7 +2183,10 @@ export async function getCustomerSafeShipmentTracking(
       } catch {
         // Non-fatal: serve last synced tracking snapshot cleanly.
       }
-    } else if (authMode.mode === "legacy_api_key") {
+    } else if (
+      authMode.mode === "legacy_api_key" &&
+      shipment.easyparcelEnv === authMode.env
+    ) {
       try {
         const trackRes = await getEasyParcelTracking(
           authMode.legacyConfig,

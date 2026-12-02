@@ -13,6 +13,7 @@ export function AdminCustomersSection() {
   const [error, setError] = useState<string | null>(null);
   const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
   const [noteInput, setNoteInput] = useState("");
+  const [statusInput, setStatusInput] = useState<"active" | "vip" | "suspended">("active");
   const [savingNote, setSavingNote] = useState(false);
   const [noteStatus, setNoteStatus] = useState<string | null>(null);
 
@@ -62,6 +63,7 @@ export function AdminCustomersSection() {
   useEffect(() => {
     if (selected) {
       setNoteInput(selected.note || "");
+      setStatusInput(selected.accountStatus ?? "active");
       setNoteStatus(null);
     }
   }, [selected]);
@@ -71,23 +73,27 @@ export function AdminCustomersSection() {
     setSavingNote(true);
     setNoteStatus(null);
     try {
+      const payload: Record<string, unknown> = {
+        customerEmail: selected.customerEmail,
+        note: noteInput.trim(),
+      };
+      if (selected.hasAccount && statusInput !== selected.accountStatus) {
+        payload.status = statusInput;
+      }
       const res = await fetch("/api/admin/customers", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerEmail: selected.customerEmail,
-          note: noteInput.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setNoteStatus(data.error || "Unable to save customer note.");
+        setNoteStatus(data.error || "Unable to save customer update.");
         return;
       }
-      setNoteStatus("Customer note saved.");
+      setNoteStatus("Customer profile updated.");
       await loadCustomers(query);
     } catch {
-      setNoteStatus("Network error while saving customer note.");
+      setNoteStatus("Network error while saving customer update.");
     } finally {
       setSavingNote(false);
     }
@@ -140,7 +146,9 @@ export function AdminCustomersSection() {
                     <td className="px-4 py-3">
                       <p className="font-semibold text-ink">{c.customerName}</p>
                       <p className="text-[11px] text-slate">
-                        {c.hasAccount ? "Registered Account" : "Guest Checkout"}
+                        {c.hasAccount
+                          ? `Registered (${(c.accountStatus ?? "active").toUpperCase()})`
+                          : "Guest Checkout"}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-slate">
@@ -187,7 +195,7 @@ export function AdminCustomersSection() {
             <button
               type="button"
               onClick={() => setSelectedEmail(null)}
-              className="min-h-[38px] rounded-full border border-steel bg-gallery-white px-4 text-[12px] font-medium text-ink"
+              className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[12px] font-medium text-ink"
             >
               Close
             </button>
@@ -204,7 +212,26 @@ export function AdminCustomersSection() {
             </div>
 
             {canEditNotes ? (
-              <div className="space-y-2">
+              <div className="space-y-3">
+                {selected.hasAccount && (
+                  <div className="max-w-xs">
+                    <label htmlFor="cust-status-select" className="mb-1 block font-semibold text-ink">
+                      Account Status
+                    </label>
+                    <select
+                      id="cust-status-select"
+                      value={statusInput}
+                      onChange={(e) =>
+                        setStatusInput(e.target.value as "active" | "vip" | "suspended")
+                      }
+                      className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+                    >
+                      <option value="active">Active</option>
+                      <option value="vip">VIP</option>
+                      <option value="suspended">Suspended (revokes sessions)</option>
+                    </select>
+                  </div>
+                )}
                 <label htmlFor="cust-note-input" className="block font-semibold text-ink">
                   Internal Admin Note
                 </label>
@@ -214,7 +241,7 @@ export function AdminCustomersSection() {
                   maxLength={600}
                   value={noteInput}
                   onChange={(e) => setNoteInput(e.target.value)}
-                  placeholder="Optional internal fulfillment or custom order note..."
+                  placeholder="Optional internal fulfillment or support note..."
                   className="w-full rounded-[10px] border border-steel bg-gallery-white p-3 text-[13px] text-ink"
                 />
                 <div className="flex items-center gap-3">
@@ -222,9 +249,9 @@ export function AdminCustomersSection() {
                     type="button"
                     disabled={savingNote}
                     onClick={() => void handleSaveNote()}
-                    className="min-h-[40px] rounded-full bg-ink px-4 text-[12px] font-medium text-gallery-white hover:opacity-85 disabled:opacity-50"
+                    className="min-h-[44px] rounded-full bg-ink px-4 text-[12px] font-medium text-gallery-white hover:opacity-85 disabled:bg-control-gray disabled:text-disabled-ink"
                   >
-                    {savingNote ? "Saving..." : "Save Note"}
+                    {savingNote ? "Saving..." : "Save Profile Changes"}
                   </button>
                   {noteStatus && (
                     <span role="status" className="text-[12px] text-ink">

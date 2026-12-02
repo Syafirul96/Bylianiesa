@@ -11,6 +11,7 @@ import {
   parseNeonTimestamp,
 } from "@/lib/neonDb";
 import { recordAdminActivity } from "@/lib/orderStorage";
+import { deleteUpstashKey } from "@/lib/upstashClient";
 
 export const dynamic = "force-dynamic";
 
@@ -37,14 +38,14 @@ export async function GET() {
     try {
       const sql = await ensureNeonSchema(neonUrl);
       const rows = (await sql`
-        SELECT filename, mime_type, byte_size, created_at
+        SELECT filename, mime, size_bytes, created_at
         FROM cms_media
         ORDER BY created_at DESC
         LIMIT 200
       `) as Array<{
         filename?: string;
-        mime_type?: string;
-        byte_size?: number;
+        mime?: string;
+        size_bytes?: number;
         created_at?: unknown;
       }>;
 
@@ -55,8 +56,8 @@ export async function GET() {
           id: `upload:${filename}`,
           filename,
           url: `/api/media/${filename}`,
-          mimeType: String(row.mime_type || "image/jpeg"),
-          byteSize: Number(row.byte_size) || 0,
+          mimeType: String(row.mime || "image/jpeg"),
+          byteSize: Number(row.size_bytes) || 0,
           source: "upload",
           createdAt: parseNeonTimestamp(row.created_at),
         });
@@ -128,6 +129,9 @@ export async function DELETE(req: Request) {
   if (deleted.length === 0) {
     return noStoreJson({ ok: false, error: "Uploaded media item not found." }, 404);
   }
+
+  // Purge mirrored Upstash Redis cache entry so deleted media stops serving immediately
+  await deleteUpstashKey(`bylianiesa:cms:media:v1:${filename}`).catch(() => {});
 
   await recordAdminActivity({
     actor: auth.username,

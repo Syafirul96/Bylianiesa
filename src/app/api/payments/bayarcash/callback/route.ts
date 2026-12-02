@@ -1,4 +1,4 @@
-import { noStoreJson } from "@/lib/adminAuth";
+import { getClientRateKey, noStoreJson } from "@/lib/adminAuth";
 import {
   fetchBayarcashTransactionFromApi,
   getBayarcashServerConfig,
@@ -10,6 +10,7 @@ import {
 import { maybeAutoBookEasyParcelForPaidOrder } from "@/lib/easyparcelStorage";
 import { notifyBayarcashOutcome } from "@/lib/orderNotificationService";
 import { applyVerifiedBayarcashTransaction } from "@/lib/orderStorage";
+import { consumeRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,20 @@ async function parseCallbackPayload(
 }
 
 export async function POST(req: Request) {
+  const rate = await consumeRateLimit({
+    namespace: "bayarcash_callback",
+    key: getClientRateKey(req),
+    limit: 120,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { ok: false, error: "Too many callback requests." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
+  }
+
   const config = getBayarcashServerConfig();
   if (!config.configured) {
     return noStoreJson(
@@ -126,19 +141,27 @@ export async function POST(req: Request) {
     }
   }
 
-  const applied = await applyVerifiedBayarcashTransaction({
-    orderNumber,
-    transactionId,
-    merchantReference,
-    currency,
-    paymentChannel,
-    statusCode,
-    statusDescription,
-    amountSen,
-    verifiedChecksum: checksumValid,
-    verifiedViaApi,
-    rawPayload: payload,
-  });
+  let applied: Awaited<ReturnType<typeof applyVerifiedBayarcashTransaction>>;
+  try {
+    applied = await applyVerifiedBayarcashTransaction({
+      orderNumber,
+      transactionId,
+      merchantReference,
+      currency,
+      paymentChannel,
+      statusCode,
+      statusDescription,
+      amountSen,
+      verifiedChecksum: checksumValid,
+      verifiedViaApi,
+      rawPayload: payload,
+    });
+  } catch {
+    return noStoreJson(
+      { ok: false, error: "Temporary database error while recording payment callback." },
+      503
+    );
+  }
 
   if (!applied.ok) {
     return noStoreJson({ ok: false, error: applied.error }, applied.status);

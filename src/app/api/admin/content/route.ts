@@ -9,6 +9,8 @@ import {
 import { syncAndTranslateCmsBilingual } from "@/lib/autoTranslate";
 import { getCmsContent, getStorageStatus, saveCmsContent } from "@/lib/cmsStorage";
 import { normalizeCmsContent } from "@/lib/cmsValidation";
+import { recordAdminActivity } from "@/lib/orderStorage";
+import { consumeRateLimit } from "@/lib/rateLimit";
 
 const MAX_CONTENT_BODY_BYTES = 1_000_000;
 
@@ -54,6 +56,20 @@ export async function PUT(req: Request) {
 
   const auth = await requireAdminApiAuth("products:write");
   if (!auth.ok) return auth.response;
+
+  const rate = await consumeRateLimit({
+    namespace: "admin_content_write",
+    key: auth.username,
+    limit: 30,
+    windowSec: 60,
+  });
+  if (!rate.allowed) {
+    return noStoreJson(
+      { error: "Too many save requests. Please wait a moment." },
+      429,
+      { "Retry-After": String(rate.retryAfterSec) }
+    );
+  }
 
   const contentLength = Number(req.headers.get("content-length") || "0");
   if (Number.isFinite(contentLength) && contentLength > MAX_CONTENT_BODY_BYTES) {
@@ -105,6 +121,17 @@ export async function PUT(req: Request) {
     ])
   );
   revalidateStorefrontRoutes(affectedSlugs);
+
+  await recordAdminActivity({
+    actor: auth.username,
+    action: canEditSiteContent ? "cms.content_saved" : "products.catalog_saved",
+    targetType: canEditSiteContent ? "cms" : "products",
+    targetId: "live",
+    details: {
+      productCount: result.content.products.length,
+      translatedCount: synced.translatedCount,
+    },
+  }).catch(() => {});
 
   return noStoreJson(
     {

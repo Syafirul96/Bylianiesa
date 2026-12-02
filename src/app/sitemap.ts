@@ -1,6 +1,4 @@
 import type { MetadataRoute } from "next";
-import { getTopLevelCategories } from "@/lib/categoryEngine";
-import { getCatalogCategories } from "@/lib/categoryStorage";
 import { getCatalogProducts } from "@/lib/cmsStorage";
 import { buildCanonicalUrl, getCanonicalSiteUrl } from "@/lib/siteUrl";
 
@@ -9,10 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getCanonicalSiteUrl();
 
-  const [activeProducts, categories] = await Promise.all([
-    getCatalogProducts({ includeInactive: false }),
-    getCatalogCategories({ includeInactive: false }),
-  ]);
+  const activeProducts = await getCatalogProducts({ includeInactive: false });
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: buildCanonicalUrl("/", siteUrl), changeFrequency: "weekly", priority: 1 },
@@ -30,15 +25,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: buildCanonicalUrl("/terms", siteUrl), changeFrequency: "yearly", priority: 0.4 },
   ];
 
-  const categoryRoutes: MetadataRoute.Sitemap = getTopLevelCategories(
-    categories,
-    true
-  ).map((cat) => ({
-    url: `${siteUrl}/products?category=${encodeURIComponent(cat.categoryId)}`,
-    changeFrequency: "weekly",
-    priority: 0.85,
-  }));
-
   const productRoutes: MetadataRoute.Sitemap = activeProducts
     .filter((p) => p.status === "active" && !p.archivedAt)
     .map((product) => ({
@@ -49,7 +35,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
 
   const seen = new Set<string>();
-  return [...staticRoutes, ...categoryRoutes, ...productRoutes].filter((entry) => {
+  return [...staticRoutes, ...productRoutes].filter((entry) => {
     if (seen.has(entry.url)) return false;
     seen.add(entry.url);
     return true;

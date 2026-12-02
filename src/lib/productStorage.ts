@@ -312,6 +312,53 @@ export async function saveProductsToNeon(
   products: ProductItem[],
   updatedAtIso: string
 ): Promise<void> {
+  // Read live popularity_score and recent paid-order stock deductions so saving a CMS browser draft
+  // cannot silently revert popularity increments or stock deducted by orders paid while the editor was open.
+  const existingProducts = (await sql`
+    SELECT id, popularity_score, stock_quantity, updated_at FROM products
+  `.catch(() => [])) as Array<{
+    id?: string;
+    popularity_score?: number;
+    stock_quantity?: number;
+    updated_at?: unknown;
+  }>;
+  const existingPopularity = new Map<string, number>();
+  const existingProductRows = new Map<string, { stock: number; updatedAtMs: number }>();
+  for (const row of existingProducts) {
+    if (!row.id) continue;
+    existingPopularity.set(row.id, Number(row.popularity_score ?? 0));
+    const ts = row.updated_at instanceof Date
+      ? row.updated_at.getTime()
+      : typeof row.updated_at === "string"
+        ? Date.parse(row.updated_at)
+        : 0;
+    existingProductRows.set(row.id, {
+      stock: Number(row.stock_quantity ?? 0),
+      updatedAtMs: Number.isFinite(ts) ? ts : 0,
+    });
+  }
+
+  const existingVariantRows = (await sql`
+    SELECT variant_id, stock_quantity, updated_at FROM product_variants
+  `.catch(() => [])) as Array<{
+    variant_id?: string;
+    stock_quantity?: number;
+    updated_at?: unknown;
+  }>;
+  const existingVariants = new Map<string, { stock: number; updatedAtMs: number }>();
+  for (const row of existingVariantRows) {
+    if (!row.variant_id) continue;
+    const ts = row.updated_at instanceof Date
+      ? row.updated_at.getTime()
+      : typeof row.updated_at === "string"
+        ? Date.parse(row.updated_at)
+        : 0;
+    existingVariants.set(row.variant_id, {
+      stock: Number(row.stock_quantity ?? 0),
+      updatedAtMs: Number.isFinite(ts) ? ts : 0,
+    });
+  }
+
   await sql.transaction((txn) => {
     const queries = [
       txn`SELECT pg_advisory_xact_lock(72819408)`,
@@ -325,6 +372,20 @@ export async function saveProductsToNeon(
       const imagesJson = JSON.stringify(p.images);
       const editorialJson = JSON.stringify(buildEditorialMeta(p));
       const createdAt = p.createdAt || updatedAtIso;
+      const incomingUpdatedMs = p.updatedAt ? Date.parse(p.updatedAt) : 0;
+      const liveProd = existingProductRows.get(p.id);
+      const safeStockQuantity =
+        liveProd &&
+        Number.isFinite(incomingUpdatedMs) &&
+        incomingUpdatedMs > 0 &&
+        liveProd.updatedAtMs > incomingUpdatedMs + 1000 &&
+        liveProd.stock < p.stockQuantity
+          ? liveProd.stock
+          : p.stockQuantity;
+      const safePopularity = Math.max(
+        Number(p.popularityScore) || 0,
+        existingPopularity.get(p.id) ?? 0
+      );
 
       queries.push(
         txn`
@@ -338,10 +399,10 @@ export async function saveProductsToNeon(
           ) VALUES (
             ${p.id}, ${p.slug}, ${p.sku}, ${p.nameMs}, ${p.nameEn},
             ${p.descriptionMs}, ${p.descriptionEn},
-            ${p.priceSen}, ${p.compareAtPriceSen}, ${p.stockQuantity}, ${p.lowStockThreshold},
+            ${p.priceSen}, ${p.compareAtPriceSen}, ${safeStockQuantity}, ${p.lowStockThreshold},
             ${p.purchaseMode}, ${p.status}, ${p.categoryId}, ${p.subcategoryId ?? null},
             ${p.featured}, ${Boolean(p.newArrival)}, ${Boolean(p.bestSeller)},
-            ${Number(p.popularityScore) || 0}, ${p.archivedAt ?? null}::timestamptz,
+            ${safePopularity}, ${p.archivedAt ?? null}::timestamptz,
             ${idx}, ${p.weightKg ?? null}, ${p.lengthCm ?? null}, ${p.widthCm ?? null}, ${p.heightCm ?? null},
             ${imagesJson}::jsonb, ${editorialJson}::jsonb,
             ${createdAt}::timestamptz, ${updatedAtIso}::timestamptz
@@ -351,6 +412,15 @@ export async function saveProductsToNeon(
 
       for (let vIdx = 0; vIdx < p.variants.length; vIdx += 1) {
         const v = p.variants[vIdx];
+        const liveVar = existingVariants.get(v.variantId);
+        const safeVarStock =
+          liveVar &&
+          Number.isFinite(incomingUpdatedMs) &&
+          incomingUpdatedMs > 0 &&
+          liveVar.updatedAtMs > incomingUpdatedMs + 1000 &&
+          liveVar.stock < v.stockQuantity
+            ? liveVar.stock
+            : v.stockQuantity;
         queries.push(
           txn`
             INSERT INTO product_variants (
@@ -360,7 +430,7 @@ export async function saveProductsToNeon(
               active, sort_order, created_at, updated_at
             ) VALUES (
               ${v.variantId}, ${p.id}, ${v.variantNameMs}, ${v.variantNameEn},
-              ${v.sku}, ${v.priceAdjustmentSen}, ${v.stockQuantity},
+              ${v.sku}, ${v.priceAdjustmentSen}, ${safeVarStock},
               ${v.sizeLabel ?? null}, ${v.colorLabel ?? null}, ${v.colorHex ?? null},
               ${v.active}, ${vIdx}, ${createdAt}::timestamptz, ${updatedAtIso}::timestamptz
             )

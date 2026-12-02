@@ -32,7 +32,9 @@ import { AdminPaymentSection } from "./AdminPaymentSection";
 import { AdminProductsSection } from "./AdminProductsSection";
 import { AdminPromotionsSection } from "./AdminPromotionsSection";
 import { AdminEasyParcelSection } from "./AdminEasyParcelSection";
+import { AdminReportsSection } from "./AdminReportsSection";
 import { AdminShippingSection } from "./AdminShippingSection";
+import { AdminStoreSettingsSection } from "./AdminStoreSettingsSection";
 import { AdminSystemHealthSection } from "./AdminSystemHealthSection";
 import { AdminTransactionsSection } from "./AdminTransactionsSection";
 import { AdminUsersSection } from "./AdminUsersSection";
@@ -40,21 +42,28 @@ import { AdminUsersSection } from "./AdminUsersSection";
 const SECTION_REQUIRED_PERMISSION: Record<AdminSectionId, AdminPermission> = {
   overview: "dashboard:read",
   analytics: "analytics:read",
-  health: "system:read",
+  orders: "orders:read",
   products: "products:write",
   categories: "categories:write",
   inventory: "inventory:write",
-  orders: "orders:read",
   customers: "customers:read",
   transactions: "transactions:read",
   payment: "payment_settings:read",
-  shipping: "shipping:write",
   easyparcel: "shipping:write",
+  shipping: "shipping:write",
   promotions: "promotions:write",
   website: "content:write",
   media: "products:write",
+  "reports-sales": "analytics:read",
+  "reports-orders": "analytics:read",
+  "reports-inventory": "analytics:read",
+  "reports-payments": "analytics:read",
+  "reports-shipping": "analytics:read",
+  health: "system:read",
   users: "users:manage",
   activity: "system:read",
+  settings: "system:read",
+  maintenance: "system:read",
   backup: "storage:manage",
 };
 
@@ -108,8 +117,13 @@ export function AdminDashboardClient({
   useEffect(() => {
     document.documentElement.lang = "en";
     const params = new URLSearchParams(window.location.search);
-    if (params.get("tab") === "easyparcel" && roleHasPermission(role, "shipping:write")) {
-      setActiveSection("easyparcel");
+    const requestedTab = params.get("tab") as AdminSectionId | null;
+    if (
+      requestedTab &&
+      requestedTab in SECTION_REQUIRED_PERMISSION &&
+      roleHasPermission(role, SECTION_REQUIRED_PERMISSION[requestedTab])
+    ) {
+      setActiveSection(requestedTab);
     }
   }, [role]);
 
@@ -173,27 +187,41 @@ export function AdminDashboardClient({
   }> = [
     {
       title: ADMIN_LABELS.navGroups.overview,
-      items: ["overview", "analytics", "health"],
+      items: ["overview", "analytics"],
     },
     {
       title: ADMIN_LABELS.navGroups.commerce,
-      items: ["products", "categories", "inventory", "orders", "customers"],
+      items: ["orders", "products", "categories", "inventory", "customers"],
     },
     {
       title: ADMIN_LABELS.navGroups.payments,
       items: ["transactions", "payment"],
     },
     {
-      title: ADMIN_LABELS.navGroups.operations,
-      items: ["easyparcel", "shipping", "promotions"],
+      title: ADMIN_LABELS.navGroups.shipping,
+      items: ["easyparcel", "shipping"],
+    },
+    {
+      title: ADMIN_LABELS.navGroups.marketing,
+      items: ["promotions"],
     },
     {
       title: ADMIN_LABELS.navGroups.content,
       items: ["website", "media"],
     },
     {
+      title: ADMIN_LABELS.navGroups.reports,
+      items: [
+        "reports-sales",
+        "reports-orders",
+        "reports-inventory",
+        "reports-payments",
+        "reports-shipping",
+      ],
+    },
+    {
       title: ADMIN_LABELS.navGroups.system,
-      items: ["users", "activity", "backup"],
+      items: ["health", "users", "activity", "settings", "maintenance", "backup"],
     },
   ];
 
@@ -213,6 +241,17 @@ export function AdminDashboardClient({
     if (!canAccessSection(sectionId)) return;
     setActiveSection(sectionId);
     setMobileMenuOpen(false);
+    try {
+      const url = new URL(window.location.href);
+      if (sectionId === "overview") {
+        url.searchParams.delete("tab");
+      } else {
+        url.searchParams.set("tab", sectionId);
+      }
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    } catch {
+      // Ignore history errors in restricted environments
+    }
     window.scrollTo({ top: 0, behavior: "auto" });
   };
 
@@ -386,7 +425,10 @@ export function AdminDashboardClient({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {isDirty ? (
+            <span className="hidden text-[12px] font-medium text-slate xl:inline">
+              {`${username} (${role.replace(/_/g, " ")})`}
+            </span>
+            {isDirty && (
               <>
                 <button
                   type="button"
@@ -399,15 +441,11 @@ export function AdminDashboardClient({
                   type="button"
                   disabled={saving}
                   onClick={() => void handleSave()}
-                  className="hidden min-h-[44px] items-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium text-gallery-white hover:bg-apple-blue disabled:opacity-50 sm:inline-flex"
+                  className="hidden min-h-[44px] items-center rounded-full bg-pricing-blue px-4 text-[13px] font-medium text-gallery-white hover:bg-apple-blue disabled:bg-control-gray disabled:text-disabled-ink sm:inline-flex"
                 >
                   {saving ? ADMIN_LABELS.saving : ADMIN_LABELS.saveChanges}
                 </button>
               </>
-            ) : (
-              <span className="hidden text-[12px] font-medium text-slate md:inline">
-                {`${username} (${role.replace("_", " ")})`}
-              </span>
             )}
 
             <Link
@@ -584,7 +622,15 @@ export function AdminDashboardClient({
           )}
 
           {activeSection === "inventory" && canAccessSection("inventory") && (
-            <AdminInventorySection draft={draft} onChange={setDraft} />
+            <AdminInventorySection
+              draft={draft}
+              onChange={setDraft}
+              onStockCommitted={(next) => {
+                setDraft(next);
+                setSavedSnapshot(next);
+                syncGlobalCms(next);
+              }}
+            />
           )}
 
           {activeSection === "orders" && canAccessSection("orders") && (
@@ -671,12 +717,49 @@ export function AdminDashboardClient({
             />
           )}
 
+          {activeSection === "reports-sales" && canAccessSection("reports-sales") && (
+            <AdminReportsSection initialType="sales" />
+          )}
+
+          {activeSection === "reports-orders" && canAccessSection("reports-orders") && (
+            <AdminReportsSection initialType="orders" />
+          )}
+
+          {activeSection === "reports-inventory" &&
+            canAccessSection("reports-inventory") && (
+              <AdminReportsSection initialType="inventory" />
+            )}
+
+          {activeSection === "reports-payments" &&
+            canAccessSection("reports-payments") && (
+              <AdminReportsSection initialType="payments" />
+            )}
+
+          {activeSection === "reports-shipping" &&
+            canAccessSection("reports-shipping") && (
+              <AdminReportsSection initialType="shipping" />
+            )}
+
           {activeSection === "users" && canAccessSection("users") && (
             <AdminUsersSection currentUsername={username} />
           )}
 
           {activeSection === "activity" && canAccessSection("activity") && (
             <AdminActivitySection />
+          )}
+
+          {activeSection === "settings" && canAccessSection("settings") && (
+            <AdminStoreSettingsSection
+              mode="settings"
+              canEdit={roleHasPermission(role, "storage:manage")}
+            />
+          )}
+
+          {activeSection === "maintenance" && canAccessSection("maintenance") && (
+            <AdminStoreSettingsSection
+              mode="maintenance"
+              canEdit={roleHasPermission(role, "storage:manage")}
+            />
           )}
 
           {activeSection === "backup" && canAccessSection("backup") && (

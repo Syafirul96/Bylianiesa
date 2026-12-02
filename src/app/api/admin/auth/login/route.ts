@@ -76,7 +76,8 @@ export async function POST(req: Request) {
   const token = createSessionToken(
     authenticated.username,
     authenticated.role,
-    authenticated.source
+    authenticated.source,
+    authenticated.tokenVersion
   );
   await recordAdminActivity({
     actor: authenticated.username,

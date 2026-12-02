@@ -417,6 +417,34 @@ export async function deleteCustomerAddress(
   return listCustomerAddresses(customerId);
 }
 
+export async function setDefaultCustomerAddress(
+  customerId: string,
+  addressId: string
+): Promise<
+  | { ok: true; addresses: CustomerAddressRecord[] }
+  | { ok: false; error: string; status: number }
+> {
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) return { ok: false, error: "Database unavailable.", status: 503 };
+  const sql = await ensureNeonSchema(neonUrl);
+  const owned = (await sql`
+    SELECT id FROM customer_addresses
+    WHERE id = ${addressId} AND customer_id = ${customerId}
+    LIMIT 1
+  `) as Array<{ id?: string }>;
+  if (owned.length === 0) {
+    return { ok: false, error: "Address not found.", status: 404 };
+  }
+
+  await sql.transaction((txn) => [
+    txn`UPDATE customer_addresses SET is_default = FALSE WHERE customer_id = ${customerId}`,
+    txn`UPDATE customer_addresses SET is_default = TRUE, updated_at = NOW() WHERE id = ${addressId} AND customer_id = ${customerId}`,
+  ]);
+
+  const addresses = await listCustomerAddresses(customerId);
+  return { ok: true, addresses };
+}
+
 /**
  * Creates a single-use password reset token hash (valid 30 minutes).
  * Does not claim to send email unless an email provider is actually configured.
@@ -591,5 +619,44 @@ export async function saveAdminCustomerNote(input: {
       updated_by = EXCLUDED.updated_by,
       updated_at = NOW()
   `;
+  return { ok: true };
+}
+
+export type CustomerAccountStatus = "active" | "vip" | "suspended";
+
+export async function updateAdminCustomerStatus(input: {
+  customerEmail: string;
+  status: CustomerAccountStatus;
+}): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+  const email = cleanText(input.customerEmail, 160).toLowerCase();
+  if (!EMAIL_RE.test(email)) {
+    return { ok: false, error: "Invalid customer email.", status: 400 };
+  }
+  if (
+    input.status !== "active" &&
+    input.status !== "vip" &&
+    input.status !== "suspended"
+  ) {
+    return { ok: false, error: "Invalid customer status.", status: 400 };
+  }
+  const neonUrl = getNeonConnectionString();
+  if (!neonUrl) return { ok: false, error: "Database unavailable.", status: 503 };
+  const sql = await ensureNeonSchema(neonUrl);
+  const updated = (await sql`
+    UPDATE customers
+    SET status = ${input.status}, updated_at = NOW()
+    WHERE LOWER(email) = LOWER(${email})
+    RETURNING id
+  `) as Array<{ id?: string }>;
+  if (updated.length === 0) {
+    return {
+      ok: false,
+      error: "Only registered customer accounts have an account status.",
+      status: 404,
+    };
+  }
+  if (input.status === "suspended" && updated[0].id) {
+    await sql`DELETE FROM customer_sessions WHERE customer_id = ${String(updated[0].id)}`;
+  }
   return { ok: true };
 }

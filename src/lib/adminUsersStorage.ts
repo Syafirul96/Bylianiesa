@@ -47,7 +47,13 @@ export async function authenticateAdminAccount(
   username: string,
   password: string
 ): Promise<
-  | { ok: true; username: string; role: AdminRole; source: "db" | "env" }
+  | {
+      ok: true;
+      username: string;
+      role: AdminRole;
+      source: "db" | "env";
+      tokenVersion: number;
+    }
   | { ok: false }
 > {
   const cleanUser = username.trim();
@@ -59,7 +65,7 @@ export async function authenticateAdminAccount(
     try {
       const sql = await ensureNeonSchema(neonUrl);
       const rows = (await sql`
-        SELECT id, username, password_hash, role, active
+        SELECT id, username, password_hash, role, active, COALESCE(token_version, 1) AS token_version
         FROM admin_users
         WHERE LOWER(username) = LOWER(${cleanUser})
         LIMIT 1
@@ -69,6 +75,7 @@ export async function authenticateAdminAccount(
         password_hash?: string;
         role?: string;
         active?: boolean;
+        token_version?: number;
       }>;
 
       if (rows.length > 0) {
@@ -88,6 +95,7 @@ export async function authenticateAdminAccount(
             username: String(rec.username || cleanUser),
             role: rec.role,
             source: "db",
+            tokenVersion: Math.max(1, Number(rec.token_version ?? 1)),
           };
         }
         // Username exists in DB: block login immediately if inactive or password mismatches
@@ -100,7 +108,13 @@ export async function authenticateAdminAccount(
 
   // 2. Environment super_admin bootstrap account
   if (verifyAdminCredentials(cleanUser, password)) {
-    return { ok: true, username: cleanUser, role: "super_admin", source: "env" };
+    return {
+      ok: true,
+      username: cleanUser,
+      role: "super_admin",
+      source: "env",
+      tokenVersion: 1,
+    };
   }
 
   return { ok: false };
@@ -210,6 +224,7 @@ export async function updateAdminUser(input: {
       : String(existing[0].display_name || "");
 
   let nextHash = String(existing[0].password_hash);
+  let bumpTokenVersion = nextActive === false && Boolean(existing[0].active);
   if (typeof input.password === "string" && input.password.length > 0) {
     if (input.password.length < 10 || input.password.length > 128) {
       return {
@@ -219,6 +234,7 @@ export async function updateAdminUser(input: {
       };
     }
     nextHash = hashPasswordScrypt(input.password);
+    bumpTokenVersion = true;
   }
 
   await sql`
@@ -227,6 +243,7 @@ export async function updateAdminUser(input: {
         active = ${nextActive},
         display_name = ${nextDisplay},
         password_hash = ${nextHash},
+        token_version = CASE WHEN ${bumpTokenVersion} THEN COALESCE(token_version, 1) + 1 ELSE COALESCE(token_version, 1) END,
         updated_at = NOW()
     WHERE id = ${input.id}
   `;

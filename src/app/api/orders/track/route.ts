@@ -48,7 +48,19 @@ export async function POST(req: Request) {
     );
   }
 
-  const tracked = await findVerifiedOrderForTracking(orderNumber, contact);
+  let tracked: Awaited<ReturnType<typeof findVerifiedOrderForTracking>> = null;
+  try {
+    tracked = await findVerifiedOrderForTracking(orderNumber, contact);
+  } catch {
+    return noStoreJson(
+      {
+        ok: false,
+        messageMs: "Perkhidmatan semakan pesanan sedang sibuk. Sila cuba sebentar lagi.",
+        messageEn: "Order tracking service is temporarily unavailable. Please try again shortly.",
+      },
+      503
+    );
+  }
   if (!tracked) {
     return noStoreJson(
       {

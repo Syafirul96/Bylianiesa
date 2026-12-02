@@ -589,7 +589,11 @@ export function AccountClient() {
               </div>
             </div>
 
-            <div role="tablist" aria-label="Account sections" className="flex flex-wrap gap-2">
+            <div
+              role="tablist"
+              aria-label={lang === "ms" ? "Bahagian akaun" : "Account sections"}
+              className="flex flex-wrap gap-2"
+            >
               {(
                 [
                   { id: "orders", ms: `Pesanan (${orders.length})`, en: `Orders (${orders.length})` },
@@ -600,12 +604,29 @@ export function AccountClient() {
                   },
                   { id: "profile", ms: "Profil & Keselamatan", en: "Profile & Settings" },
                 ] as Array<{ id: AccountTab; ms: string; en: string }>
-              ).map((tab) => (
+              ).map((tab, idx, arr) => (
                 <button
                   key={tab.id}
+                  id={`account-tab-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-selected={activeTab === tab.id}
+                  aria-controls={`account-panel-${tab.id}`}
+                  tabIndex={activeTab === tab.id ? 0 : -1}
+                  onKeyDown={(e) => {
+                    let nextIdx = idx;
+                    if (e.key === "ArrowRight") nextIdx = (idx + 1) % arr.length;
+                    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + arr.length) % arr.length;
+                    else if (e.key === "Home") nextIdx = 0;
+                    else if (e.key === "End") nextIdx = arr.length - 1;
+                    else return;
+                    e.preventDefault();
+                    const nextTab = arr[nextIdx];
+                    setActiveTab(nextTab.id);
+                    setError(null);
+                    setNotice(null);
+                    document.getElementById(`account-tab-${nextTab.id}`)?.focus();
+                  }}
                   onClick={() => {
                     setActiveTab(tab.id);
                     setError(null);
@@ -634,7 +655,12 @@ export function AccountClient() {
             )}
 
             {activeTab === "orders" && (
-              <div className="space-y-4">
+              <div
+                id="account-panel-orders"
+                role="tabpanel"
+                aria-labelledby="account-tab-orders"
+                className="space-y-4"
+              >
                 {orders.length === 0 ? (
                   <div className="rounded-[24px] border border-hairline-silver bg-studio-mist p-10 text-center">
                     <p className="text-[17px] font-semibold text-ink">
@@ -670,11 +696,28 @@ export function AccountClient() {
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full border border-ink bg-ink px-3 py-0.5 text-[11px] font-semibold capitalize text-gallery-white">
-                            {ord.paymentStatus}
+                          <span className="rounded-full border border-ink bg-ink px-3 py-0.5 text-[11px] font-semibold text-gallery-white">
+                            {({
+                              paid: lang === "ms" ? "Dibayar" : "Paid",
+                              pending: lang === "ms" ? "Menunggu" : "Pending",
+                              unpaid: lang === "ms" ? "Belum Dibayar" : "Unpaid",
+                              failed: lang === "ms" ? "Gagal" : "Failed",
+                              cancelled: lang === "ms" ? "Dibatalkan" : "Cancelled",
+                              expired: lang === "ms" ? "Tamat Tempoh" : "Expired",
+                            } as Record<string, string>)[ord.paymentStatus] ?? ord.paymentStatus}
                           </span>
-                          <span className="rounded-full border border-hairline-silver bg-gallery-white px-3 py-0.5 text-[11px] font-semibold capitalize text-ink">
-                            {ord.status.replace("_", " ")}
+                          <span className="rounded-full border border-hairline-silver bg-gallery-white px-3 py-0.5 text-[11px] font-semibold text-ink">
+                            {({
+                              pending_payment: lang === "ms" ? "Menunggu Bayaran" : "Pending Payment",
+                              paid: lang === "ms" ? "Disahkan Dibayar" : "Paid",
+                              processing: lang === "ms" ? "Sedang Diproses" : "Processing",
+                              shipped: lang === "ms" ? "Dihantar" : "Shipped",
+                              completed: lang === "ms" ? "Selesai" : "Completed",
+                              cancelled: lang === "ms" ? "Dibatalkan" : "Cancelled",
+                              expired: lang === "ms" ? "Tamat Tempoh" : "Expired",
+                              failed: lang === "ms" ? "Gagal" : "Failed",
+                              refunded: lang === "ms" ? "Dipulangkan" : "Refunded",
+                            } as Record<string, string>)[ord.status] ?? ord.status.replace(/_/g, " ")}
                           </span>
                           <span className="text-[15px] font-semibold tabular-nums text-ink">
                             {formatSenToMyr(ord.totalSen)}
@@ -716,7 +759,12 @@ export function AccountClient() {
             )}
 
             {activeTab === "addresses" && (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div
+                id="account-panel-addresses"
+                role="tabpanel"
+                aria-labelledby="account-tab-addresses"
+                className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+              >
                 <div className="space-y-3 lg:col-span-6">
                   <h2 className="text-[18px] font-semibold text-ink">
                     {lang === "ms" ? "Alamat Tersimpan" : "Saved Addresses"}
@@ -742,13 +790,57 @@ export function AccountClient() {
                               </span>
                             )}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteAddress(addr.id)}
-                            className="inline-flex min-h-[44px] items-center rounded-full px-3 text-[12px] text-slate hover:text-launch-orange"
-                          >
-                            {lang === "ms" ? "Padam" : "Delete"}
-                          </button>
+                          <div className="flex items-center gap-1">
+                            {!addr.isDefault && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  setError(null);
+                                  setNotice(null);
+                                  try {
+                                    const res = await fetch("/api/account/addresses", {
+                                      method: "PATCH",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ id: addr.id, setDefaultOnly: true }),
+                                    });
+                                    const data = (await res.json()) as {
+                                      ok?: boolean;
+                                      addresses?: CustomerAddressRecord[];
+                                      error?: string;
+                                    };
+                                    if (!res.ok || !data.ok) {
+                                      setError(data.error || "Unable to update default address.");
+                                      return;
+                                    }
+                                    if (Array.isArray(data.addresses)) {
+                                      setAddresses(data.addresses);
+                                    }
+                                    setNotice(
+                                      lang === "ms"
+                                        ? "Alamat utama dikemas kini."
+                                        : "Default address updated."
+                                    );
+                                  } catch {
+                                    setError(
+                                      lang === "ms"
+                                        ? "Ralat rangkaian semasa mengemas kini alamat."
+                                        : "Network error while updating address."
+                                    );
+                                  }
+                                }}
+                                className="inline-flex min-h-[44px] items-center rounded-full px-3 text-[12px] font-medium text-apple-blue hover:underline"
+                              >
+                                {lang === "ms" ? "Jadikan Utama" : "Set Default"}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteAddress(addr.id)}
+                              className="inline-flex min-h-[44px] items-center rounded-full px-3 text-[12px] text-slate hover:text-launch-orange"
+                            >
+                              {lang === "ms" ? "Padam" : "Delete"}
+                            </button>
+                          </div>
                         </div>
                         <p className="mt-1 font-medium text-ink">{addr.recipientName}</p>
                         <p className="text-slate">{addr.phone}</p>

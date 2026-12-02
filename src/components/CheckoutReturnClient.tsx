@@ -79,13 +79,12 @@ export function CheckoutReturnClient() {
   const [polling, setPolling] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<OrderStatusPayload["order"] | null>(null);
+  const [pollTrigger, setPollTrigger] = useState(0);
 
   useEffect(() => {
     if (!orderNumber || !token) {
       setError(
-        lang === "ms"
-          ? "Rujukan pesanan atau token pengesahan tidak lengkap."
-          : "Missing order reference or verification token."
+        "Rujukan pesanan atau token pengesahan tidak lengkap. / Missing order reference or verification token."
       );
       setPolling(false);
       return;
@@ -142,20 +141,19 @@ export function CheckoutReturnClient() {
       } catch {
         if (!cancelled) {
           setError(
-            lang === "ms"
-              ? "Ralat rangkaian semasa menyemak status pembayaran."
-              : "Network error while verifying payment status."
+            "Ralat rangkaian semasa menyemak status pembayaran. / Network error while verifying payment status."
           );
           setPolling(false);
         }
       }
     };
 
+    setPolling(true);
     void poll();
     return () => {
       cancelled = true;
     };
-  }, [orderNumber, token, txId, lang, clearCart]);
+  }, [orderNumber, token, txId, clearCart, pollTrigger]);
 
   const visualState: ConfirmationVisualState = (() => {
     if (order?.paymentStatus === "paid") return "successful";
@@ -413,6 +411,18 @@ export function CheckoutReturnClient() {
 
           {/* Clear Next Action */}
           <div className="mt-6 flex flex-wrap gap-3">
+            {visualState === "pending" && !polling && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setPollTrigger((n) => n + 1);
+                }}
+                className="inline-flex min-h-[46px] items-center justify-center rounded-full bg-pricing-blue px-6 text-[14px] font-medium text-gallery-white hover:bg-apple-blue transition-colors"
+              >
+                {lang === "ms" ? "Semak Semula Status" : "Refresh Status"}
+              </button>
+            )}
             {showRetry && (
               <Link
                 href="/checkout"

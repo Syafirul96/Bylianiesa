@@ -302,7 +302,7 @@ export function CartPageClient() {
                           )}
 
                           {item.issues.length > 0 && (
-                            <div role="alert" className="mt-2 space-y-1">
+                            <div role="alert" className="mt-2 space-y-1.5">
                               {item.issues.map((iss, idx) => (
                                 <p
                                   key={`${iss.code}-${idx}`}
@@ -311,6 +311,24 @@ export function CartPageClient() {
                                   {lang === "ms" ? iss.messageMs : iss.messageEn}
                                 </p>
                               ))}
+                              {item.availableStock > 0 &&
+                                item.quantity > item.availableStock && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateQuantity(
+                                        item.itemKey,
+                                        item.availableStock,
+                                        item.availableStock
+                                      )
+                                    }
+                                    className="inline-flex min-h-[44px] items-center rounded-full border border-launch-orange bg-gallery-white px-3.5 text-[12px] font-semibold text-launch-orange hover:bg-studio-mist"
+                                  >
+                                    {lang === "ms"
+                                      ? `Laraskan kuantiti kepada ${item.availableStock}`
+                                      : `Adjust quantity to ${item.availableStock}`}
+                                  </button>
+                                )}
                             </div>
                           )}
 

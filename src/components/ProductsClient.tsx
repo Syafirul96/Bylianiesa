@@ -1161,7 +1161,10 @@ export function ProductsClient({
                     return (
                       <img
                         src={img.url}
-                        alt={lang === "ms" ? img.altMs : img.altEn}
+                        alt={
+                          (lang === "ms" ? img.altMs : img.altEn) ||
+                          (lang === "ms" ? activeProduct.nameMs : activeProduct.nameEn)
+                        }
                         width={img.width}
                         height={img.height}
                         className={`block aspect-[4/3] w-full object-cover ${
@@ -1177,6 +1180,11 @@ export function ProductsClient({
                       <button
                         key={`${img.url}-${idx}`}
                         type="button"
+                        aria-label={
+                          lang === "ms"
+                            ? `Papar gambar ${idx + 1} daripada ${activeProduct.images.length}`
+                            : `Show image ${idx + 1} of ${activeProduct.images.length}`
+                        }
                         aria-pressed={idx === quickViewImgIdx}
                         onClick={() => setQuickViewImgIdx(idx)}
                         className={`overflow-hidden rounded-[8px] border-2 p-0.5 ${

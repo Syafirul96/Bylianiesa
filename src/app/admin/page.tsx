@@ -32,11 +32,39 @@ export default async function AdminPage() {
   const canWriteOrders = roleHasPermission(session.role, "orders:write");
   const canWriteShipping = roleHasPermission(session.role, "shipping:write");
   const canReadPayment = roleHasPermission(session.role, "payment_settings:read");
+  const canEditContent = roleHasPermission(session.role, "content:write");
+  const canReadSystem = roleHasPermission(session.role, "system:read");
 
-  const [content, storage, shipping, categories, bayarcash, rawAnalytics] =
+  const [rawContent, rawStorage, shipping, categories, bayarcash, rawAnalytics] =
     await Promise.all([
       getCmsContent({ preferPrimary: true }),
-      getStorageStatus(),
+      canReadSystem
+        ? getStorageStatus()
+        : Promise.resolve({
+            backend: "neon" as const,
+            writable: true,
+            kvConfigured: false,
+            kvConnected: false,
+            neon: {
+              configured: true,
+              connected: true,
+              writable: true,
+              role: "primary" as const,
+              hasCustomData: true,
+              updatedAt: null,
+            },
+            upstash: {
+              configured: false,
+              connected: false,
+              writable: false,
+              role: "cache" as const,
+              hasCustomData: false,
+              updatedAt: null,
+            },
+            updatedAt: null,
+            hasCustomSavedData: true,
+            note: "Storage diagnostics are restricted to system roles.",
+          }),
       canWriteShipping
         ? getShippingConfig({ preferPrimary: true })
         : Promise.resolve(buildDefaultUnconfiguredShipping()),
@@ -46,6 +74,17 @@ export default async function AdminPage() {
         ? getAdminAnalyticsOverview({ range: "30d" })
         : Promise.resolve(undefined as AdminAnalyticsOverview | undefined),
     ]);
+
+  const content = canEditContent
+    ? rawContent
+    : {
+        ...rawContent,
+        links: {
+          ...rawContent.links,
+          tiktokUrl: "",
+        },
+      };
+  const storage = rawStorage;
 
   const analytics: AdminAnalyticsOverview | undefined =
     rawAnalytics && !canWriteOrders

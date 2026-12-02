@@ -18,7 +18,8 @@
     "db:migrate:phase6": "node ./scripts/migrate-phase6.mjs",
     "db:migrate:easyparcel": "node ./scripts/migrate-phase7-easyparcel.mjs",
     "db:migrate:easyparcel-fulfilment": "node ./scripts/migrate-phase8-easyparcel-fulfilment.mjs",
-    "db:migrate:easyparcel-oauth": "node ./scripts/migrate-phase9-easyparcel-oauth.mjs"
+    "db:migrate:easyparcel-oauth": "node ./scripts/migrate-phase9-easyparcel-oauth.mjs",
+    "db:migrate:platform": "node ./scripts/migrate-phase10-platform.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useCmsContent } from "@/context/CmsContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { formatSenToMyr } from "@/lib/productEngine";
 
@@ -99,12 +100,14 @@ function getStageIndex(status: string, paymentStatus: string): number {
 export function TrackOrderClient() {
   const searchParams = useSearchParams();
   const { lang } = useLanguage();
+  const cms = useCmsContent();
 
   const [orderNumber, setOrderNumber] = useState("");
   const [contact, setContact] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<TrackedOrder | null>(null);
+  const [copiedAwb, setCopiedAwb] = useState(false);
 
   useEffect(() => {
     const preset = searchParams.get("order");
@@ -307,7 +310,11 @@ export function TrackOrderClient() {
                           : "border-hairline-silver bg-gallery-white text-slate"
                       }`}
                     >
-                      <span className="block text-[10px] opacity-75">{`0${idx + 1}`}</span>
+                      <span
+                        className={`block text-[11px] font-semibold ${
+                          done ? "text-gallery-white" : "text-ink"
+                        }`}
+                      >{`0${idx + 1}`}</span>
                       <span className="mt-0.5 block">
                         {lang === "ms" ? stage.ms : stage.en}
                       </span>
@@ -316,10 +323,23 @@ export function TrackOrderClient() {
                 })}
               </ol>
             ) : (
-              <div className="rounded-[16px] border border-launch-orange bg-gallery-white p-4 text-[13px] font-medium text-launch-orange">
-                {lang === "ms"
-                  ? `Status pesanan semasa ialah "${formatStatusLabel(order.status, lang)}". Hubungi sokongan kami jika anda memerlukan bantuan.`
-                  : `This order is currently marked "${formatStatusLabel(order.status, lang)}". Contact our support team if you need assistance.`}
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-launch-orange bg-gallery-white p-4 text-[13px] font-medium text-launch-orange"
+              >
+                <span>
+                  {lang === "ms"
+                    ? `Status pesanan semasa ialah "${formatStatusLabel(order.status, lang)}". Hubungi khidmat pelanggan kami jika anda memerlukan bantuan.`
+                    : `This order is currently marked "${formatStatusLabel(order.status, lang)}". Contact customer service if you need assistance.`}
+                </span>
+                <a
+                  href={cms.links.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-launch-orange px-4 text-[12px] font-semibold text-launch-orange hover:bg-studio-mist"
+                >
+                  Hubungi Khidmat Pelanggan
+                </a>
               </div>
             )}
 
@@ -351,9 +371,34 @@ export function TrackOrderClient() {
                 <dt className="text-[12px] font-medium text-slate">
                   {lang === "ms" ? "Nombor Tracking / AWB" : "Tracking / AWB Number"}
                 </dt>
-                <dd className="mt-0.5 font-mono font-semibold text-ink">
-                  {order.trackingNumber ||
-                    (lang === "ms" ? "Akan dikemas kini" : "Will update once booked")}
+                <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-mono font-semibold text-ink">
+                  <span>
+                    {order.trackingNumber ||
+                      (lang === "ms" ? "Akan dikemas kini" : "Will update once booked")}
+                  </span>
+                  {order.trackingNumber && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(order.trackingNumber);
+                          setCopiedAwb(true);
+                          window.setTimeout(() => setCopiedAwb(false), 2500);
+                        } catch {
+                          setCopiedAwb(false);
+                        }
+                      }}
+                      className="inline-flex min-h-[36px] items-center rounded-full border border-hairline-silver bg-studio-mist px-3 font-sans text-[11px] font-medium text-ink hover:bg-control-gray"
+                    >
+                      {copiedAwb
+                        ? lang === "ms"
+                          ? "Disalin"
+                          : "Copied"
+                        : lang === "ms"
+                          ? "Salin"
+                          : "Copy"}
+                    </button>
+                  )}
                 </dd>
                 {order.shipment?.trackingUrl && (
                   <dd className="mt-1">

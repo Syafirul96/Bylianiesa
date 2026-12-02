@@ -19,9 +19,11 @@ type StockFilter = "all" | "low" | "out";
 export function AdminInventorySection({
   draft,
   onChange,
+  onStockCommitted,
 }: {
   draft: CmsContent;
   onChange: (next: CmsContent) => void;
+  onStockCommitted?: (next: CmsContent) => void;
 }) {
   const [filter, setFilter] = useState<StockFilter>("all");
   const [query, setQuery] = useState("");
@@ -29,6 +31,7 @@ export function AdminInventorySection({
   const [loadingLogs, setLoadingLogs] = useState(true);
   const [reason, setReason] = useState<InventoryMovementReason>("restock");
   const [note, setNote] = useState("");
+  const [pendingQty, setPendingQty] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +82,10 @@ export function AdminInventorySection({
     variantId: string | null,
     newStock: number
   ) => {
+    if (!Number.isInteger(newStock) || newStock < 0) {
+      setError("Stock quantity must be a whole number of 0 or greater.");
+      return;
+    }
     const key = `${productId}:${variantId ?? "_"}`;
     setSavingKey(key);
     setError(null);
@@ -105,7 +112,7 @@ export function AdminInventorySection({
         return;
       }
 
-      onChange({
+      const nextContent: CmsContent = {
         ...draft,
         products: draft.products.map((p) => {
           if (p.id !== productId) return p;
@@ -124,10 +131,21 @@ export function AdminInventorySection({
             updatedAt: new Date().toISOString(),
           });
         }),
-      });
+      };
 
+      if (onStockCommitted) {
+        onStockCommitted(nextContent);
+      } else {
+        onChange(nextContent);
+      }
+
+      setPendingQty((prev) => {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      });
       setFeedback(
-        `Committed transactional stock update for ${data.adjustment?.sku ?? productId}: ${data.adjustment?.previousStock} -> ${data.adjustment?.newStock}.`
+        `Committed stock update for ${data.adjustment?.sku ?? productId}: ${data.adjustment?.previousStock} -> ${data.adjustment?.newStock}.`
       );
       setNote("");
       await loadMovements();
@@ -138,11 +156,81 @@ export function AdminInventorySection({
     }
   };
 
+  const renderStockControl = (
+    productId: string,
+    variantId: string | null,
+    currentStock: number,
+    label: string
+  ) => {
+    const key = `${productId}:${variantId ?? "_"}`;
+    const draftVal = pendingQty[key] ?? String(currentStock);
+    const parsedVal = Number.parseInt(draftVal, 10);
+    const changed = !Number.isNaN(parsedVal) && parsedVal >= 0 && parsedVal !== currentStock;
+    const busy = savingKey === key;
+
+    return (
+      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+        <button
+          type="button"
+          disabled={busy || currentStock <= 0}
+          aria-label={`Decrease stock by 1 for ${label}`}
+          onClick={() =>
+            void commitStockTransactional(productId, variantId, Math.max(0, currentStock - 1))
+          }
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-hairline-silver bg-studio-mist text-[14px] font-semibold text-ink hover:bg-control-gray disabled:bg-control-gray disabled:text-disabled-ink"
+        >
+          -1
+        </button>
+        <input
+          type="number"
+          min={0}
+          step={1}
+          aria-label={`Stock quantity for ${label}`}
+          value={draftVal}
+          disabled={busy}
+          onChange={(e) =>
+            setPendingQty((prev) => ({ ...prev, [key]: e.target.value }))
+          }
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && changed) {
+              e.preventDefault();
+              void commitStockTransactional(productId, variantId, parsedVal);
+            }
+          }}
+          className="min-h-[44px] w-20 rounded-[10px] border border-steel bg-gallery-white px-2.5 text-right tabular-nums text-[13px] text-ink"
+        />
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={`Increase stock by 1 for ${label}`}
+          onClick={() =>
+            void commitStockTransactional(productId, variantId, currentStock + 1)
+          }
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-hairline-silver bg-studio-mist text-[14px] font-semibold text-ink hover:bg-control-gray disabled:bg-control-gray disabled:text-disabled-ink"
+        >
+          +1
+        </button>
+        <button
+          type="button"
+          disabled={busy || !changed}
+          onClick={() => {
+            if (changed) {
+              void commitStockTransactional(productId, variantId, parsedVal);
+            }
+          }}
+          className="inline-flex min-h-[44px] items-center rounded-full bg-pricing-blue px-3.5 text-[12px] font-medium text-gallery-white hover:bg-apple-blue disabled:bg-control-gray disabled:text-disabled-ink"
+        >
+          {busy ? "Saving..." : "Apply"}
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
       <SectionCard
         title="Inventory Management"
-        description="Adjust product or variant stock transactionally in Neon PostgreSQL with automatic stock movement audit logs."
+        description="Adjust product or variant stock transactionally in Neon PostgreSQL. Every adjustment commits directly to the database with an immutable audit entry."
       >
         <div className="grid grid-cols-1 gap-3 rounded-[16px] border border-hairline-silver bg-studio-mist p-4 sm:grid-cols-2">
           <div>
@@ -153,12 +241,12 @@ export function AdminInventorySection({
               id="inv-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value as InventoryMovementReason)}
-              className="min-h-[40px] w-full rounded-[8px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+              className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
             >
-              <option value="restock">Restock / New Batch</option>
+              <option value="restock">Stock In (Restock / New Batch)</option>
               <option value="admin_adjustment">Manual Stock Count Adjustment</option>
               <option value="return_restock">Customer Return Restock</option>
-              <option value="damage">Damaged / Write-Off</option>
+              <option value="damage">Stock Out (Damaged / Write-Off)</option>
             </select>
           </div>
           <div>
@@ -170,8 +258,8 @@ export function AdminInventorySection({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Supplier batch Nov #2"
-              className="min-h-[40px] w-full rounded-[8px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+              placeholder="e.g. Supplier batch Dec #1"
+              className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
             />
           </div>
         </div>
@@ -196,7 +284,7 @@ export function AdminInventorySection({
                 type="button"
                 aria-pressed={filter === tab.id}
                 onClick={() => setFilter(tab.id)}
-                className={`min-h-[40px] rounded-full px-3.5 text-[13px] font-medium ${
+                className={`min-h-[44px] rounded-full px-3.5 text-[13px] font-medium ${
                   filter === tab.id
                     ? "bg-ink text-gallery-white"
                     : "border border-hairline-silver bg-studio-mist text-ink hover:bg-control-gray"
@@ -213,7 +301,7 @@ export function AdminInventorySection({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search product or SKU..."
-            className="search-input-clean min-h-[42px] w-full rounded-full border border-steel bg-gallery-white px-4 text-[13px] text-ink placeholder:text-slate md:w-72"
+            className="search-input-clean min-h-[44px] w-full rounded-full border border-steel bg-gallery-white px-4 text-[13px] text-ink placeholder:text-slate md:w-72"
           />
         </div>
 
@@ -229,14 +317,13 @@ export function AdminInventorySection({
         )}
 
         <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
-          <table className="w-full border-collapse text-left text-[13px]">
+          <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
             <thead>
               <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
                 <th className="px-4 py-3">Product / Variant</th>
                 <th className="px-4 py-3">SKU</th>
-                <th className="px-4 py-3">Channel</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Stock Qty (Commit to DB)</th>
+                <th className="px-4 py-3 text-right">Stock Adjustment</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline-silver bg-gallery-white">
@@ -252,52 +339,37 @@ export function AdminInventorySection({
                       <p className="font-semibold text-ink">{p.nameEn}</p>
                       {hasVariants && (
                         <ul className="mt-2 space-y-2 border-t border-hairline-silver pt-2">
-                          {p.variants.map((v) => {
-                            const k = `${p.id}:${v.variantId}`;
-                            return (
-                              <li
-                                key={v.variantId}
-                                className="flex items-center justify-between gap-2 text-[12px]"
-                              >
-                                <span className="text-slate">
-                                  {`${v.variantNameEn} (${v.sku})`}
-                                </span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  step={1}
-                                  aria-label={`Stock for ${v.variantNameEn}`}
-                                  defaultValue={v.stockQuantity}
-                                  disabled={savingKey === k}
-                                  onBlur={(e) => {
-                                    const next = Number.parseInt(e.target.value, 10);
-                                    if (!Number.isNaN(next) && next !== v.stockQuantity) {
-                                      void commitStockTransactional(p.id, v.variantId, next);
-                                    }
-                                  }}
-                                  className="min-h-[36px] w-24 rounded-[8px] border border-steel bg-gallery-white px-2.5 text-right tabular-nums text-ink"
-                                />
-                              </li>
-                            );
-                          })}
+                          {p.variants.map((v) => (
+                            <li
+                              key={v.variantId}
+                              className="flex flex-wrap items-center justify-between gap-2 text-[12px]"
+                            >
+                              <span className="text-slate">
+                                {`${v.variantNameEn} (${v.sku})`}
+                              </span>
+                              {renderStockControl(
+                                p.id,
+                                v.variantId,
+                                v.stockQuantity,
+                                `${p.nameEn} ${v.variantNameEn}`
+                              )}
+                            </li>
+                          ))}
                         </ul>
                       )}
                     </td>
                     <td className="px-4 py-3 font-mono text-[12px] text-slate">{p.sku}</td>
-                    <td className="px-4 py-3 text-slate">{p.purchaseMode}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`text-[12px] font-semibold ${
                           isOos || isLow ? "text-launch-orange" : "text-ink"
                         }`}
                       >
-                        {p.purchaseMode === "live_only"
-                          ? "Studio Inquiry"
-                          : isOos
-                            ? "Out of Stock"
-                            : isLow
-                              ? "Low Stock"
-                              : "In Stock"}
+                        {isOos
+                          ? "Out of Stock"
+                          : isLow
+                            ? "Low Stock"
+                            : "In Stock"}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -306,21 +378,7 @@ export function AdminInventorySection({
                           {`${totalStock} total`}
                         </span>
                       ) : (
-                        <input
-                          type="number"
-                          min={0}
-                          step={1}
-                          aria-label={`Stock for ${p.nameEn}`}
-                          defaultValue={p.stockQuantity}
-                          disabled={savingKey === `${p.id}:_`}
-                          onBlur={(e) => {
-                            const next = Number.parseInt(e.target.value, 10);
-                            if (!Number.isNaN(next) && next !== p.stockQuantity) {
-                              void commitStockTransactional(p.id, null, next);
-                            }
-                          }}
-                          className="min-h-[40px] w-24 rounded-[8px] border border-steel bg-gallery-white px-2.5 text-right tabular-nums text-ink"
-                        />
+                        renderStockControl(p.id, null, p.stockQuantity, p.nameEn)
                       )}
                     </td>
                   </tr>
@@ -338,21 +396,24 @@ export function AdminInventorySection({
           <button
             type="button"
             onClick={() => void loadMovements()}
-            className="min-h-[40px] rounded-full border border-steel bg-gallery-white px-4 text-[12px] font-medium text-ink hover:bg-studio-mist"
+            className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[12px] font-medium text-ink hover:bg-studio-mist"
           >
             Refresh Log
           </button>
         }
       >
         {loadingLogs ? (
-          <p className="text-[13px] text-slate">Loading movement history...</p>
+          <div role="status" aria-busy="true" className="space-y-2">
+            <div className="h-10 rounded-[10px] bg-studio-mist animate-pulse" />
+            <div className="h-10 rounded-[10px] bg-studio-mist animate-pulse" />
+          </div>
         ) : movements.length === 0 ? (
           <p className="text-[13px] text-slate">
             No stock movements recorded yet. Stock changes from paid orders or adjustments above appear here automatically.
           </p>
         ) : (
           <div className="overflow-x-auto rounded-[16px] border border-hairline-silver">
-            <table className="w-full border-collapse text-left text-[13px]">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-hairline-silver bg-studio-mist text-[12px] font-semibold text-slate">
                   <th className="px-4 py-3">Timestamp</th>
@@ -373,8 +434,8 @@ export function AdminInventorySection({
                       {`${m.previousStock} -> ${m.newStock} (${m.delta >= 0 ? `+${m.delta}` : m.delta})`}
                     </td>
                     <td className="px-4 py-3 text-slate">
-                      <span className="capitalize">{m.reason.replace("_", " ")}</span>
-                      {m.note ? ` · ${m.note}` : ""}
+                      <span className="capitalize">{m.reason.replace(/_/g, " ")}</span>
+                      {m.note ? ` / ${m.note}` : ""}
                     </td>
                     <td className="px-4 py-3 text-[12px] text-slate">
                       {`${m.actor}${m.referenceId ? ` (${m.referenceId})` : ""}`}

@@ -86,10 +86,69 @@ export function getNeonClient(connectionString: string): NeonSqlClient {
   }
 
   const sql = neon(connectionString, {
-    fetchOptions: { cache: "no-store" },
+    fetchOptions: {
+      cache: "no-store",
+    },
   });
   clientCache.set(connectionString, sql);
   return sql;
+}
+
+export async function pingNeon(timeoutMs = 4_000): Promise<{
+  configured: boolean;
+  connected: boolean;
+  latencyMs?: number;
+  host?: string;
+  source?: NeonEnvSource;
+  error?: string;
+}> {
+  const info = getNeonConnectionInfo();
+  if (!info) {
+    return { configured: false, connected: false };
+  }
+  const host = getNeonHost(info.url);
+  if (!validatePostgresConnectionString(info.url)) {
+    return {
+      configured: true,
+      connected: false,
+      host,
+      source: info.source,
+      error: "Invalid DATABASE_URL format.",
+    };
+  }
+
+  const startedAt = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const sql = getNeonClient(info.url);
+    await Promise.race([
+      sql`SELECT 1 AS ok`,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Neon PostgreSQL query timed out after ${timeoutMs}ms`)),
+          Math.max(500, timeoutMs)
+        );
+      }),
+    ]);
+    return {
+      configured: true,
+      connected: true,
+      latencyMs: Date.now() - startedAt,
+      host,
+      source: info.source,
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      connected: false,
+      latencyMs: Date.now() - startedAt,
+      host,
+      source: info.source,
+      error: formatSafeNeonError(err),
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
@@ -118,7 +177,9 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       to_regclass('public.revoked_admin_tokens') AS revoked_admin_tokens_table,
       to_regclass('public.email_deliveries') AS email_deliveries_table,
       to_regclass('public.easyparcel_settings') AS easyparcel_settings_table,
-      to_regclass('public.easyparcel_shipments') AS easyparcel_shipments_table
+      to_regclass('public.easyparcel_shipments') AS easyparcel_shipments_table,
+      to_regclass('public.easyparcel_oauth_tokens') AS easyparcel_oauth_tokens_table,
+      to_regclass('public.store_settings') AS store_settings_table
   `;
   const row = rows[0] as Record<string, unknown> | undefined;
   return Boolean(
@@ -145,7 +206,9 @@ async function allRequiredTablesExist(sql: NeonSqlClient): Promise<boolean> {
       row?.revoked_admin_tokens_table &&
       row?.email_deliveries_table &&
       row?.easyparcel_settings_table &&
-      row?.easyparcel_shipments_table
+      row?.easyparcel_shipments_table &&
+      row?.easyparcel_oauth_tokens_table &&
+      row?.store_settings_table
   );
 }
 
@@ -732,6 +795,28 @@ export async function ensureNeonSchema(connectionString: string): Promise<NeonSq
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `,
+      txn`
+        CREATE TABLE IF NOT EXISTS store_settings (
+          config_key TEXT PRIMARY KEY DEFAULT 'default',
+          store_name TEXT NOT NULL DEFAULT 'Bylianiesa',
+          support_email TEXT NOT NULL DEFAULT '',
+          whatsapp_support_url TEXT NOT NULL DEFAULT '',
+          business_hours_ms TEXT NOT NULL DEFAULT 'Setiap hari, 10:00 pagi - 10:00 malam (MYT)',
+          business_hours_en TEXT NOT NULL DEFAULT 'Daily, 10:00 AM - 10:00 PM (MYT)',
+          maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
+          maintenance_message_ms TEXT NOT NULL DEFAULT 'Laman web Bylianiesa sedang menjalani penyelenggaraan berjadual. Sila kembali sebentar lagi.',
+          maintenance_message_en TEXT NOT NULL DEFAULT 'The Bylianiesa storefront is currently undergoing scheduled maintenance. Please check back shortly.',
+          updated_by TEXT NOT NULL DEFAULT 'system',
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          CONSTRAINT store_settings_key_check CHECK (config_key = 'default')
+        )
+      `,
+      txn`ALTER TABLE customers ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'`,
+      txn`ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 1`,
+      txn`CREATE INDEX IF NOT EXISTS customer_sessions_expires_idx ON customer_sessions (expires_at)`,
+      txn`CREATE INDEX IF NOT EXISTS customer_password_resets_customer_idx ON customer_password_resets (customer_id, created_at DESC)`,
+      txn`CREATE INDEX IF NOT EXISTS customer_password_resets_expires_idx ON customer_password_resets (expires_at)`,
+      txn`CREATE INDEX IF NOT EXISTS orders_pending_expires_idx ON orders (payment_expires_at) WHERE payment_status IN ('unpaid', 'pending')`,
     ]);
   })().catch((err) => {
     schemaInitPromises.delete(connectionString);

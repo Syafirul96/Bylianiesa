@@ -1,6 +1,9 @@
+import { getUpstashCredentials, runUpstashPipeline } from "./upstashClient.ts";
+
 /**
- * Distributed rate limiter backed by Upstash Redis REST API with graceful
- * in-memory fallback when Upstash is not configured or temporarily unavailable.
+ * Distributed rate limiter backed by Upstash Redis REST API (via circuit-breaker
+ * protected shared client) with bounded in-memory fallback when Upstash is
+ * not configured or temporarily unavailable.
  */
 
 interface MemoryBucket {
@@ -9,107 +12,14 @@ interface MemoryBucket {
 }
 
 const memoryBuckets = new Map<string, MemoryBucket>();
-const MAX_MEMORY_KEYS = 2000;
-const KV_TIMEOUT_MS = 3000;
+const MAX_MEMORY_KEYS = 2_000;
+const KV_TIMEOUT_MS = 2_500;
 
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   retryAfterSec: number;
   backend: "upstash" | "memory";
-}
-
-function cleanEnvValue(raw: string | undefined, keyName: string): string {
-  let value = (raw || "").trim();
-  if (!value) return "";
-  const keyPrefixRe = new RegExp(`^${keyName}\\s*=\\s*`, "i");
-  if (keyPrefixRe.test(value)) {
-    value = value.replace(keyPrefixRe, "").trim();
-  }
-  return value
-    .replace(/^["']+|["']+$/g, "")
-    .replace(/[\r\n]+/g, "")
-    .trim();
-}
-
-function resolveUpstashCredentials(): { url: string; token: string } | null {
-  const candidates = [
-    {
-      url: cleanEnvValue(process.env.UPSTASH_REDIS_REST_URL, "UPSTASH_REDIS_REST_URL").replace(
-        /\/+$/,
-        ""
-      ),
-      token: cleanEnvValue(
-        process.env.UPSTASH_REDIS_REST_TOKEN,
-        "UPSTASH_REDIS_REST_TOKEN"
-      )
-        .replace(/^Bearer\s+/i, "")
-        .replace(/\s+/g, ""),
-    },
-    {
-      url: cleanEnvValue(
-        process.env.BYLIANIESA_KV_REST_API_URL,
-        "BYLIANIESA_KV_REST_API_URL"
-      ).replace(/\/+$/, ""),
-      token: cleanEnvValue(
-        process.env.BYLIANIESA_KV_REST_API_TOKEN,
-        "BYLIANIESA_KV_REST_API_TOKEN"
-      )
-        .replace(/^Bearer\s+/i, "")
-        .replace(/\s+/g, ""),
-    },
-    {
-      url: cleanEnvValue(process.env.KV_REST_API_URL, "KV_REST_API_URL").replace(
-        /\/+$/,
-        ""
-      ),
-      token: cleanEnvValue(process.env.KV_REST_API_TOKEN, "KV_REST_API_TOKEN")
-        .replace(/^Bearer\s+/i, "")
-        .replace(/\s+/g, ""),
-    },
-  ];
-
-  for (const item of candidates) {
-    if (!item.url || !item.token) continue;
-    try {
-      const parsed = new URL(item.url);
-      if (
-        parsed.protocol === "https:" ||
-        (parsed.protocol === "http:" &&
-          (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost"))
-      ) {
-        return item;
-      }
-    } catch {
-      continue;
-    }
-  }
-  return null;
-}
-
-async function runUpstashPipeline(
-  creds: { url: string; token: string },
-  commands: string[][]
-): Promise<Array<{ result?: unknown; error?: string }> | null> {
-  try {
-    const response = await fetch(`${creds.url}/pipeline`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${creds.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(commands),
-      cache: "no-store",
-      signal: AbortSignal.timeout(KV_TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-    const data = (await response.json()) as unknown;
-    return Array.isArray(data)
-      ? (data as Array<{ result?: unknown; error?: string }>)
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 function checkMemoryRateLimit(
@@ -163,21 +73,25 @@ export async function consumeRateLimit(options: {
   const safeKey = options.key.replace(/[^a-zA-Z0-9:._-]/g, "").slice(0, 80) || "anon";
   const redisKey = `bylianiesa:rl:${safeNs}:${safeKey}`;
 
-  const creds = resolveUpstashCredentials();
+  const creds = getUpstashCredentials();
   if (creds) {
-    const pipeline = await runUpstashPipeline(creds, [
-      ["INCR", redisKey],
-      ["PTTL", redisKey],
-    ]);
+    const pipeline = await runUpstashPipeline(
+      [
+        ["INCR", redisKey],
+        ["PTTL", redisKey],
+      ],
+      { creds, timeoutMs: KV_TIMEOUT_MS }
+    );
 
-    if (pipeline && pipeline.length >= 2 && !pipeline[0]?.error) {
-      const count = Number(pipeline[0]?.result ?? 0);
-      let pttl = Number(pipeline[1]?.result ?? -1);
+    if (pipeline.ok && pipeline.results.length >= 2 && !pipeline.results[0]?.error) {
+      const count = Number(pipeline.results[0]?.result ?? 0);
+      let pttl = Number(pipeline.results[1]?.result ?? -1);
 
       if (count === 1 || pttl < 0) {
-        await runUpstashPipeline(creds, [
-          ["EXPIRE", redisKey, String(options.windowSec)],
-        ]);
+        await runUpstashPipeline(
+          [["EXPIRE", redisKey, String(options.windowSec)]],
+          { creds, timeoutMs: KV_TIMEOUT_MS }
+        );
         pttl = options.windowSec * 1000;
       }
 
@@ -210,17 +124,20 @@ export async function checkDistributedLoginLockout(
   key: string,
   fallbackCheck: (k: string) => { allowed: boolean; retryAfterSec: number }
 ): Promise<{ allowed: boolean; retryAfterSec: number }> {
-  const creds = resolveUpstashCredentials();
+  const creds = getUpstashCredentials();
   if (!creds) {
     return fallbackCheck(key);
   }
   const safeKey = key.replace(/[^a-zA-Z0-9:._-]/g, "").slice(0, 64) || "local";
   const lockKey = `bylianiesa:auth:lock:${safeKey}`;
-  const res = await runUpstashPipeline(creds, [["PTTL", lockKey]]);
-  if (!res || res[0]?.error) {
+  const res = await runUpstashPipeline([["PTTL", lockKey]], {
+    creds,
+    timeoutMs: KV_TIMEOUT_MS,
+  });
+  if (!res.ok || res.results[0]?.error) {
     return fallbackCheck(key);
   }
-  const pttl = Number(res[0]?.result ?? -2);
+  const pttl = Number(res.results[0]?.result ?? -2);
   if (pttl > 0) {
     return {
       allowed: false,
@@ -235,22 +152,26 @@ export async function recordDistributedLoginFailure(
   fallbackRecord: (k: string) => void
 ): Promise<void> {
   fallbackRecord(key);
-  const creds = resolveUpstashCredentials();
+  const creds = getUpstashCredentials();
   if (!creds) return;
   const safeKey = key.replace(/[^a-zA-Z0-9:._-]/g, "").slice(0, 64) || "local";
   const failKey = `bylianiesa:auth:fail:${safeKey}`;
   const lockKey = `bylianiesa:auth:lock:${safeKey}`;
   const windowSec = 15 * 60;
 
-  const res = await runUpstashPipeline(creds, [
-    ["INCR", failKey],
-    ["EXPIRE", failKey, String(windowSec)],
-  ]);
-  const count = Number(res?.[0]?.result ?? 0);
+  const res = await runUpstashPipeline(
+    [
+      ["INCR", failKey],
+      ["EXPIRE", failKey, String(windowSec)],
+    ],
+    { creds, timeoutMs: KV_TIMEOUT_MS }
+  );
+  const count = Number(res.ok ? res.results[0]?.result ?? 0 : 0);
   if (count >= 8) {
-    await runUpstashPipeline(creds, [
-      ["SET", lockKey, "1", "EX", String(windowSec)],
-    ]);
+    await runUpstashPipeline([["SET", lockKey, "1", "EX", String(windowSec)]], {
+      creds,
+      timeoutMs: KV_TIMEOUT_MS,
+    });
   }
 }
 
@@ -259,13 +180,16 @@ export async function clearDistributedLoginFailures(
   fallbackClear: (k: string) => void
 ): Promise<void> {
   fallbackClear(key);
-  const creds = resolveUpstashCredentials();
+  const creds = getUpstashCredentials();
   if (!creds) return;
   const safeKey = key.replace(/[^a-zA-Z0-9:._-]/g, "").slice(0, 64) || "local";
-  await runUpstashPipeline(creds, [
-    ["DEL", `bylianiesa:auth:fail:${safeKey}`],
-    ["DEL", `bylianiesa:auth:lock:${safeKey}`],
-  ]);
+  await runUpstashPipeline(
+    [
+      ["DEL", `bylianiesa:auth:fail:${safeKey}`],
+      ["DEL", `bylianiesa:auth:lock:${safeKey}`],
+    ],
+    { creds, timeoutMs: KV_TIMEOUT_MS }
+  );
 }
 
 export async function revokeDistributedJti(
@@ -274,23 +198,25 @@ export async function revokeDistributedJti(
 ): Promise<void> {
   const safeJti = jti.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
   if (!safeJti || ttlSec <= 0) return;
-  const creds = resolveUpstashCredentials();
+  const creds = getUpstashCredentials();
   if (!creds) return;
-  await runUpstashPipeline(creds, [
-    ["SET", `bylianiesa:revoked_jti:${safeJti}`, "1", "EX", String(Math.ceil(ttlSec))],
-  ]);
+  await runUpstashPipeline(
+    [["SET", `bylianiesa:revoked_jti:${safeJti}`, "1", "EX", String(Math.ceil(ttlSec))]],
+    { creds, timeoutMs: KV_TIMEOUT_MS }
+  );
 }
 
 export async function isDistributedJtiRevoked(jti: string): Promise<boolean> {
   const safeJti = jti.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
   if (!safeJti) return true;
-  const creds = resolveUpstashCredentials();
+  const creds = getUpstashCredentials();
   if (!creds) return false;
-  const res = await runUpstashPipeline(creds, [
-    ["EXISTS", `bylianiesa:revoked_jti:${safeJti}`],
-  ]);
-  if (!res || res[0]?.error) return false;
-  return Number(res[0]?.result ?? 0) > 0;
+  const res = await runUpstashPipeline(
+    [["EXISTS", `bylianiesa:revoked_jti:${safeJti}`]],
+    { creds, timeoutMs: KV_TIMEOUT_MS }
+  );
+  if (!res.ok || res.results[0]?.error) return false;
+  return Number(res.results[0]?.result ?? 0) > 0;
 }
 
 export function resetMemoryRateLimitsForTest(): void {

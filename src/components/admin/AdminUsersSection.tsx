@@ -43,6 +43,8 @@ export function AdminUsersSection({
   const [notice, setNotice] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRecord | null>(null);
   const [toggleTarget, setToggleTarget] = useState<AdminUserRecord | null>(null);
+  const [resetPasswordTarget, setResetPasswordTarget] = useState<AdminUserRecord | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState("");
   const [roleTarget, setRoleTarget] = useState<{
     user: AdminUserRecord;
     nextRole: AdminRole;
@@ -157,6 +159,39 @@ export function AdminUsersSection({
       await loadUsers();
     } catch {
       setError("Network error while updating role.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResetPassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!resetPasswordTarget) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: resetPasswordTarget.id,
+          password: resetPasswordValue,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Unable to reset password.");
+        return;
+      }
+      setNotice(
+        `Password updated for "${resetPasswordTarget.username}". All existing sessions for this user have been revoked.`
+      );
+      setResetPasswordTarget(null);
+      setResetPasswordValue("");
+      await loadUsers();
+    } catch {
+      setError("Network error while resetting password.");
     } finally {
       setBusy(false);
     }
@@ -376,12 +411,25 @@ export function AdminUsersSection({
                         : "Never"}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-2">
+                      <div className="inline-flex flex-wrap justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setResetPasswordTarget(u);
+                            setResetPasswordValue("");
+                            setError(null);
+                            setNotice(null);
+                          }}
+                          className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist disabled:bg-control-gray disabled:text-disabled-ink"
+                        >
+                          Reset Password
+                        </button>
                         <button
                           type="button"
                           disabled={busy || isSelf}
                           onClick={() => setToggleTarget(u)}
-                          className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist disabled:opacity-45"
+                          className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-ink hover:bg-studio-mist disabled:bg-control-gray disabled:text-disabled-ink"
                         >
                           {u.active ? "Disable" : "Enable"}
                         </button>
@@ -389,7 +437,7 @@ export function AdminUsersSection({
                           type="button"
                           disabled={busy || isSelf}
                           onClick={() => setDeleteTarget(u)}
-                          className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-launch-orange hover:bg-studio-mist disabled:opacity-45"
+                          className="min-h-[44px] rounded-full border border-hairline-silver px-3.5 text-[12px] font-medium text-launch-orange hover:bg-studio-mist disabled:bg-control-gray disabled:text-disabled-ink"
                         >
                           Delete
                         </button>
@@ -403,6 +451,54 @@ export function AdminUsersSection({
           </div>
         )}
       </SectionCard>
+
+      {resetPasswordTarget && (
+        <SectionCard
+          title={`Reset Password: ${resetPasswordTarget.username}`}
+          description="Setting a new password immediately increments the user's token version and revokes all active sessions."
+          actions={
+            <button
+              type="button"
+              onClick={() => {
+                setResetPasswordTarget(null);
+                setResetPasswordValue("");
+              }}
+              className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[12px] font-medium text-ink"
+            >
+              Cancel
+            </button>
+          }
+        >
+          <form onSubmit={handleResetPassword} className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[260px] flex-1">
+              <label
+                htmlFor="adm-reset-pw"
+                className="mb-1 block text-[12px] font-medium text-ink"
+              >
+                New Password (minimum 10 characters)
+              </label>
+              <input
+                id="adm-reset-pw"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={10}
+                maxLength={128}
+                value={resetPasswordValue}
+                onChange={(e) => setResetPasswordValue(e.target.value)}
+                className="min-h-[44px] w-full rounded-[10px] border border-steel bg-gallery-white px-3 text-[13px] text-ink"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy || resetPasswordValue.length < 10}
+              className="min-h-[44px] rounded-full bg-pricing-blue px-5 text-[13px] font-medium text-gallery-white hover:bg-apple-blue disabled:bg-control-gray disabled:text-disabled-ink"
+            >
+              {busy ? "Updating..." : "Update Password & Revoke Sessions"}
+            </button>
+          </form>
+        </SectionCard>
+      )}
 
       <ConfirmDialog
         open={Boolean(toggleTarget)}

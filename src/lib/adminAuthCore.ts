@@ -25,6 +25,7 @@ interface SessionPayload {
   sub: string;
   role: AdminRole;
   src?: AdminSessionSource;
+  ver?: number;
   iat: number;
   exp: number;
   jti: string;
@@ -133,7 +134,8 @@ export function verifyAdminCredentials(
 export function createSessionToken(
   username: string,
   role: AdminRole = "super_admin",
-  source: AdminSessionSource = "env"
+  source: AdminSessionSource = "env",
+  tokenVersion = 1
 ): string {
   const secret = getSessionSecret();
   if (secret.length < MIN_ADMIN_SESSION_SECRET_LENGTH) {
@@ -144,6 +146,7 @@ export function createSessionToken(
     sub: username,
     role,
     src: source,
+    ver: Math.max(1, Math.floor(tokenVersion)),
     iat: nowSec,
     exp: nowSec + SESSION_TTL_SECONDS,
     jti: crypto.randomBytes(12).toString("hex"),
@@ -166,6 +169,7 @@ export function verifySessionToken(
       username: string;
       role: AdminRole;
       source: AdminSessionSource;
+      tokenVersion: number;
       exp: number;
       jti: string;
     }
@@ -207,11 +211,16 @@ export function verifySessionToken(
       return { valid: false };
     }
     const source: AdminSessionSource = decoded.src === "db" ? "db" : "env";
+    const tokenVersion =
+      typeof decoded.ver === "number" && Number.isInteger(decoded.ver) && decoded.ver >= 1
+        ? decoded.ver
+        : 1;
     return {
       valid: true,
       username: decoded.sub,
       role: decoded.role,
       source,
+      tokenVersion,
       exp: decoded.exp,
       jti: decoded.jti,
     };
@@ -282,13 +291,18 @@ export function verifySameOrigin(req: Request): boolean {
 }
 
 export function getClientRateKey(req: Request): string {
+  const vercelForwarded = req.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const first = vercelForwarded.split(",")[0].trim();
+    if (first) return first.slice(0, 64);
+  }
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0].trim();
     if (first) return first.slice(0, 64);
   }
-  const realIp = req.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp.slice(0, 64);
   return "local";
 }
 

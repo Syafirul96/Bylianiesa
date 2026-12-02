@@ -200,7 +200,18 @@ function cleanSafeUrl(v: unknown): string {
   if (!trimmed) return "";
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+    const host = parsed.hostname.toLowerCase();
+    const isEasyParcelHost =
+      host === "easyparcel.com" ||
+      host.endsWith(".easyparcel.com") ||
+      host === "easyparcel.my" ||
+      host.endsWith(".easyparcel.my") ||
+      host === "easytrack.com" ||
+      host.endsWith(".easytrack.com");
+    if (parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    if (parsed.protocol === "http:" && isEasyParcelHost) {
       return parsed.toString();
     }
     return "";

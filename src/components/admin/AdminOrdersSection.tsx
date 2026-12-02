@@ -505,25 +505,48 @@ export function AdminOrdersSection({ canWrite = true }: { canWrite?: boolean }) 
           <div className="rounded-[18px] border border-hairline-silver bg-gallery-white p-4">
             <p className="text-[12px] font-semibold uppercase text-slate">Line Items</p>
             <ul className="mt-2 divide-y divide-hairline-silver text-[13px]">
-              {selectedOrder.items.map((item, idx) => (
-                <li
-                  key={`${selectedOrder.orderNumber}-li-${idx}`}
-                  className="flex justify-between gap-3 py-2"
-                >
-                  <div>
-                    <p className="font-medium text-ink">
-                      {`${item.quantity}x ${item.nameEn}${
-                        item.variantNameEn ? ` (${item.variantNameEn})` : ""
-                      }`}
-                    </p>
-                    <p className="font-mono text-[11px] text-slate">{item.sku}</p>
-                  </div>
-                  <span className="font-semibold tabular-nums text-ink">
-                    {formatSenToMyr(item.lineTotalSen)}
-                  </span>
-                </li>
-              ))}
+              {selectedOrder.items.map((item, idx) => {
+                const customEntries = Object.entries(item.customOptions || {}).filter(
+                  ([, val]) => typeof val === "string" && val.trim().length > 0
+                );
+                return (
+                  <li
+                    key={`${selectedOrder.orderNumber}-li-${idx}`}
+                    className="flex justify-between gap-3 py-2.5"
+                  >
+                    <div>
+                      <p className="font-medium text-ink">
+                        {`${item.quantity}x ${item.nameEn}${
+                          item.variantNameEn ? ` (${item.variantNameEn})` : ""
+                        }`}
+                      </p>
+                      <p className="font-mono text-[11px] text-slate">{item.sku}</p>
+                      {customEntries.length > 0 && (
+                        <ul className="mt-1.5 space-y-0.5 rounded-[10px] border border-hairline-silver bg-studio-mist px-2.5 py-1.5 text-[12px] text-ink">
+                          {customEntries.map(([k, val]) => (
+                            <li key={k}>
+                              <span className="font-semibold text-slate">{`${k}: `}</span>
+                              <span>{val}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-semibold tabular-nums text-ink">
+                      {formatSenToMyr(item.lineTotalSen)}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
+            {selectedOrder.customerNotes && selectedOrder.customerNotes.trim() && (
+              <div className="mt-3 rounded-[12px] border border-hairline-silver bg-studio-mist p-3 text-[12px]">
+                <p className="font-semibold uppercase text-slate">Customer Order Note</p>
+                <p className="mt-1 whitespace-pre-wrap text-ink">
+                  {selectedOrder.customerNotes}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Courier & Tracking Number Editor (operations & super_admin only) */}
@@ -599,7 +622,7 @@ export function AdminOrdersSection({ canWrite = true }: { canWrite?: boolean }) 
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {selectedOrder.paymentStatus === "paid" &&
-                    (["processing", "shipped", "completed"] as OrderLifecycleStatus[]).map(
+                    (["processing", "shipped", "completed", "refunded"] as OrderLifecycleStatus[]).map(
                       (nextSt) => (
                         <button
                           key={nextSt}

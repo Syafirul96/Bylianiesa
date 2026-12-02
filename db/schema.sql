@@ -366,10 +366,12 @@ CREATE TABLE IF NOT EXISTS customers (
   password_hash TEXT NOT NULL,
   full_name TEXT NOT NULL,
   phone TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
   wishlist_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT customers_id_check CHECK (id ~ '^[a-z0-9][a-z0-9_-]{3,63}$'),
+  CONSTRAINT customers_status_check CHECK (status IN ('active', 'vip', 'suspended')),
   CONSTRAINT customers_wishlist_is_array CHECK (jsonb_typeof(wishlist_ids) = 'array')
 );
 
@@ -402,6 +404,7 @@ CREATE TABLE IF NOT EXISTS customer_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS customer_sessions_customer_idx ON customer_sessions (customer_id, expires_at DESC);
+CREATE INDEX IF NOT EXISTS customer_sessions_expires_idx ON customer_sessions (expires_at);
 
 CREATE TABLE IF NOT EXISTS customer_password_resets (
   token_hash TEXT PRIMARY KEY,
@@ -410,6 +413,9 @@ CREATE TABLE IF NOT EXISTS customer_password_resets (
   used_at TIMESTAMPTZ NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS customer_password_resets_customer_idx ON customer_password_resets (customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS customer_password_resets_expires_idx ON customer_password_resets (expires_at);
 
 CREATE TABLE IF NOT EXISTS customer_notes (
   customer_email TEXT PRIMARY KEY,
@@ -425,12 +431,14 @@ CREATE TABLE IF NOT EXISTS admin_users (
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL,
   active BOOLEAN NOT NULL DEFAULT TRUE,
+  token_version INTEGER NOT NULL DEFAULT 1,
   last_login_at TIMESTAMPTZ NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT admin_users_id_check CHECK (id ~ '^[a-z0-9][a-z0-9_-]{3,63}$'),
   CONSTRAINT admin_users_username_check CHECK (username ~ '^[a-zA-Z0-9._-]{3,64}$'),
-  CONSTRAINT admin_users_role_check CHECK (role IN ('super_admin', 'operations', 'finance', 'content_editor'))
+  CONSTRAINT admin_users_role_check CHECK (role IN ('super_admin', 'operations', 'finance', 'content_editor')),
+  CONSTRAINT admin_users_token_version_check CHECK (token_version >= 1)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS admin_users_username_lower_uidx ON admin_users (LOWER(username));
@@ -582,3 +590,20 @@ CREATE TABLE IF NOT EXISTS easyparcel_oauth_tokens (
   last_error TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS store_settings (
+  config_key TEXT PRIMARY KEY DEFAULT 'default',
+  store_name TEXT NOT NULL DEFAULT 'Bylianiesa',
+  support_email TEXT NOT NULL DEFAULT '',
+  whatsapp_support_url TEXT NOT NULL DEFAULT '',
+  business_hours_ms TEXT NOT NULL DEFAULT 'Setiap hari, 10:00 pagi - 10:00 malam (MYT)',
+  business_hours_en TEXT NOT NULL DEFAULT 'Daily, 10:00 AM - 10:00 PM (MYT)',
+  maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
+  maintenance_message_ms TEXT NOT NULL DEFAULT 'Laman web Bylianiesa sedang menjalani penyelenggaraan berjadual. Sila kembali sebentar lagi.',
+  maintenance_message_en TEXT NOT NULL DEFAULT 'The Bylianiesa storefront is currently undergoing scheduled maintenance. Please check back shortly.',
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT store_settings_key_check CHECK (config_key = 'default')
+);
+
+CREATE INDEX IF NOT EXISTS orders_pending_expires_idx ON orders (payment_expires_at) WHERE payment_status IN ('unpaid', 'pending');

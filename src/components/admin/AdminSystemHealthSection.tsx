@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type {
+  InfrastructureCheckResult,
+  InfrastructureStatus,
+} from "@/lib/infrastructureHealth";
 import { SectionCard } from "./AdminFieldPrimitives";
 
 interface EmailDeliveryDiag {
@@ -17,22 +21,10 @@ interface EmailDeliveryDiag {
 
 interface HealthPayload {
   ok?: boolean;
+  overallStatus?: InfrastructureStatus;
   checkedAt?: string;
+  infrastructures?: InfrastructureCheckResult[];
   services?: {
-    neon: { configured: boolean; connected: boolean; host?: string; error?: string };
-    upstash: { configured: boolean; connected: boolean; host?: string; error?: string };
-    bayarcash: {
-      configured: boolean;
-      sandbox: boolean;
-      enabledChannelsEnvSet: boolean;
-    };
-    easyparcel?: {
-      authMode?: "oauth" | "oauth_disconnected" | "legacy_api_key" | "unconfigured";
-      configured: boolean;
-      connected?: boolean;
-      env: "demo" | "live";
-      senderReadyForBooking: boolean;
-    };
     customerAuth: { configured: boolean };
     adminAuth?: {
       configured: boolean;
@@ -40,7 +32,7 @@ interface HealthPayload {
       plaintextFallbackActive: boolean;
       sessionSecretStrong: boolean;
     };
-    transactionalEmail: {
+    transactionalEmail?: {
       configured: boolean;
       customerDeliveryReady?: boolean;
       sandboxMode?: boolean;
@@ -54,10 +46,33 @@ interface HealthPayload {
     };
     siteUrl: { configured: boolean; value: string | null };
     maintenanceMode: boolean;
+    maintenanceSource?: string;
   };
   tableCounts?: Record<string, number>;
   error?: string;
 }
+
+const STATUS_META: Record<
+  InfrastructureStatus,
+  { label: string; badgeClass: string }
+> = {
+  operational: {
+    label: "Operational",
+    badgeClass: "bg-ink text-gallery-white",
+  },
+  degraded: {
+    label: "Degraded",
+    badgeClass: "border border-launch-orange bg-paper-frost text-launch-orange",
+  },
+  unavailable: {
+    label: "Unavailable",
+    badgeClass: "bg-launch-orange text-gallery-white",
+  },
+  not_configured: {
+    label: "Not Configured",
+    badgeClass: "border border-steel bg-gallery-white text-slate",
+  },
+};
 
 export function AdminSystemHealthSection() {
   const [data, setData] = useState<HealthPayload | null>(null);
@@ -71,12 +86,12 @@ export function AdminSystemHealthSection() {
       const res = await fetch("/api/admin/health", { cache: "no-store" });
       const json = (await res.json()) as HealthPayload;
       if (!res.ok || !json.ok) {
-        setError(json.error || "Unable to fetch system health.");
+        setError(json.error || "Unable to fetch infrastructure health.");
         return;
       }
       setData(json);
     } catch {
-      setError("Network error while checking system health.");
+      setError("Network error while checking infrastructure health.");
     } finally {
       setLoading(false);
     }
@@ -86,21 +101,24 @@ export function AdminSystemHealthSection() {
     void loadHealth();
   }, [loadHealth]);
 
+  const infrastructures = data?.infrastructures ?? [];
+  const overallStatus = data?.overallStatus ?? "degraded";
+  const overallMeta = STATUS_META[overallStatus];
   const services = data?.services;
 
   return (
     <div className="space-y-6">
       <SectionCard
-        title="Infrastructure & API Health"
-        description="Real-time status of Neon PostgreSQL, Upstash Redis, Bayarcash gateway, customer sessions, and storefront configuration."
+        title="Autonomous Infrastructure Health Center"
+        description="Independent, read-only, zero-transaction probes for Vercel, Neon PostgreSQL, Upstash Redis, Bayarcash, and EasyParcel. No secrets or live transactions are ever executed."
         actions={
           <button
             type="button"
             disabled={loading}
             onClick={() => void loadHealth()}
-            className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-studio-mist"
+            className="min-h-[44px] rounded-full border border-steel bg-gallery-white px-4 text-[13px] font-medium text-ink hover:bg-studio-mist disabled:bg-control-gray disabled:text-disabled-ink"
           >
-            {loading ? "Checking..." : "Re-check Health"}
+            {loading ? "Probing..." : "Re-check All 5 Infrastructures"}
           </button>
         }
       >
@@ -110,89 +128,129 @@ export function AdminSystemHealthSection() {
           </p>
         )}
 
-        {loading && !services && (
-          <div aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[0, 1, 2].map((idx) => (
-              <div
-                key={idx}
-                className="rounded-[18px] border border-hairline-silver bg-studio-mist p-4"
+        {data?.overallStatus && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-hairline-silver bg-studio-mist px-5 py-4">
+            <div>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-slate">
+                Overall Platform Status
+              </p>
+              <p className="mt-0.5 text-[15px] font-semibold text-ink">
+                {overallStatus === "operational"
+                  ? "All monitored critical and configured infrastructures are operational."
+                  : overallStatus === "unavailable"
+                    ? "A critical dependency is currently unavailable. Review recovery guidance below."
+                    : "One or more infrastructures are degraded or awaiting configuration."}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {data.checkedAt && (
+                <span className="text-[12px] tabular-nums text-slate">
+                  {`Checked ${new Date(data.checkedAt).toLocaleTimeString("en-MY")}`}
+                </span>
+              )}
+              <span
+                className={`rounded-full px-3.5 py-1 text-[12px] font-semibold ${overallMeta.badgeClass}`}
               >
-                <div className="h-4 w-1/2 rounded bg-control-gray" />
-                <div className="mt-2 h-3 w-3/4 rounded bg-control-gray" />
-              </div>
-            ))}
+                {overallMeta.label}
+              </span>
+            </div>
           </div>
         )}
 
-        {services && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 text-[13px]">
+        {loading && infrastructures.length === 0 ? (
+          <div
+            role="status"
+            aria-busy="true"
+            className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+          >
+            <span className="sr-only">Checking all 5 infrastructures...</span>
+            {[0, 1, 2, 3, 4].map((idx) => (
+              <div
+                key={idx}
+                className="h-36 rounded-[20px] border border-hairline-silver bg-studio-mist p-5 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {infrastructures.map((item) => {
+              const meta = STATUS_META[item.status] ?? STATUS_META.not_configured;
+              return (
+                <article
+                  key={item.id}
+                  className="flex flex-col justify-between rounded-[20px] border border-hairline-silver bg-studio-mist p-5 text-[13px]"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-[15px] font-semibold text-ink">
+                          {item.name}
+                        </h3>
+                        <p className="mt-0.5 text-[12px] text-slate">{item.role}</p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-3 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+                      >
+                        {meta.label}
+                      </span>
+                    </div>
+
+                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-hairline-silver pt-3 text-[12px]">
+                      <div>
+                        <dt className="text-slate">Last Checked</dt>
+                        <dd className="font-mono text-ink">
+                          {new Date(item.checkedAt).toLocaleTimeString("en-MY")}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate">Latency</dt>
+                        <dd className="font-mono tabular-nums text-ink">
+                          {item.latencyMs !== null ? `${item.latencyMs} ms` : "-"}
+                        </dd>
+                      </div>
+                      {Object.entries(item.diagnostics)
+                        .filter(([, v]) => v !== null && v !== "")
+                        .slice(0, 4)
+                        .map(([k, v]) => (
+                          <div key={k} className="min-w-0">
+                            <dt className="truncate text-slate">{k}</dt>
+                            <dd className="truncate font-mono text-ink">
+                              {String(v)}
+                            </dd>
+                          </div>
+                        ))}
+                    </dl>
+
+                    {item.error && (
+                      <p
+                        role="alert"
+                        className="mt-3 rounded-[12px] border border-launch-orange/50 bg-gallery-white px-3 py-2 text-[12px] font-medium text-launch-orange"
+                      >
+                        {item.error}
+                      </p>
+                    )}
+
+                    {item.recoveryGuidance && (
+                      <p className="mt-2 text-[12px] leading-relaxed text-slate">
+                        <strong className="font-semibold text-ink">Recovery: </strong>
+                        {item.recoveryGuidance}
+                      </p>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </SectionCard>
+
+      {services && (
+        <SectionCard
+          title="Security & Application Posture"
+          description="Authentication hardening, customer account sessions, canonical URL, and maintenance status."
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 text-[13px]">
             {[
-              {
-                name: "Neon PostgreSQL",
-                ok: services.neon.connected,
-                detail: services.neon.connected
-                  ? `Connected (${services.neon.host || "neon"})`
-                  : services.neon.error || "Not connected",
-              },
-              {
-                name: "Upstash Redis",
-                ok: services.upstash.connected,
-                detail: services.upstash.connected
-                  ? `Connected (${services.upstash.host || "upstash"})`
-                  : services.upstash.error || "Fallback mode",
-              },
-              {
-                name: "Bayarcash v3 Gateway",
-                ok: services.bayarcash.configured,
-                detail: services.bayarcash.configured
-                  ? services.bayarcash.sandbox
-                    ? "Configured (Sandbox)"
-                    : "Configured (Production)"
-                  : "Awaiting merchant env credentials",
-              },
-              {
-                name: "EasyParcel Malaysia API",
-                ok: Boolean(
-                  (services.easyparcel?.connected ?? services.easyparcel?.configured) &&
-                    services.easyparcel?.senderReadyForBooking
-                ),
-                detail: (() => {
-                  const ep = services.easyparcel;
-                  if (!ep) return "Awaiting EASYPARCEL_CLIENT_ID & EASYPARCEL_CLIENT_SECRET in server env";
-                  if (ep.authMode === "oauth") {
-                    const envLabel = ep.env === "live" ? "Live" : "Sandbox";
-                    return ep.senderReadyForBooking
-                      ? `OAuth 2.0 connected (${envLabel} · Sender ready)`
-                      : `OAuth 2.0 connected (${envLabel} · Complete sender pickup address)`;
-                  }
-                  if (ep.authMode === "oauth_disconnected") {
-                    return "OAuth 2.0 configured · Connect EasyParcel account in EasyParcel tab";
-                  }
-                  if (ep.authMode === "legacy_api_key" || ep.configured) {
-                    const envLabel = ep.env === "live" ? "Live" : "Demo";
-                    return ep.senderReadyForBooking
-                      ? `Legacy API key (${envLabel} · Sender ready)`
-                      : `Legacy API key (${envLabel} · Complete sender pickup address)`;
-                  }
-                  return "Awaiting EASYPARCEL_CLIENT_ID & EASYPARCEL_CLIENT_SECRET in server env";
-                })(),
-              },
-              {
-                name: "Customer Accounts",
-                ok: services.customerAuth.configured,
-                detail: services.customerAuth.configured
-                  ? "Enabled (Neon + scrypt + HttpOnly sessions)"
-                  : "Requires DATABASE_URL & session secret",
-              },
-              {
-                name: "Transactional Email (Resend)",
-                ok: Boolean(services.transactionalEmail.customerDeliveryReady),
-                detail: services.transactionalEmail.customerDeliveryReady
-                  ? `Live (${services.transactionalEmail.fromSender || "verified domain"} · ${services.transactionalEmail.adminRecipientCount ?? 0} admin alert recipient)`
-                  : services.transactionalEmail.sandboxMode
-                    ? `Sandbox (owner alerts only; verify custom domain for customers · ${services.transactionalEmail.adminRecipientCount ?? 0} admin alert recipient)`
-                    : "Awaiting RESEND_API_KEY in server env",
-              },
               {
                 name: "Admin Auth & RBAC",
                 ok: Boolean(
@@ -203,8 +261,15 @@ export function AdminSystemHealthSection() {
                 detail: services.adminAuth?.passwordHashConfigured
                   ? "Hardened (scrypt hash + >= 32-char secret)"
                   : services.adminAuth?.plaintextFallbackActive
-                    ? "Active (using plaintext ADMIN_PASSWORD; switch to ADMIN_PASSWORD_HASH)"
+                    ? "Active (switch ADMIN_PASSWORD to ADMIN_PASSWORD_HASH)"
                     : "Verify ADMIN_PASSWORD_HASH & ADMIN_SESSION_SECRET",
+              },
+              {
+                name: "Customer Accounts",
+                ok: services.customerAuth.configured,
+                detail: services.customerAuth.configured
+                  ? "Neon + scrypt + HttpOnly sessions"
+                  : "Requires DATABASE_URL & session secret",
               },
               {
                 name: "Canonical Site URL",
@@ -212,11 +277,11 @@ export function AdminSystemHealthSection() {
                 detail: services.siteUrl.value || "Set NEXT_PUBLIC_SITE_URL",
               },
               {
-                name: "Storefront Status",
+                name: "Storefront Traffic",
                 ok: !services.maintenanceMode,
                 detail: services.maintenanceMode
-                  ? "Maintenance mode active (MAINTENANCE_MODE=true)"
-                  : "Live storefront accepting customer traffic",
+                  ? `Maintenance active (${services.maintenanceSource || "enabled"})`
+                  : "Live storefront accepting traffic",
               },
             ].map((item) => (
               <div
@@ -232,15 +297,15 @@ export function AdminSystemHealthSection() {
                         : "border border-launch-orange bg-gallery-white text-launch-orange"
                     }`}
                   >
-                    {item.ok ? "Healthy" : "Pending"}
+                    {item.ok ? "OK" : "Attention"}
                   </span>
                 </div>
                 <p className="mt-2 break-words text-[12px] text-slate">{item.detail}</p>
               </div>
             ))}
           </div>
-        )}
-      </SectionCard>
+        </SectionCard>
+      )}
 
       {services?.transactionalEmail && (
         <SectionCard
@@ -310,13 +375,13 @@ export function AdminSystemHealthSection() {
           title="Neon PostgreSQL Table Counts"
           description={`Checked at ${data.checkedAt ? new Date(data.checkedAt).toLocaleString("en-MY") : ""}`}
         >
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 text-[13px]">
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 text-[13px]">
             {Object.entries(data.tableCounts).map(([table, count]) => (
               <div
                 key={table}
                 className="rounded-[16px] border border-hairline-silver bg-studio-mist p-3.5"
               >
-                <dt className="font-mono text-[11px] text-slate">{table}</dt>
+                <dt className="truncate font-mono text-[11px] text-slate">{table}</dt>
                 <dd className="mt-1 text-[20px] font-semibold tabular-nums text-ink">
                   {count}
                 </dd>

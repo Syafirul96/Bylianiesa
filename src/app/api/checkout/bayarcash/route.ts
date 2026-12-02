@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getClientRateKey, noStoreJson } from "@/lib/adminAuth";
+import { getClientRateKey, noStoreJson, verifySameOrigin } from "@/lib/adminAuth";
 import {
   createBayarcashPaymentIntent,
   getBayarcashServerConfig,
@@ -68,6 +68,13 @@ function resolveBaseOrigin(req: Request): string {
 }
 
 export async function POST(req: Request) {
+  if (!verifySameOrigin(req)) {
+    return noStoreJson(
+      { ok: false, code: "INVALID_ORIGIN", error: "Request origin is not allowed." },
+      403
+    );
+  }
+
   const rateKey = getClientRateKey(req);
   const rate = await consumeRateLimit({
     namespace: "checkout_bayarcash",
@@ -526,7 +533,19 @@ export async function POST(req: Request) {
   let reusedExistingOrder = false;
 
   if (idempotencyKey) {
-    const existing = await getOrderByIdempotencyKey(idempotencyKey);
+    let existing: Awaited<ReturnType<typeof getOrderByIdempotencyKey>> = null;
+    try {
+      existing = await getOrderByIdempotencyKey(idempotencyKey);
+    } catch {
+      return noStoreJson(
+        {
+          ok: false,
+          code: "DATABASE_UNAVAILABLE",
+          error: "Order service is temporarily unavailable. Please try again shortly.",
+        },
+        503
+      );
+    }
     if (existing) {
       const sameOwnerAndTotal =
         existing.customerEmail.toLowerCase() === customerEmail.toLowerCase() &&
@@ -569,7 +588,7 @@ export async function POST(req: Request) {
 
       // Recover cleanly if a previous Bayarcash intent creation failed before paymentUrl was stored
       if (
-        existing.paymentStatus === "pending" &&
+        (existing.paymentStatus === "unpaid" || existing.paymentStatus === "pending") &&
         existing.status === "pending_payment" &&
         !existing.paymentUrl
       ) {
@@ -580,33 +599,62 @@ export async function POST(req: Request) {
   }
 
   if (!order) {
-    const createdOrderRes = await createPendingOrder({
-      items: cartResult.cart.items,
-      subtotalSen: cartResult.cart.subtotalSen,
-      discountSen,
-      couponCode: appliedCouponCode,
-      shippingQuote: authoritativeQuote,
-      easyparcelSelection,
-      customer: {
-        customerName,
-        customerEmail,
-        customerPhone,
-        shippingAddressLine1,
-        shippingAddressLine2,
-        shippingCity,
-        shippingState: authoritativeQuote.stateCode,
-        shippingPostcode: authoritativeQuote.postcode || shippingPostcode,
-        customerNotes,
-        paymentChannel,
-        idempotencyKey,
-        customerId: loggedInCustomer?.id ?? null,
-      },
-    });
+    try {
+      const createdOrderRes = await createPendingOrder({
+        items: cartResult.cart.items,
+        subtotalSen: cartResult.cart.subtotalSen,
+        discountSen,
+        couponCode: appliedCouponCode,
+        shippingQuote: authoritativeQuote,
+        easyparcelSelection,
+        customer: {
+          customerName,
+          customerEmail,
+          customerPhone,
+          shippingAddressLine1,
+          shippingAddressLine2,
+          shippingCity,
+          shippingState: authoritativeQuote.stateCode,
+          shippingPostcode: authoritativeQuote.postcode || shippingPostcode,
+          customerNotes,
+          paymentChannel,
+          idempotencyKey,
+          customerId: loggedInCustomer?.id ?? null,
+        },
+      });
 
-    if (!createdOrderRes.ok) {
-      return noStoreJson({ ok: false, error: createdOrderRes.error }, createdOrderRes.status);
+      if (!createdOrderRes.ok) {
+        return noStoreJson({ ok: false, error: createdOrderRes.error }, createdOrderRes.status);
+      }
+      order = createdOrderRes.order;
+    } catch (err) {
+      const pgCode =
+        typeof err === "object" && err !== null && "code" in err
+          ? String((err as { code?: unknown }).code || "")
+          : "";
+      const errMsg = err instanceof Error ? err.message : "";
+      if (
+        idempotencyKey &&
+        (pgCode === "23505" || /orders_idempotency_key_uidx/i.test(errMsg))
+      ) {
+        return noStoreJson(
+          {
+            ok: false,
+            code: "DUPLICATE_REQUEST_IN_FLIGHT",
+            error: "Your checkout request is already being processed. Please wait a moment.",
+          },
+          409
+        );
+      }
+      return noStoreJson(
+        {
+          ok: false,
+          code: "DATABASE_UNAVAILABLE",
+          error: "Unable to create order right now. Please try again shortly.",
+        },
+        503
+      );
     }
-    order = createdOrderRes.order;
   }
 
   const origin = resolveBaseOrigin(req);
@@ -636,11 +684,22 @@ export async function POST(req: Request) {
     );
   }
 
-  await attachBayarcashPaymentIntent(
-    order.orderNumber,
-    intentRes.paymentIntentId,
-    intentRes.paymentUrl
-  );
+  try {
+    await attachBayarcashPaymentIntent(
+      order.orderNumber,
+      intentRes.paymentIntentId,
+      intentRes.paymentUrl
+    );
+  } catch {
+    return noStoreJson(
+      {
+        ok: false,
+        code: "DATABASE_UNAVAILABLE",
+        error: "Unable to persist payment session. Please retry checkout.",
+      },
+      503
+    );
+  }
 
   if (!reusedExistingOrder) {
     void notifyOrderCreated(order).catch(() => {});
